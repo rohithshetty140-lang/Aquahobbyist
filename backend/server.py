@@ -101,6 +101,7 @@ class ReviewResponse(BaseModel):
     id: str
     user_id: str
     user_name: str
+    booking_id: Optional[str] = None
     rating: int
     feedback: str
     status: str  # pending, approved, rejected
