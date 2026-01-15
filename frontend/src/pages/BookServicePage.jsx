@@ -124,16 +124,12 @@ const BookServicePage = () => {
 
   const fetchMyReviews = async () => {
     try {
-      const response = await axios.get(`${API}/reviews/mine`, {
+      const response = await axios.get(`${API}/reviews/my-reviewed-bookings`, {
         headers: getAuthHeaders()
       });
-      // Track which bookings have been reviewed
-      const reviewedIds = response.data
-        .filter(r => r.booking_id)
-        .map(r => r.booking_id);
-      setReviewedBookings(reviewedIds);
+      setReviewedBookings(response.data);
     } catch (error) {
-      console.error('Error fetching reviews:', error);
+      console.error('Error fetching reviewed bookings:', error);
     }
   };
 
