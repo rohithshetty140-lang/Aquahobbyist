@@ -241,10 +241,50 @@ const BookServicePage = () => {
     return true;
   };
 
-  const getSelectedService = () => services.find(s => s.id === serviceType);
+  const getSelectedService = () => services.find(s => s.service_key === serviceType);
+  
   const getPriceRange = () => {
     const service = getSelectedService();
-    return service?.prices[tankSize] || '';
+    if (!service) return '';
+    const pricing = service.pricing;
+    const sizeMap = {
+      'small': { min: pricing.small_min, max: pricing.small_max },
+      'medium': { min: pricing.medium_min, max: pricing.medium_max },
+      'large': { min: pricing.large_min, max: pricing.large_max }
+    };
+    const range = sizeMap[tankSize];
+    if (!range) return '';
+    return `₹${range.min.toLocaleString()} - ₹${range.max.toLocaleString()}`;
+  };
+
+  const getExtrasTotal = () => {
+    return selectedExtras.reduce((total, extraId) => {
+      const extra = extraCharges.find(e => e.id === extraId);
+      return total + (extra?.price || 0);
+    }, 0);
+  };
+
+  const getEstimatedTotal = () => {
+    const service = getSelectedService();
+    if (!service || !tankSize) return '';
+    const pricing = service.pricing;
+    const sizeMap = {
+      'small': { min: pricing.small_min, max: pricing.small_max },
+      'medium': { min: pricing.medium_min, max: pricing.medium_max },
+      'large': { min: pricing.large_min, max: pricing.large_max }
+    };
+    const range = sizeMap[tankSize];
+    if (!range) return '';
+    const extrasTotal = getExtrasTotal();
+    return `₹${(range.min + extrasTotal).toLocaleString()} - ₹${(range.max + extrasTotal).toLocaleString()}`;
+  };
+
+  const toggleExtra = (extraId) => {
+    setSelectedExtras(prev => 
+      prev.includes(extraId) 
+        ? prev.filter(id => id !== extraId)
+        : [...prev, extraId]
+    );
   };
 
   const getStatusBadge = (status) => {
