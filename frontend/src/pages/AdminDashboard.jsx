@@ -297,6 +297,11 @@ const AdminDashboard = () => {
                         {getStatusBadge(booking.status)}
                       </div>
                       <p className="text-sm text-slate-500">{booking.user_phone}</p>
+                      {booking.service_address && (
+                        <p className="text-sm text-slate-600 bg-slate-50 px-2 py-1 rounded mt-1">
+                          📍 {booking.service_address}
+                        </p>
+                      )}
                     </div>
                     <div className="text-right">
                       <p className="font-medium text-slate-900 capitalize">
