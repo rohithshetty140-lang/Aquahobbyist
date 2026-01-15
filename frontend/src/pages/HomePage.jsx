@@ -5,7 +5,7 @@ import {
   Droplets, 
   Calendar, 
   MessageCircle, 
-  Star, 
+  MapPin, 
   LogOut,
   Settings,
   ChevronRight
@@ -43,13 +43,13 @@ const HomePage = () => {
       featured: false
     },
     {
-      id: 'review',
-      title: 'Give Review',
-      description: 'Share your experience',
-      icon: Star,
+      id: 'address',
+      title: 'Set Address for Service',
+      description: user?.address_line1 ? 'Update your service location' : 'Add your service location',
+      icon: MapPin,
       color: 'bg-amber-500',
       shadowColor: 'shadow-amber-500/30',
-      path: '/review',
+      path: '/address',
       featured: false
     }
   ];
