@@ -704,10 +704,10 @@ async def get_chat_usage(current_user: dict = Depends(get_current_user)):
 async def get_faq():
     """Get FAQ list to display before AI chat"""
     return [
-        {"question": "How often should I feed my fish?", "answer": FAQ_CACHE["how often feed fish"]},
+        {"question": "How often should I feed my fish?", "answer": FAQ_CACHE["feed"]},
         {"question": "How often to change water?", "answer": FAQ_CACHE["water change"]},
-        {"question": "Why is my water cloudy?", "answer": FAQ_CACHE["cloudy water"]},
-        {"question": "How to cycle a new tank?", "answer": FAQ_CACHE["tank cycle"]},
+        {"question": "Why is my water cloudy?", "answer": FAQ_CACHE["cloudy"]},
+        {"question": "How to cycle a new tank?", "answer": FAQ_CACHE["cycle"]},
         {"question": "How to control algae?", "answer": FAQ_CACHE["algae"]},
         {"question": "What tank size do I need?", "answer": FAQ_CACHE["tank size"]}
     ]
