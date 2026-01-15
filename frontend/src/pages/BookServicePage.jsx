@@ -635,11 +635,28 @@ const BookServicePage = () => {
                         </div>
                       </div>
                     </div>
+                    {selectedExtras.length > 0 && (
+                      <div className="border-t border-slate-100 pt-4">
+                        <p className="text-sm text-slate-500 mb-2">Add-ons</p>
+                        <div className="space-y-1">
+                          {selectedExtras.map(extraId => {
+                            const extra = extraCharges.find(e => e.id === extraId);
+                            return extra && (
+                              <div key={extraId} className="flex justify-between text-sm">
+                                <span className="text-slate-700">{extra.name}</span>
+                                <span className="text-emerald-600">+₹{extra.price.toLocaleString()}</span>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    )}
                     <div className="border-t border-slate-100 pt-4">
                       <p className="text-sm text-slate-500">Estimated Price</p>
                       <p className="font-heading font-semibold text-sky-700 text-lg">
-                        {getPriceRange()}
+                        {getEstimatedTotal()}
                       </p>
+                      <p className="text-xs text-slate-400 mt-1">Final price confirmed by admin</p>
                     </div>
                   </div>
 
