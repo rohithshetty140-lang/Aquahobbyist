@@ -7,6 +7,7 @@ import BookServicePage from "@/pages/BookServicePage";
 import AskAIPage from "@/pages/AskAIPage";
 import ReviewPage from "@/pages/ReviewPage";
 import AdminDashboard from "@/pages/AdminDashboard";
+import AdminPricingPage from "@/pages/AdminPricingPage";
 import "@/App.css";
 
 const ProtectedRoute = ({ children, adminOnly = false }) => {
@@ -68,6 +69,11 @@ function AppRoutes() {
       <Route path="/admin" element={
         <ProtectedRoute adminOnly>
           <AdminDashboard />
+        </ProtectedRoute>
+      } />
+      <Route path="/admin/pricing" element={
+        <ProtectedRoute adminOnly>
+          <AdminPricingPage />
         </ProtectedRoute>
       } />
       <Route path="*" element={<Navigate to="/" replace />} />
