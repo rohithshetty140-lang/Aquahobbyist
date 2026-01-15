@@ -294,11 +294,14 @@ async def get_me(current_user: dict = Depends(get_current_user)):
     return UserResponse(**user)
 
 # ============== BOOKING ROUTES ==============
-@api_router.post("/bookings", response_model=BookingResponse)
+@api_router.post("/bookings")
 async def create_booking(booking: BookingCreate, current_user: dict = Depends(get_current_user)):
     user = await db.users.find_one({"id": current_user["user_id"]}, {"_id": 0})
     if not user:
         raise HTTPException(status_code=404, detail="User not found")
+    
+    # Get dynamic price range
+    price_range = await get_dynamic_price_range(booking.service_type, booking.tank_size)
     
     now = datetime.now(timezone.utc).isoformat()
     booking_doc = {
@@ -312,12 +315,69 @@ async def create_booking(booking: BookingCreate, current_user: dict = Depends(ge
         "time_slot": booking.time_slot,
         "notes": booking.notes or "",
         "status": "requested",
-        "price_range": get_price_range(booking.service_type, booking.tank_size),
+        "price_range": price_range,
+        "extra_charges": [],
+        "estimated_total": price_range,
+        "final_price": None,
         "created_at": now,
         "updated_at": now
     }
     await db.bookings.insert_one(booking_doc)
-    return BookingResponse(**booking_doc)
+    return booking_doc
+
+@api_router.post("/bookings/with-extras")
+async def create_booking_with_extras(booking: BookingCreateWithExtras, current_user: dict = Depends(get_current_user)):
+    user = await db.users.find_one({"id": current_user["user_id"]}, {"_id": 0})
+    if not user:
+        raise HTTPException(status_code=404, detail="User not found")
+    
+    # Get dynamic price range
+    price_range = await get_dynamic_price_range(booking.service_type, booking.tank_size)
+    
+    # Get extra charges details
+    extra_charges_list = []
+    extras_total = 0
+    if booking.extra_charges:
+        charges = await db.extra_charges.find(
+            {"id": {"$in": booking.extra_charges}, "is_active": True},
+            {"_id": 0}
+        ).to_list(20)
+        extra_charges_list = [{"id": c["id"], "name": c["name"], "price": c["price"]} for c in charges]
+        extras_total = sum(c["price"] for c in charges)
+    
+    # Calculate estimated total
+    service = await db.services.find_one({"service_key": booking.service_type, "is_active": True}, {"_id": 0})
+    if service:
+        pricing = service["pricing"]
+        size_key = f"{booking.tank_size}_min"
+        base_min = pricing.get(size_key, 0)
+        size_key_max = f"{booking.tank_size}_max"
+        base_max = pricing.get(size_key_max, 0)
+        estimated_total = f"₹{base_min + extras_total:,} - ₹{base_max + extras_total:,}"
+    else:
+        estimated_total = price_range
+    
+    now = datetime.now(timezone.utc).isoformat()
+    booking_doc = {
+        "id": str(uuid.uuid4()),
+        "user_id": current_user["user_id"],
+        "user_name": user["name"],
+        "user_phone": user["phone"],
+        "service_type": booking.service_type,
+        "tank_size": booking.tank_size,
+        "date": booking.date,
+        "time_slot": booking.time_slot,
+        "notes": booking.notes or "",
+        "status": "requested",
+        "price_range": price_range,
+        "extra_charges": extra_charges_list,
+        "estimated_total": estimated_total,
+        "final_price": None,
+        "created_at": now,
+        "updated_at": now
+    }
+    await db.bookings.insert_one(booking_doc)
+    return booking_doc
 
 @api_router.get("/bookings", response_model=List[BookingResponse])
 async def get_user_bookings(current_user: dict = Depends(get_current_user)):
