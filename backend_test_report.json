@@ -1,0 +1,119 @@
+{
+  "total_tests": 15,
+  "passed_tests": 15,
+  "failed_tests": 0,
+  "success_rate": 100.0,
+  "test_results": [
+    {
+      "test": "User Login",
+      "status": "PASS",
+      "details": "User logged in successfully",
+      "response_data": {
+        "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VyX2lkIjoiOTc0MGI3YzItNjMyYy00MThmLWI3N2ItMWRiZDljMDljYTllIiwicGhvbmUiOiI5ODc2NTQzMjEwIiwiaXNfYWRtaW4iOmZhbHNlLCJleHAiOjE3NjkxMDQ2OTguNjQ4NDI2fQ.saiGTPDqQBvxUsEgg1Qgz1QZl66iY45LQ5VsKV5LB1s",
+        "user": {
+          "id": "9740b7c2-632c-418f-b77b-1dbd9c09ca9e",
+          "name": "Test User",
+          "phone": "9876543210",
+          "city": "Thane",
+          "is_admin": false,
+          "created_at": "2026-01-15T17:58:18.647992+00:00"
+        }
+      }
+    },
+    {
+      "test": "Get User Profile",
+      "status": "PASS",
+      "details": "Profile retrieved: Test User",
+      "response_data": null
+    },
+    {
+      "test": "Admin Login",
+      "status": "PASS",
+      "details": "Admin logged in successfully",
+      "response_data": {
+        "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VyX2lkIjoiNjFlMmZhZjEtMGZhZS00MDMxLTg5MjYtZWVlZDQyNDkzN2U5IiwicGhvbmUiOiI5OTk5OTk5OTk5IiwiaXNfYWRtaW4iOnRydWUsImV4cCI6MTc2OTEwNDY5OC43Mjc2MDN9.h4_pxeRVB2MLIhE0b6a6ufinErwu6cfDCJyNXnBN7WQ",
+        "user": {
+          "id": "61e2faf1-0fae-4031-8926-eeed424937e9",
+          "name": "Admin User",
+          "phone": "9999999999",
+          "city": "Thane",
+          "is_admin": true,
+          "created_at": "2026-01-15T17:58:18.727199+00:00"
+        }
+      }
+    },
+    {
+      "test": "Check Availability",
+      "status": "PASS",
+      "details": "Found 8 available slots",
+      "response_data": null
+    },
+    {
+      "test": "Create Booking",
+      "status": "PASS",
+      "details": "Booking created with ID: 8a180eb3-e8ac-4a64-ac1b-3a3ff251c2ec",
+      "response_data": null
+    },
+    {
+      "test": "Get User Bookings",
+      "status": "PASS",
+      "details": "Retrieved 1 bookings",
+      "response_data": null
+    },
+    {
+      "test": "Get All Bookings (Admin)",
+      "status": "PASS",
+      "details": "Retrieved 1 bookings",
+      "response_data": null
+    },
+    {
+      "test": "Update Booking Status",
+      "status": "PASS",
+      "details": "Booking confirmed successfully",
+      "response_data": null
+    },
+    {
+      "test": "Create Review",
+      "status": "PASS",
+      "details": "Review created with ID: 6aafec49-95a2-4bd2-b79e-ef86deaac88a",
+      "response_data": null
+    },
+    {
+      "test": "Get My Reviews",
+      "status": "PASS",
+      "details": "Retrieved 1 reviews",
+      "response_data": null
+    },
+    {
+      "test": "Get All Reviews (Admin)",
+      "status": "PASS",
+      "details": "Retrieved 1 reviews",
+      "response_data": null
+    },
+    {
+      "test": "Approve Review",
+      "status": "PASS",
+      "details": "Review approved successfully",
+      "response_data": null
+    },
+    {
+      "test": "AI Chat",
+      "status": "PASS",
+      "details": "AI responded: Feed most goldfish **1\u20132 times per day**, offering only what they can finish in **about 30\u201360 second...",
+      "response_data": null
+    },
+    {
+      "test": "Get Chat History",
+      "status": "PASS",
+      "details": "Retrieved 1 chat messages",
+      "response_data": null
+    },
+    {
+      "test": "Get Admin Stats",
+      "status": "PASS",
+      "details": "Stats retrieved successfully",
+      "response_data": null
+    }
+  ],
+  "failed_tests_details": []
+}
