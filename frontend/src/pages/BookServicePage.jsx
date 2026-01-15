@@ -263,6 +263,46 @@ const BookServicePage = () => {
     setCancelDialog(true);
   };
 
+  const openReviewDialog = (booking) => {
+    setBookingToReview(booking);
+    setReviewRating(0);
+    setReviewFeedback('');
+    setReviewDialog(true);
+  };
+
+  const handleSubmitReview = async () => {
+    if (reviewRating === 0) {
+      toast.error('Please select a rating');
+      return;
+    }
+    if (!reviewFeedback.trim()) {
+      toast.error('Please add your feedback');
+      return;
+    }
+
+    setSubmittingReview(true);
+    try {
+      await axios.post(`${API}/reviews/booking`, {
+        booking_id: bookingToReview.id,
+        rating: reviewRating,
+        feedback: reviewFeedback.trim()
+      }, {
+        headers: getAuthHeaders()
+      });
+      toast.success('Thank you! Your review will be published after approval.');
+      setReviewDialog(false);
+      setReviewedBookings(prev => [...prev, bookingToReview.id]);
+    } catch (error) {
+      console.error('Review error:', error);
+      toast.error(error.response?.data?.detail || 'Failed to submit review');
+    }
+    setSubmittingReview(false);
+  };
+
+  const canReview = (booking) => {
+    return booking.status === 'completed' && !reviewedBookings.includes(booking.id);
+  };
+
   const canProceed = () => {
     if (step === 1) return serviceType && tankSize;
     if (step === 2) return selectedDate && timeSlot;
