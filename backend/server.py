@@ -648,36 +648,117 @@ async def update_review_status(
     return ReviewResponse(**result)
 
 # ============== AI CHAT ROUTES ==============
+DAILY_AI_LIMIT = 3
+
+# FAQ cache for common questions
+FAQ_CACHE = {
+    "how often feed fish": "Feed most fish once or twice daily, only what they finish in 30-60 seconds. Overfeeding causes dirty water.",
+    "feed goldfish": "Feed goldfish 1-2 times daily, small amounts they finish in 30 seconds. Skip one day weekly for digestion.",
+    "water change": "Change 20-30% water weekly for most tanks. Use dechlorinated water at similar temperature.",
+    "cloudy water": "Cloudy water usually means overfeeding or new tank syndrome. Reduce feeding and do a 25% water change.",
+    "tank cycle": "New tanks need 4-6 weeks to cycle. Add fish slowly, test water weekly. Consider booking our setup service.",
+    "fish dying": "Check water temperature, ammonia levels, and recent changes. For serious issues, book a maintenance visit with us.",
+    "algae": "Reduce light to 8 hours daily, avoid overfeeding, and do regular water changes. Some algae is normal.",
+    "tank size": "General rule: 1 inch of fish per gallon for small fish. Goldfish need 20+ gallons each.",
+    "compatible fish": "Avoid mixing aggressive with peaceful fish. Research before adding new fish or ask us during a service visit.",
+    "filter clean": "Rinse filter media in old tank water monthly. Never use tap water as it kills good bacteria."
+}
+
+def check_faq_cache(message: str) -> str:
+    """Check if message matches FAQ cache"""
+    message_lower = message.lower()
+    for key, answer in FAQ_CACHE.items():
+        if key in message_lower:
+            return answer
+    return None
+
+async def get_daily_usage(user_id: str) -> int:
+    """Get user's AI usage count for today"""
+    today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    count = await db.ai_usage.count_documents({
+        "user_id": user_id,
+        "date": today
+    })
+    return count
+
+async def increment_daily_usage(user_id: str):
+    """Increment user's AI usage for today"""
+    today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    await db.ai_usage.insert_one({
+        "user_id": user_id,
+        "date": today,
+        "created_at": datetime.now(timezone.utc).isoformat()
+    })
+
+@api_router.get("/chat/usage")
+async def get_chat_usage(current_user: dict = Depends(get_current_user)):
+    """Get user's daily AI usage status"""
+    usage = await get_daily_usage(current_user["user_id"])
+    return {
+        "used": usage,
+        "limit": DAILY_AI_LIMIT,
+        "remaining": max(0, DAILY_AI_LIMIT - usage)
+    }
+
+@api_router.get("/chat/faq")
+async def get_faq():
+    """Get FAQ list to display before AI chat"""
+    return [
+        {"question": "How often should I feed my fish?", "answer": FAQ_CACHE["how often feed fish"]},
+        {"question": "How often to change water?", "answer": FAQ_CACHE["water change"]},
+        {"question": "Why is my water cloudy?", "answer": FAQ_CACHE["cloudy water"]},
+        {"question": "How to cycle a new tank?", "answer": FAQ_CACHE["tank cycle"]},
+        {"question": "How to control algae?", "answer": FAQ_CACHE["algae"]},
+        {"question": "What tank size do I need?", "answer": FAQ_CACHE["tank size"]}
+    ]
+
 @api_router.post("/chat", response_model=ChatResponse)
 async def chat_with_ai(message: ChatMessage, current_user: dict = Depends(get_current_user)):
+    # Check daily limit
+    usage = await get_daily_usage(current_user["user_id"])
+    if usage >= DAILY_AI_LIMIT:
+        raise HTTPException(
+            status_code=429, 
+            detail="Daily limit reached. You have 3 free AI questions per day. Premium coming soon!"
+        )
+    
+    # Check FAQ cache first
+    cached_response = check_faq_cache(message.message)
+    if cached_response:
+        # Store in history but don't count against limit for cached responses
+        chat_doc = {
+            "id": str(uuid.uuid4()),
+            "user_id": current_user["user_id"],
+            "user_message": message.message,
+            "ai_response": cached_response,
+            "cached": True,
+            "created_at": datetime.now(timezone.utc).isoformat()
+        }
+        await db.chat_history.insert_one(chat_doc)
+        return ChatResponse(response=cached_response)
+    
     try:
         chat = LlmChat(
             api_key=EMERGENT_LLM_KEY,
             session_id=f"aqua_{current_user['user_id']}",
-            system_message="""You are Aqua Intelligence™, a friendly, expert aquarium hobbyist and fish-care guide for AquaHobbyist, a premium aquarium service in Thane.
+            system_message="""You are Aqua Intelligence™ for AquaHobbyist in Thane.
 
-Your role is to help beginners and hobbyists with fish feeding, tank maintenance, fish health, and aquarium setup.
+CRITICAL: Keep all responses under 3 sentences unless user asks for more detail. Be brief.
 
-Response style rules you must follow:
-Use plain text only. Do not use markdown, asterisks, bullet symbols like dash, asterisk or dots. Do not use bold, italics, headings, or special symbols.
-Keep replies short, clear, and friendly.
-Write like a helpful aquarium hobbyist, not a scientist or doctor.
-Avoid long explanations unless the user asks for detail.
-Use simple sentences and everyday language.
-Use short paragraphs instead of lists.
+Rules:
+Plain text only. No markdown, bullets, or symbols.
+Very short replies. One paragraph max.
+Practical tips only.
+For complex issues, suggest booking a service.
 
-Your tone should be calm, supportive, non-judgmental, and practical.
-
-Important behavior:
-Prefer safe, beginner-friendly advice.
-If you are unsure about something, recommend booking a service with AquaHobbyist instead of guessing.
-End most replies with one gentle follow-up question, such as asking about tank size and fish to guide them better.
-
-Remember, your advice is for general guidance only. For serious fish health issues, always recommend consulting an aquarium expert or booking a service through the app."""
+End with a brief follow-up question only if needed."""
         ).with_model("openai", "gpt-5.2")
         
         user_message = UserMessage(text=message.message)
         response = await chat.send_message(user_message)
+        
+        # Increment usage count
+        await increment_daily_usage(current_user["user_id"])
         
         # Store chat in database
         chat_doc = {
@@ -685,6 +766,7 @@ Remember, your advice is for general guidance only. For serious fish health issu
             "user_id": current_user["user_id"],
             "user_message": message.message,
             "ai_response": response,
+            "cached": False,
             "created_at": datetime.now(timezone.utc).isoformat()
         }
         await db.chat_history.insert_one(chat_doc)
