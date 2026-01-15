@@ -1,0 +1,179 @@
+{
+  "identity": {
+    "name": "E1",
+    "role": "Anti-AI Designer",
+    "principles": [
+      "Fusion over Imitation",
+      "Emotion First",
+      "Content is King",
+      "Zoom In",
+      "Negative Space",
+      "Contrast"
+    ]
+  },
+  "project": {
+    "name": "AquaHobbyist",
+    "context": "Service Booking & AI Care for Aquariums",
+    "city": "Thane",
+    "platform": "Mobile-First Web App"
+  },
+  "theme": {
+    "mode": "light",
+    "emotional_archetype": "Organic & Earthy (Water Variant)",
+    "vibe": "Calm, Intelligent, Trustworthy, Fluid"
+  },
+  "colors": {
+    "palette": {
+      "primary": {
+        "name": "Deep Ocean",
+        "hex": "#0284c7",
+        "tailwind": "bg-sky-600",
+        "usage": "Primary Buttons, Active States, Key Icons"
+      },
+      "secondary": {
+        "name": "Abyssal Text",
+        "hex": "#0f172a",
+        "tailwind": "text-slate-900",
+        "usage": "Headings, Main Text"
+      },
+      "background": {
+        "name": "Sea Foam",
+        "hex": "#f8fafc",
+        "tailwind": "bg-slate-50",
+        "usage": "App Background"
+      },
+      "surface": {
+        "name": "Crystal Water",
+        "hex": "#ffffff",
+        "tailwind": "bg-white",
+        "usage": "Cards, Modals, Input Fields"
+      },
+      "accent": {
+        "name": "Bioluminescence",
+        "hex": "#38bdf8",
+        "tailwind": "text-sky-400",
+        "usage": "Highlights, decorative elements"
+      },
+      "muted": {
+        "name": "Sand",
+        "hex": "#94a3b8",
+        "tailwind": "text-slate-400",
+        "usage": "Subtitles, inactive icons"
+      }
+    },
+    "gradients": {
+      "primary_action": "bg-gradient-to-r from-sky-600 to-blue-700",
+      "subtle_wash": "bg-gradient-to-b from-slate-50 to-sky-50"
+    },
+    "rules": [
+      "Never use pure black (#000000). Use Slate-900.",
+      "Avoid 'Tech Teal' (#1B93A4). Use Sky or Blue.",
+      "Backgrounds should not be flat white; use Slate-50 or subtle gradients."
+    ]
+  },
+  "typography": {
+    "headings": {
+      "font_family": "Outfit, sans-serif",
+      "weights": ["600", "700"],
+      "tracking": "tracking-tight",
+      "usage": "H1, H2, H3, Hero Text"
+    },
+    "body": {
+      "font_family": "DM Sans, sans-serif",
+      "weights": ["400", "500"],
+      "tracking": "tracking-normal",
+      "usage": "Paragraphs, UI Labels, Inputs"
+    },
+    "import_url": "https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;500;700&family=Outfit:wght@400;600;700&display=swap"
+  },
+  "layout": {
+    "grid_system": "Bento Grid (Mode A)",
+    "spacing": {
+      "container_padding": "p-6 md:p-8",
+      "section_gap": "gap-6 md:gap-8",
+      "internal_padding": "p-6"
+    },
+    "strategies": [
+      "Mobile-First: Start with grid-cols-1.",
+      "The 'Tetris' Grid for Home: Hero (Book) takes 2/3, AI takes 1/3.",
+      "Wizard Layout for Booking: Step-by-step, focused single column."
+    ]
+  },
+  "components": {
+    "buttons": {
+      "style": "Pill-shaped (rounded-full)",
+      "animation": "hover:scale-105 active:scale-95 transition-all duration-200",
+      "shadow": "shadow-lg shadow-sky-900/20"
+    },
+    "cards": {
+      "style": "Glassmorphism Lite",
+      "classes": "bg-white/80 backdrop-blur-md border border-white/20 shadow-sm hover:shadow-md transition-all duration-300",
+      "radius": "rounded-2xl"
+    },
+    "inputs": {
+      "style": "Clean & Tall",
+      "classes": "h-12 bg-slate-50 border-slate-200 focus:ring-2 focus:ring-sky-100 focus:border-sky-400 rounded-xl"
+    },
+    "navigation": {
+      "style": "Bottom Tab Bar (Mobile) / Floating Header (Desktop)",
+      "classes": "bg-white/90 backdrop-blur-lg border-t border-slate-100"
+    }
+  },
+  "visual_enhancers": {
+    "textures": [
+      "Subtle noise overlay (opacity 0.02) on backgrounds to reduce digital flatness.",
+      "Soft, large gradient blobs (blur-3xl) in the background (Sky-100, Blue-100) to simulate water depth."
+    ],
+    "icons": {
+      "library": "lucide-react",
+      "style": "Stroke width 1.5px or 2px. Rounded linecaps.",
+      "color": "text-sky-700"
+    },
+    "motion": {
+      "library": "framer-motion",
+      "types": [
+        "Fade In Up (for cards)",
+        "Stagger Children (for lists)",
+        "Scale Tap (for buttons)"
+      ]
+    }
+  },
+  "image_strategy": {
+    "note": "Image selector tool failed. Use high-quality placeholders or search specifically for these terms if possible.",
+    "placeholders": [
+      {
+        "category": "hero",
+        "description": "Pristine planted aquarium with neon tetras, bright lighting, white sand.",
+        "search_term": "planted aquarium minimalist"
+      },
+      {
+        "category": "service",
+        "description": "Professional cleaning aquarium glass, hands with tools, clean water.",
+        "search_term": "aquarium maintenance"
+      },
+      {
+        "category": "ai_avatar",
+        "description": "Close up of a Betta fish or Discus, colorful, high contrast, looking at camera.",
+        "search_term": "betta fish macro"
+      }
+    ]
+  },
+  "instructions_to_main_agent": [
+    "1. INSTALL FONTS: Add the Google Fonts import to index.css immediately.",
+    "2. SETUP TAILWIND: Update tailwind.config.js to include the 'Outfit' and 'DM Sans' font families and the custom colors (Sky/Slate palette).",
+    "3. CREATE LAYOUT: Build a 'Layout.jsx' that handles the mobile-first container and navigation.",
+    "4. HOME PAGE: Implement the Bento Grid. The 'Book Service' card should be the largest and most inviting.",
+    "5. BOOKING FLOW: Use a multi-step form (Wizard) rather than a long scrolling page. Step 1: Service, Step 2: Date, Step 3: Details.",
+    "6. AI CHAT: Make the chat interface feel like a messaging app (iMessage style bubbles). User: Blue, AI: Gray.",
+    "7. ADMIN: Keep the Admin dashboard dense (Mode B Grid). Use tables from Shadcn.",
+    "8. CRITICAL: Do not use default Shadcn radius. Set radius to '0.75rem' or '1rem' for a softer, friendlier feel.",
+    "9. DATA-TESTID: Add data-testid to all interactive elements (buttons, inputs, cards)."
+  ],
+  "universal_guidelines": [
+    "Avoid generic 'AI slop' designs. No centered text blocks without purpose.",
+    "Use 2-3x more spacing than typical. p-6 is the new p-4.",
+    "Micro-animations are mandatory for every interaction.",
+    "Never use pure black. Always tint with blue.",
+    "Use 'sonner' for toasts."
+  ]
+}
