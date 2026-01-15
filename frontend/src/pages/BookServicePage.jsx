@@ -613,7 +613,7 @@ const BookServicePage = () => {
                       <div>
                         <p className="text-sm text-slate-500">Service</p>
                         <p className="font-medium text-slate-900">
-                          {getSelectedService()?.title}
+                          {getSelectedService()?.name}
                         </p>
                       </div>
                       <div className="text-right">
