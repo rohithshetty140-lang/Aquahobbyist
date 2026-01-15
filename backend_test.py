@@ -355,6 +355,10 @@ class AquaHobbyistAPITester:
         # Test booking flow
         booking_id = self.test_booking_flow()
         
+        # Test My Bookings features (reschedule/cancel)
+        if booking_id:
+            self.test_my_bookings_features(booking_id)
+        
         # Test admin booking management
         if self.admin_token and booking_id:
             self.test_admin_booking_management(booking_id)
