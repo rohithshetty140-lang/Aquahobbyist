@@ -339,6 +339,192 @@ class AquaHobbyistAPITester:
         else:
             self.log_test("Get Admin Stats", False, f"Failed to get stats: {response}")
 
+    def test_services_management(self):
+        """Test services management (new feature)"""
+        print("\n🛠️ Testing Services Management...")
+        
+        # Test get public services
+        success, response = self.make_request('GET', 'services')
+        if success and isinstance(response, list):
+            self.log_test("Get Public Services", True, f"Retrieved {len(response)} services")
+            services = response
+        else:
+            self.log_test("Get Public Services", False, f"Failed to get services: {response}")
+            return None
+
+        if not self.admin_token:
+            self.log_test("Services Management", False, "No admin token available")
+            return None
+
+        # Test get all services (admin)
+        success, response = self.make_request('GET', 'admin/services', token=self.admin_token)
+        if success and isinstance(response, list):
+            self.log_test("Get All Services (Admin)", True, f"Retrieved {len(response)} services")
+        else:
+            self.log_test("Get All Services (Admin)", False, f"Failed to get admin services: {response}")
+
+        # Test create new service
+        new_service = {
+            "name": "Test Custom Service",
+            "service_key": "test_service",
+            "description": "A test service for API testing",
+            "pricing": {
+                "small_min": 1000,
+                "small_max": 1500,
+                "medium_min": 2000,
+                "medium_max": 2500,
+                "large_min": 3000,
+                "large_max": 3500
+            },
+            "is_active": True
+        }
+        
+        success, response = self.make_request('POST', 'admin/services', new_service, 
+                                            token=self.admin_token, expected_status=200)
+        if success and 'id' in response:
+            service_id = response['id']
+            self.log_test("Create Service", True, f"Service created with ID: {service_id}")
+            
+            # Test update service
+            updated_service = new_service.copy()
+            updated_service['name'] = "Updated Test Service"
+            updated_service['pricing']['small_min'] = 1200
+            
+            success, response = self.make_request('PUT', f'admin/services/{service_id}', 
+                                                updated_service, token=self.admin_token)
+            if success:
+                self.log_test("Update Service", True, "Service updated successfully")
+            else:
+                self.log_test("Update Service", False, f"Failed to update service: {response}")
+            
+            # Test delete service
+            success, response = self.make_request('DELETE', f'admin/services/{service_id}', 
+                                                token=self.admin_token)
+            if success:
+                self.log_test("Delete Service", True, "Service deleted successfully")
+            else:
+                self.log_test("Delete Service", False, f"Failed to delete service: {response}")
+                
+            return service_id
+        else:
+            self.log_test("Create Service", False, f"Failed to create service: {response}")
+            return None
+
+    def test_extra_charges_management(self):
+        """Test extra charges management (new feature)"""
+        print("\n💰 Testing Extra Charges Management...")
+        
+        # Test get public extra charges
+        success, response = self.make_request('GET', 'extra-charges')
+        if success and isinstance(response, list):
+            self.log_test("Get Public Extra Charges", True, f"Retrieved {len(response)} extra charges")
+        else:
+            self.log_test("Get Public Extra Charges", False, f"Failed to get extra charges: {response}")
+
+        if not self.admin_token:
+            self.log_test("Extra Charges Management", False, "No admin token available")
+            return None
+
+        # Test get all extra charges (admin)
+        success, response = self.make_request('GET', 'admin/extra-charges', token=self.admin_token)
+        if success and isinstance(response, list):
+            self.log_test("Get All Extra Charges (Admin)", True, f"Retrieved {len(response)} extra charges")
+        else:
+            self.log_test("Get All Extra Charges (Admin)", False, f"Failed to get admin extra charges: {response}")
+
+        # Test create new extra charge
+        new_charge = {
+            "name": "Test Canister Cleaning",
+            "description": "Deep cleaning of canister filter for testing",
+            "price": 500,
+            "is_active": True
+        }
+        
+        success, response = self.make_request('POST', 'admin/extra-charges', new_charge, 
+                                            token=self.admin_token, expected_status=200)
+        if success and 'id' in response:
+            charge_id = response['id']
+            self.log_test("Create Extra Charge", True, f"Extra charge created with ID: {charge_id}")
+            
+            # Test update extra charge
+            updated_charge = new_charge.copy()
+            updated_charge['name'] = "Updated Test Cleaning"
+            updated_charge['price'] = 600
+            
+            success, response = self.make_request('PUT', f'admin/extra-charges/{charge_id}', 
+                                                updated_charge, token=self.admin_token)
+            if success:
+                self.log_test("Update Extra Charge", True, "Extra charge updated successfully")
+            else:
+                self.log_test("Update Extra Charge", False, f"Failed to update extra charge: {response}")
+            
+            # Test delete extra charge
+            success, response = self.make_request('DELETE', f'admin/extra-charges/{charge_id}', 
+                                                token=self.admin_token)
+            if success:
+                self.log_test("Delete Extra Charge", True, "Extra charge deleted successfully")
+            else:
+                self.log_test("Delete Extra Charge", False, f"Failed to delete extra charge: {response}")
+                
+            return charge_id
+        else:
+            self.log_test("Create Extra Charge", False, f"Failed to create extra charge: {response}")
+            return None
+
+    def test_booking_with_extras(self):
+        """Test booking with extra charges (new feature)"""
+        print("\n📅💰 Testing Booking with Extras...")
+        
+        if not self.user_token:
+            self.log_test("Booking with Extras", False, "No user token available")
+            return None
+
+        # First get available extra charges
+        success, response = self.make_request('GET', 'extra-charges')
+        if not success or not response:
+            self.log_test("Booking with Extras", False, "No extra charges available for testing")
+            return None
+            
+        extra_charges = response
+        if not extra_charges:
+            self.log_test("Booking with Extras", False, "No active extra charges found")
+            return None
+
+        # Test availability check
+        tomorrow = (datetime.now() + timedelta(days=1)).strftime('%Y-%m-%d')
+        success, response = self.make_request('GET', f'availability?date={tomorrow}', token=self.user_token)
+        if not success or not response.get('available_slots'):
+            self.log_test("Booking with Extras", False, "No available slots for testing")
+            return None
+
+        available_slots = response['available_slots']
+        
+        # Test create booking with extras
+        booking_data = {
+            "service_type": "maintenance",
+            "tank_size": "large",
+            "date": tomorrow,
+            "time_slot": available_slots[0],
+            "notes": "Test booking with extras from API test",
+            "extra_charges": [extra_charges[0]['id']] if extra_charges else []
+        }
+        
+        success, response = self.make_request('POST', 'bookings/with-extras', booking_data, 
+                                            token=self.user_token, expected_status=200)
+        if success and 'id' in response:
+            booking_id = response['id']
+            # Check if extra charges are included in response
+            if 'extra_charges' in response and response['extra_charges']:
+                self.log_test("Create Booking with Extras", True, 
+                            f"Booking with extras created: {booking_id}, extras: {len(response['extra_charges'])}")
+            else:
+                self.log_test("Create Booking with Extras", False, 
+                            "Booking created but extra charges not properly saved")
+            return booking_id
+        else:
+            self.log_test("Create Booking with Extras", False, f"Failed to create booking with extras: {response}")
+            return None
+
     def run_all_tests(self):
         """Run complete test suite"""
         print("🚀 Starting AquaHobbyist API Test Suite...")
