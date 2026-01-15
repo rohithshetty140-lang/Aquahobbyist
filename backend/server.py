@@ -197,12 +197,63 @@ async def get_admin_user(credentials: HTTPAuthorizationCredentials = Depends(sec
         raise HTTPException(status_code=403, detail="Admin access required")
     return payload
 
-def get_price_range(service_type: str, tank_size: str) -> str:
-    prices = {
+async def get_dynamic_price_range(service_type: str, tank_size: str) -> str:
+    """Get price range from database, fallback to defaults"""
+    service = await db.services.find_one({"service_key": service_type, "is_active": True}, {"_id": 0})
+    if service:
+        pricing = service["pricing"]
+        size_map = {
+            "small": (pricing["small_min"], pricing["small_max"]),
+            "medium": (pricing["medium_min"], pricing["medium_max"]),
+            "large": (pricing["large_min"], pricing["large_max"])
+        }
+        min_p, max_p = size_map.get(tank_size, (0, 0))
+        return f"₹{min_p:,} - ₹{max_p:,}"
+    
+    # Fallback defaults
+    defaults = {
         "setup": {"small": "₹2,000 - ₹3,500", "medium": "₹4,000 - ₹6,500", "large": "₹7,000 - ₹12,000"},
         "maintenance": {"small": "₹500 - ₹800", "medium": "₹1,000 - ₹1,500", "large": "₹2,000 - ₹3,000"}
     }
-    return prices.get(service_type, {}).get(tank_size, "Contact for quote")
+    return defaults.get(service_type, {}).get(tank_size, "Contact for quote")
+
+async def init_default_services():
+    """Initialize default services if none exist"""
+    count = await db.services.count_documents({})
+    if count == 0:
+        now = datetime.now(timezone.utc).isoformat()
+        default_services = [
+            {
+                "id": str(uuid.uuid4()),
+                "name": "Aquarium Setup",
+                "service_key": "setup",
+                "description": "New tank setup, cycling, and initial fish introduction",
+                "pricing": {
+                    "small_min": 2000, "small_max": 3500,
+                    "medium_min": 4000, "medium_max": 6500,
+                    "large_min": 7000, "large_max": 12000
+                },
+                "is_active": True,
+                "created_at": now,
+                "updated_at": now
+            },
+            {
+                "id": str(uuid.uuid4()),
+                "name": "Aquarium Maintenance",
+                "service_key": "maintenance",
+                "description": "Regular cleaning, water changes, and health checks",
+                "pricing": {
+                    "small_min": 500, "small_max": 800,
+                    "medium_min": 1000, "medium_max": 1500,
+                    "large_min": 2000, "large_max": 3000
+                },
+                "is_active": True,
+                "created_at": now,
+                "updated_at": now
+            }
+        ]
+        await db.services.insert_many(default_services)
+        logger.info("Default services initialized")
 
 # ============== AUTH ROUTES ==============
 @api_router.post("/auth/login", response_model=LoginResponse)
