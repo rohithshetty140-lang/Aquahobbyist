@@ -185,44 +185,32 @@ const AskAIPage = () => {
                 </p>
               </div>
 
-              {/* FAQ Toggle */}
-              <button
-                data-testid="toggle-faq-btn"
-                onClick={() => setShowFaq(!showFaq)}
-                className="w-full flex items-center justify-between bg-sky-50 rounded-xl p-4 border border-sky-200"
-              >
-                <div className="flex items-center gap-2">
-                  <HelpCircle className="w-5 h-5 text-sky-600" />
-                  <span className="font-medium text-sky-700">Frequently Asked Questions</span>
-                </div>
-                {showFaq ? <ChevronUp className="w-5 h-5 text-sky-600" /> : <ChevronDown className="w-5 h-5 text-sky-600" />}
-              </button>
-
-              {/* FAQ List */}
-              <AnimatePresence>
-                {showFaq && faqList.length > 0 && (
-                  <motion.div
-                    initial={{ opacity: 0, height: 0 }}
-                    animate={{ opacity: 1, height: 'auto' }}
-                    exit={{ opacity: 0, height: 0 }}
-                    className="space-y-2"
-                  >
-                    {faqList.map((faq, index) => (
-                      <button
-                        key={index}
-                        data-testid={`faq-${index}-btn`}
-                        onClick={() => handleFaqClick(faq)}
-                        className="w-full text-left p-3 bg-white rounded-xl border border-slate-200 hover:border-sky-400 hover:bg-sky-50 transition-colors"
-                      >
-                        <p className="text-sm font-medium text-slate-800">{faq.question}</p>
-                      </button>
-                    ))}
-                    <p className="text-xs text-slate-500 text-center pt-2">
-                      Tap a question for instant answers (doesn't use your daily limit)
-                    </p>
-                  </motion.div>
-                )}
-              </AnimatePresence>
+              {/* FAQ List - Always visible by default */}
+              {faqLoaded && faqList.length > 0 && (
+                <motion.div
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: 1 }}
+                  className="space-y-2"
+                >
+                  <div className="flex items-center gap-2 mb-3">
+                    <HelpCircle className="w-5 h-5 text-sky-600" />
+                    <span className="font-medium text-sky-700">Quick Answers (Free)</span>
+                  </div>
+                  {faqList.map((faq, index) => (
+                    <button
+                      key={index}
+                      data-testid={`faq-${index}-btn`}
+                      onClick={() => handleFaqClick(faq)}
+                      className="w-full text-left p-3 bg-white rounded-xl border border-slate-200 hover:border-sky-400 hover:bg-sky-50 transition-colors"
+                    >
+                      <p className="text-sm font-medium text-slate-800">{faq.question}</p>
+                    </button>
+                  ))}
+                  <p className="text-xs text-slate-500 text-center pt-2">
+                    Tap a question for instant answers (doesn't use your daily limit)
+                  </p>
+                </motion.div>
+              )}
             </motion.div>
           )}
 
