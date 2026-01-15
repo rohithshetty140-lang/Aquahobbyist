@@ -1,15 +1,15 @@
 {
-  "total_tests": 20,
-  "passed_tests": 20,
-  "failed_tests": 0,
-  "success_rate": 100.0,
+  "total_tests": 23,
+  "passed_tests": 21,
+  "failed_tests": 2,
+  "success_rate": 91.3,
   "test_results": [
     {
       "test": "User Login",
       "status": "PASS",
       "details": "User logged in successfully",
       "response_data": {
-        "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VyX2lkIjoiOTc0MGI3YzItNjMyYy00MThmLWI3N2ItMWRiZDljMDljYTllIiwicGhvbmUiOiI5ODc2NTQzMjEwIiwiaXNfYWRtaW4iOmZhbHNlLCJleHAiOjE3NjkxMDY1MjcuMTkwNjE1fQ.m4ZgGu19JTmmNWJ72HA7T7mxoMgtntb3FQXhw4ITDd4",
+        "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VyX2lkIjoiOTc0MGI3YzItNjMyYy00MThmLWI3N2ItMWRiZDljMDljYTllIiwicGhvbmUiOiI5ODc2NTQzMjEwIiwiaXNfYWRtaW4iOmZhbHNlLCJleHAiOjE3NjkxMDg4MzUuMzA3ODY4fQ.hqIxtvJMC2YEHIY5rI1rn7utkf7XlRTQi6wjqX97Mrc",
         "user": {
           "id": "9740b7c2-632c-418f-b77b-1dbd9c09ca9e",
           "name": "Test User",
@@ -31,93 +31,45 @@
       "status": "PASS",
       "details": "Admin logged in successfully",
       "response_data": {
-        "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VyX2lkIjoiNjFlMmZhZjEtMGZhZS00MDMxLTg5MjYtZWVlZDQyNDkzN2U5IiwicGhvbmUiOiI5OTk5OTk5OTk5IiwiaXNfYWRtaW4iOnRydWUsImV4cCI6MTc2OTEwNjUyNy4yNjY1MDd9.Qz0n9NrDe7-vYNUdsKJi84HJXvJd3dV2w4Ct4fi1gUA",
+        "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VyX2lkIjoiZWNhYzhlMzMtMTUzNy00OWQ1LTgzMzEtMjkxYzUzOWVhOWI2IiwicGhvbmUiOiI5MjIxODAyNzA2IiwiaXNfYWRtaW4iOnRydWUsImV4cCI6MTc2OTEwODgzNS4zOTM4MjF9.E6pBsppcivm6qcqhEp7HZinrgmP2AMS8nH2rFRw4lKI",
         "user": {
-          "id": "61e2faf1-0fae-4031-8926-eeed424937e9",
+          "id": "ecac8e33-1537-49d5-8331-291c539ea9b6",
           "name": "Admin User",
-          "phone": "9999999999",
+          "phone": "9221802706",
           "city": "Thane",
           "is_admin": true,
-          "created_at": "2026-01-15T17:58:18.727199+00:00"
+          "created_at": "2026-01-15T18:37:53.218971+00:00"
         }
       }
     },
     {
       "test": "Check Availability",
       "status": "PASS",
-      "details": "Found 6 available slots",
+      "details": "Found 7 available slots",
       "response_data": null
     },
     {
       "test": "Create Booking",
-      "status": "PASS",
-      "details": "Booking created with ID: d7655e58-38dd-426f-90b5-58e01ad44ce4",
-      "response_data": null
-    },
-    {
-      "test": "Get User Bookings",
-      "status": "PASS",
-      "details": "Retrieved 3 bookings",
-      "response_data": null
-    },
-    {
-      "test": "Reschedule Booking",
-      "status": "PASS",
-      "details": "Booking rescheduled to 2026-01-17 at 02:00 PM",
-      "response_data": null
-    },
-    {
-      "test": "Reschedule Invalid Booking",
-      "status": "PASS",
-      "details": "Correctly returned 404 for invalid booking",
-      "response_data": null
-    },
-    {
-      "test": "Cancel Booking",
-      "status": "PASS",
-      "details": "Booking cancelled successfully",
-      "response_data": null
-    },
-    {
-      "test": "Cancel Invalid Booking",
-      "status": "PASS",
-      "details": "Correctly returned 404 for invalid booking",
-      "response_data": null
-    },
-    {
-      "test": "Reschedule Cancelled Booking",
-      "status": "PASS",
-      "details": "Correctly prevented reschedule of cancelled booking",
-      "response_data": null
-    },
-    {
-      "test": "Get All Bookings (Admin)",
-      "status": "PASS",
-      "details": "Retrieved 6 bookings",
-      "response_data": null
-    },
-    {
-      "test": "Update Booking Status",
-      "status": "PASS",
-      "details": "Booking confirmed successfully",
+      "status": "FAIL",
+      "details": "Failed to create booking: {'text': 'Internal Server Error', 'status_code': 520}",
       "response_data": null
     },
     {
       "test": "Create Review",
       "status": "PASS",
-      "details": "Review created with ID: af04f373-8c3d-414a-b89d-6aa9b841bdd6",
+      "details": "Review created with ID: d7121e01-782b-4e19-b874-0ea07b48e89f",
       "response_data": null
     },
     {
       "test": "Get My Reviews",
       "status": "PASS",
-      "details": "Retrieved 2 reviews",
+      "details": "Retrieved 3 reviews",
       "response_data": null
     },
     {
       "test": "Get All Reviews (Admin)",
       "status": "PASS",
-      "details": "Retrieved 3 reviews",
+      "details": "Retrieved 4 reviews",
       "response_data": null
     },
     {
@@ -129,13 +81,13 @@
     {
       "test": "AI Chat",
       "status": "PASS",
-      "details": "AI responded: Feed most goldfish **1\u20132 times per day**, giving only what they can finish in **about 30\u201360 seconds*...",
+      "details": "AI responded: Feed most goldfish **1\u20132 times per day**, offering only what they can finish in **about 30\u201360 second...",
       "response_data": null
     },
     {
       "test": "Get Chat History",
       "status": "PASS",
-      "details": "Retrieved 2 chat messages",
+      "details": "Retrieved 3 chat messages",
       "response_data": null
     },
     {
@@ -143,7 +95,86 @@
       "status": "PASS",
       "details": "Stats retrieved successfully",
       "response_data": null
+    },
+    {
+      "test": "Get Public Services",
+      "status": "PASS",
+      "details": "Retrieved 2 services",
+      "response_data": null
+    },
+    {
+      "test": "Get All Services (Admin)",
+      "status": "PASS",
+      "details": "Retrieved 2 services",
+      "response_data": null
+    },
+    {
+      "test": "Create Service",
+      "status": "PASS",
+      "details": "Service created with ID: 321ee2b6-e3d4-41d4-a08e-938ff8caba95",
+      "response_data": null
+    },
+    {
+      "test": "Update Service",
+      "status": "PASS",
+      "details": "Service updated successfully",
+      "response_data": null
+    },
+    {
+      "test": "Delete Service",
+      "status": "PASS",
+      "details": "Service deleted successfully",
+      "response_data": null
+    },
+    {
+      "test": "Get Public Extra Charges",
+      "status": "PASS",
+      "details": "Retrieved 0 extra charges",
+      "response_data": null
+    },
+    {
+      "test": "Get All Extra Charges (Admin)",
+      "status": "PASS",
+      "details": "Retrieved 0 extra charges",
+      "response_data": null
+    },
+    {
+      "test": "Create Extra Charge",
+      "status": "PASS",
+      "details": "Extra charge created with ID: be1cad03-d3c6-471b-8253-59ded9c7f321",
+      "response_data": null
+    },
+    {
+      "test": "Update Extra Charge",
+      "status": "PASS",
+      "details": "Extra charge updated successfully",
+      "response_data": null
+    },
+    {
+      "test": "Delete Extra Charge",
+      "status": "PASS",
+      "details": "Extra charge deleted successfully",
+      "response_data": null
+    },
+    {
+      "test": "Booking with Extras",
+      "status": "FAIL",
+      "details": "No extra charges available for testing",
+      "response_data": null
     }
   ],
-  "failed_tests_details": []
+  "failed_tests_details": [
+    {
+      "test": "Create Booking",
+      "status": "FAIL",
+      "details": "Failed to create booking: {'text': 'Internal Server Error', 'status_code': 520}",
+      "response_data": null
+    },
+    {
+      "test": "Booking with Extras",
+      "status": "FAIL",
+      "details": "No extra charges available for testing",
+      "response_data": null
+    }
+  ]
 }
