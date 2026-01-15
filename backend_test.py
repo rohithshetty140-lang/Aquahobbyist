@@ -167,6 +167,60 @@ class AquaHobbyistAPITester:
 
         return None
 
+    def test_my_bookings_features(self, booking_id: str):
+        """Test My Bookings reschedule and cancel features"""
+        print("\n📋 Testing My Bookings Features...")
+        
+        if not self.user_token or not booking_id:
+            self.log_test("My Bookings Features", False, "No user token or booking ID")
+            return
+
+        # Test reschedule booking
+        day_after_tomorrow = (datetime.now() + timedelta(days=2)).strftime('%Y-%m-%d')
+        reschedule_data = {
+            "new_date": day_after_tomorrow,
+            "new_time": "02:00 PM"
+        }
+        
+        success, response = self.make_request('PATCH', f'bookings/{booking_id}/reschedule', 
+                                            reschedule_data, token=self.user_token)
+        if success:
+            self.log_test("Reschedule Booking", True, f"Booking rescheduled to {day_after_tomorrow} at 02:00 PM")
+        else:
+            self.log_test("Reschedule Booking", False, f"Failed to reschedule: {response}")
+
+        # Test reschedule with invalid booking ID
+        success, response = self.make_request('PATCH', 'bookings/invalid-id/reschedule', 
+                                            reschedule_data, token=self.user_token, expected_status=404)
+        if success:
+            self.log_test("Reschedule Invalid Booking", True, "Correctly returned 404 for invalid booking")
+        else:
+            self.log_test("Reschedule Invalid Booking", False, f"Should have returned 404: {response}")
+
+        # Test cancel booking
+        success, response = self.make_request('PATCH', f'bookings/{booking_id}/cancel', 
+                                            {}, token=self.user_token)
+        if success:
+            self.log_test("Cancel Booking", True, "Booking cancelled successfully")
+        else:
+            self.log_test("Cancel Booking", False, f"Failed to cancel: {response}")
+
+        # Test cancel with invalid booking ID
+        success, response = self.make_request('PATCH', 'bookings/invalid-id/cancel', 
+                                            {}, token=self.user_token, expected_status=404)
+        if success:
+            self.log_test("Cancel Invalid Booking", True, "Correctly returned 404 for invalid booking")
+        else:
+            self.log_test("Cancel Invalid Booking", False, f"Should have returned 404: {response}")
+
+        # Test reschedule cancelled booking (should fail)
+        success, response = self.make_request('PATCH', f'bookings/{booking_id}/reschedule', 
+                                            reschedule_data, token=self.user_token, expected_status=400)
+        if success:
+            self.log_test("Reschedule Cancelled Booking", True, "Correctly prevented reschedule of cancelled booking")
+        else:
+            self.log_test("Reschedule Cancelled Booking", False, f"Should have returned 400: {response}")
+
     def test_admin_booking_management(self, booking_id: str):
         """Test admin booking management"""
         print("\n🛠️ Testing Admin Booking Management...")
