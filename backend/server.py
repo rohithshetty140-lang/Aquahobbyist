@@ -42,6 +42,13 @@ class UserCreate(BaseModel):
     phone: str
     city: str = "Thane"
 
+class AddressUpdate(BaseModel):
+    address_line1: str
+    address_line2: Optional[str] = ""
+    landmark: Optional[str] = ""
+    city: str = "Thane"
+    pincode: str
+
 class UserResponse(BaseModel):
     id: str
     name: str
@@ -49,6 +56,10 @@ class UserResponse(BaseModel):
     city: str
     is_admin: bool
     created_at: str
+    address_line1: Optional[str] = None
+    address_line2: Optional[str] = None
+    landmark: Optional[str] = None
+    pincode: Optional[str] = None
 
 class LoginResponse(BaseModel):
     token: str
@@ -66,6 +77,7 @@ class BookingResponse(BaseModel):
     user_id: str
     user_name: str
     user_phone: str
+    service_address: Optional[str] = None
     service_type: str
     tank_size: str
     date: str
