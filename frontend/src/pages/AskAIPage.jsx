@@ -19,6 +19,7 @@ const AskAIPage = () => {
   const [isLoading, setIsLoading] = useState(false);
   const [showFaq, setShowFaq] = useState(true);
   const [faqList, setFaqList] = useState([]);
+  const [faqLoaded, setFaqLoaded] = useState(false);
   const [usage, setUsage] = useState({ used: 0, limit: 3, remaining: 3 });
   const [limitReached, setLimitReached] = useState(false);
   const scrollRef = useRef(null);
