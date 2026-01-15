@@ -576,6 +576,128 @@ async def get_admin_stats(current_user: dict = Depends(get_admin_user)):
         "users": total_users
     }
 
+# ============== SERVICES & PRICING ROUTES ==============
+@api_router.get("/services")
+async def get_services():
+    """Get all active services with pricing (public endpoint)"""
+    await init_default_services()
+    services = await db.services.find({"is_active": True}, {"_id": 0}).to_list(50)
+    return services
+
+@api_router.get("/admin/services")
+async def get_all_services(current_user: dict = Depends(get_admin_user)):
+    """Get all services including inactive (admin only)"""
+    await init_default_services()
+    services = await db.services.find({}, {"_id": 0}).to_list(50)
+    return services
+
+@api_router.post("/admin/services", response_model=ServiceResponse)
+async def create_service(service: ServiceCreate, current_user: dict = Depends(get_admin_user)):
+    now = datetime.now(timezone.utc).isoformat()
+    service_doc = {
+        "id": str(uuid.uuid4()),
+        "name": service.name,
+        "service_key": service.service_key,
+        "description": service.description,
+        "pricing": service.pricing.model_dump(),
+        "is_active": service.is_active,
+        "created_at": now,
+        "updated_at": now
+    }
+    await db.services.insert_one(service_doc)
+    return ServiceResponse(**service_doc)
+
+@api_router.put("/admin/services/{service_id}", response_model=ServiceResponse)
+async def update_service(service_id: str, service: ServiceCreate, current_user: dict = Depends(get_admin_user)):
+    update_data = {
+        "name": service.name,
+        "service_key": service.service_key,
+        "description": service.description,
+        "pricing": service.pricing.model_dump(),
+        "is_active": service.is_active,
+        "updated_at": datetime.now(timezone.utc).isoformat()
+    }
+    result = await db.services.find_one_and_update(
+        {"id": service_id},
+        {"$set": update_data},
+        return_document=True
+    )
+    if not result:
+        raise HTTPException(status_code=404, detail="Service not found")
+    result.pop("_id", None)
+    return ServiceResponse(**result)
+
+@api_router.delete("/admin/services/{service_id}")
+async def delete_service(service_id: str, current_user: dict = Depends(get_admin_user)):
+    result = await db.services.delete_one({"id": service_id})
+    if result.deleted_count == 0:
+        raise HTTPException(status_code=404, detail="Service not found")
+    return {"message": "Service deleted"}
+
+# ============== EXTRA CHARGES ROUTES ==============
+@api_router.get("/extra-charges")
+async def get_extra_charges():
+    """Get all active extra charges (public endpoint)"""
+    charges = await db.extra_charges.find({"is_active": True}, {"_id": 0}).to_list(50)
+    return charges
+
+@api_router.get("/admin/extra-charges")
+async def get_all_extra_charges(current_user: dict = Depends(get_admin_user)):
+    """Get all extra charges including inactive (admin only)"""
+    charges = await db.extra_charges.find({}, {"_id": 0}).to_list(50)
+    return charges
+
+@api_router.post("/admin/extra-charges", response_model=ExtraChargeResponse)
+async def create_extra_charge(charge: ExtraChargeCreate, current_user: dict = Depends(get_admin_user)):
+    charge_doc = {
+        "id": str(uuid.uuid4()),
+        "name": charge.name,
+        "description": charge.description,
+        "price": charge.price,
+        "is_active": charge.is_active,
+        "created_at": datetime.now(timezone.utc).isoformat()
+    }
+    await db.extra_charges.insert_one(charge_doc)
+    return ExtraChargeResponse(**charge_doc)
+
+@api_router.put("/admin/extra-charges/{charge_id}", response_model=ExtraChargeResponse)
+async def update_extra_charge(charge_id: str, charge: ExtraChargeCreate, current_user: dict = Depends(get_admin_user)):
+    update_data = {
+        "name": charge.name,
+        "description": charge.description,
+        "price": charge.price,
+        "is_active": charge.is_active
+    }
+    result = await db.extra_charges.find_one_and_update(
+        {"id": charge_id},
+        {"$set": update_data},
+        return_document=True
+    )
+    if not result:
+        raise HTTPException(status_code=404, detail="Extra charge not found")
+    result.pop("_id", None)
+    return ExtraChargeResponse(**result)
+
+@api_router.delete("/admin/extra-charges/{charge_id}")
+async def delete_extra_charge(charge_id: str, current_user: dict = Depends(get_admin_user)):
+    result = await db.extra_charges.delete_one({"id": charge_id})
+    if result.deleted_count == 0:
+        raise HTTPException(status_code=404, detail="Extra charge not found")
+    return {"message": "Extra charge deleted"}
+
+# ============== FINAL PRICE CONFIRMATION ==============
+@api_router.patch("/admin/bookings/{booking_id}/final-price")
+async def set_final_price(booking_id: str, price_update: FinalPriceUpdate, current_user: dict = Depends(get_admin_user)):
+    result = await db.bookings.find_one_and_update(
+        {"id": booking_id},
+        {"$set": {"final_price": price_update.final_price, "updated_at": datetime.now(timezone.utc).isoformat()}},
+        return_document=True
+    )
+    if not result:
+        raise HTTPException(status_code=404, detail="Booking not found")
+    result.pop("_id", None)
+    return result
+
 # Include router and middleware
 app.include_router(api_router)
 
