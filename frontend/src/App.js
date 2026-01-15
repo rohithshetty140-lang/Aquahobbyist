@@ -61,9 +61,9 @@ function AppRoutes() {
           <AskAIPage />
         </ProtectedRoute>
       } />
-      <Route path="/review" element={
+      <Route path="/address" element={
         <ProtectedRoute>
-          <ReviewPage />
+          <AddressPage />
         </ProtectedRoute>
       } />
       <Route path="/admin" element={
