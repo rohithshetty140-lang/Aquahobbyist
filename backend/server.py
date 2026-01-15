@@ -386,6 +386,9 @@ async def create_booking_with_extras(booking: BookingCreateWithExtras, current_u
     # Get dynamic price range
     price_range = await get_dynamic_price_range(booking.service_type, booking.tank_size)
     
+    # Get user's service address
+    service_address = format_service_address(user)
+    
     # Get extra charges details
     extra_charges_list = []
     extras_total = 0
@@ -415,6 +418,7 @@ async def create_booking_with_extras(booking: BookingCreateWithExtras, current_u
         "user_id": current_user["user_id"],
         "user_name": user["name"],
         "user_phone": user["phone"],
+        "service_address": service_address,
         "service_type": booking.service_type,
         "tank_size": booking.tank_size,
         "date": booking.date,
