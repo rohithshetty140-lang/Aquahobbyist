@@ -72,6 +72,14 @@ const BookServicePage = () => {
   const [cancelDialog, setCancelDialog] = useState(false);
   const [bookingToCancel, setBookingToCancel] = useState(null);
   
+  // Review dialog
+  const [reviewDialog, setReviewDialog] = useState(false);
+  const [bookingToReview, setBookingToReview] = useState(null);
+  const [reviewRating, setReviewRating] = useState(0);
+  const [reviewFeedback, setReviewFeedback] = useState('');
+  const [submittingReview, setSubmittingReview] = useState(false);
+  const [reviewedBookings, setReviewedBookings] = useState([]);
+  
   // Dynamic services and extras
   const [services, setServices] = useState([]);
   const [extraCharges, setExtraCharges] = useState([]);
@@ -92,6 +100,7 @@ const BookServicePage = () => {
   useEffect(() => {
     fetchMyBookings();
     fetchServicesAndExtras();
+    fetchMyReviews();
   }, []);
 
   useEffect(() => {
