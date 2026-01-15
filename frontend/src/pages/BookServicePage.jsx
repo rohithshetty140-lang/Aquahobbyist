@@ -898,6 +898,21 @@ const BookServicePage = () => {
                                 </p>
                               </div>
                             </div>
+                            {canReview(booking) && (
+                              <Button
+                                size="sm"
+                                data-testid={`review-${booking.id}-btn`}
+                                onClick={() => openReviewDialog(booking)}
+                                className="bg-amber-500 hover:bg-amber-600 text-white rounded-full"
+                              >
+                                <Star className="w-4 h-4 mr-1" /> Review
+                              </Button>
+                            )}
+                            {reviewedBookings.includes(booking.id) && (
+                              <span className="text-xs text-emerald-600 flex items-center gap-1">
+                                <Check className="w-3 h-3" /> Reviewed
+                              </span>
+                            )}
                           </div>
                         </motion.div>
                       ))}
