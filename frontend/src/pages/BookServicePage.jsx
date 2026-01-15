@@ -394,37 +394,46 @@ const BookServicePage = () => {
                     <h2 className="font-heading text-xl font-semibold text-slate-900 mb-4">
                       Select Service
                     </h2>
-                    <div className="space-y-3">
-                      {services.map((service) => (
-                        <button
-                          key={service.id}
-                          data-testid={`service-${service.id}-btn`}
-                          onClick={() => setServiceType(service.id)}
-                          className={`w-full text-left p-4 rounded-2xl border-2 transition-all duration-200 ${
-                            serviceType === service.id
-                              ? 'border-sky-500 bg-sky-50'
-                              : 'border-slate-200 bg-white hover:border-slate-300'
-                          }`}
-                        >
-                          <div className="flex items-start gap-3">
-                            <div className={`w-10 h-10 rounded-xl flex items-center justify-center ${
-                              serviceType === service.id ? 'bg-sky-600' : 'bg-slate-100'
-                            }`}>
-                              <service.icon className={`w-5 h-5 ${
-                                serviceType === service.id ? 'text-white' : 'text-slate-600'
-                              }`} />
-                            </div>
-                            <div className="flex-1">
-                              <h3 className="font-medium text-slate-900">{service.title}</h3>
-                              <p className="text-sm text-slate-500">{service.description}</p>
-                            </div>
-                            {serviceType === service.id && (
-                              <Check className="w-5 h-5 text-sky-600" />
-                            )}
-                          </div>
-                        </button>
-                      ))}
-                    </div>
+                    {loadingServices ? (
+                      <div className="text-center py-8 text-slate-500">Loading services...</div>
+                    ) : services.length === 0 ? (
+                      <div className="text-center py-8 text-slate-500">No services available</div>
+                    ) : (
+                      <div className="space-y-3">
+                        {services.map((service) => {
+                          const Icon = serviceIcons[service.service_key] || Droplets;
+                          return (
+                            <button
+                              key={service.id}
+                              data-testid={`service-${service.service_key}-btn`}
+                              onClick={() => setServiceType(service.service_key)}
+                              className={`w-full text-left p-4 rounded-2xl border-2 transition-all duration-200 ${
+                                serviceType === service.service_key
+                                  ? 'border-sky-500 bg-sky-50'
+                                  : 'border-slate-200 bg-white hover:border-slate-300'
+                              }`}
+                            >
+                              <div className="flex items-start gap-3">
+                                <div className={`w-10 h-10 rounded-xl flex items-center justify-center ${
+                                  serviceType === service.service_key ? 'bg-sky-600' : 'bg-slate-100'
+                                }`}>
+                                  <Icon className={`w-5 h-5 ${
+                                    serviceType === service.service_key ? 'text-white' : 'text-slate-600'
+                                  }`} />
+                                </div>
+                                <div className="flex-1">
+                                  <h3 className="font-medium text-slate-900">{service.name}</h3>
+                                  <p className="text-sm text-slate-500">{service.description}</p>
+                                </div>
+                                {serviceType === service.service_key && (
+                                  <Check className="w-5 h-5 text-sky-600" />
+                                )}
+                              </div>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    )}
                   </div>
 
                   <div>
