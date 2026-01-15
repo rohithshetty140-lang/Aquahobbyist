@@ -305,6 +305,40 @@ async def get_me(current_user: dict = Depends(get_current_user)):
         raise HTTPException(status_code=404, detail="User not found")
     return UserResponse(**user)
 
+@api_router.put("/auth/address", response_model=UserResponse)
+async def update_address(address: AddressUpdate, current_user: dict = Depends(get_current_user)):
+    update_data = {
+        "address_line1": address.address_line1,
+        "address_line2": address.address_line2 or "",
+        "landmark": address.landmark or "",
+        "city": address.city,
+        "pincode": address.pincode
+    }
+    result = await db.users.find_one_and_update(
+        {"id": current_user["user_id"]},
+        {"$set": update_data},
+        return_document=True
+    )
+    if not result:
+        raise HTTPException(status_code=404, detail="User not found")
+    result.pop("_id", None)
+    return UserResponse(**result)
+
+def format_service_address(user: dict) -> str:
+    """Format user's address into a single string"""
+    parts = []
+    if user.get("address_line1"):
+        parts.append(user["address_line1"])
+    if user.get("address_line2"):
+        parts.append(user["address_line2"])
+    if user.get("landmark"):
+        parts.append(f"Near {user['landmark']}")
+    if user.get("city"):
+        parts.append(user["city"])
+    if user.get("pincode"):
+        parts.append(user["pincode"])
+    return ", ".join(parts) if parts else None
+
 # ============== BOOKING ROUTES ==============
 @api_router.post("/bookings")
 async def create_booking(booking: BookingCreate, current_user: dict = Depends(get_current_user)):
@@ -315,12 +349,16 @@ async def create_booking(booking: BookingCreate, current_user: dict = Depends(ge
     # Get dynamic price range
     price_range = await get_dynamic_price_range(booking.service_type, booking.tank_size)
     
+    # Get user's service address
+    service_address = format_service_address(user)
+    
     now = datetime.now(timezone.utc).isoformat()
     booking_doc = {
         "id": str(uuid.uuid4()),
         "user_id": current_user["user_id"],
         "user_name": user["name"],
         "user_phone": user["phone"],
+        "service_address": service_address,
         "service_type": booking.service_type,
         "tank_size": booking.tank_size,
         "date": booking.date,
