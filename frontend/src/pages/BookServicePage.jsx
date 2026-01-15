@@ -1037,6 +1037,81 @@ const BookServicePage = () => {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      {/* Review Dialog */}
+      <Dialog open={reviewDialog} onOpenChange={setReviewDialog}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Review Your Experience</DialogTitle>
+            <DialogDescription>
+              Share your feedback about the service
+            </DialogDescription>
+          </DialogHeader>
+          
+          {bookingToReview && (
+            <div className="space-y-4 py-4">
+              <div className="bg-slate-50 rounded-xl p-4">
+                <p className="font-medium text-slate-900 capitalize">
+                  {bookingToReview.service_type} Service ({bookingToReview.tank_size})
+                </p>
+                <p className="text-sm text-slate-500 mt-1">
+                  {bookingToReview.date} at {bookingToReview.time_slot}
+                </p>
+              </div>
+              
+              {/* Star Rating */}
+              <div>
+                <Label className="text-slate-700 mb-2 block">Rating</Label>
+                <div className="flex gap-2 justify-center">
+                  {[1, 2, 3, 4, 5].map((star) => (
+                    <button
+                      key={star}
+                      data-testid={`review-star-${star}-btn`}
+                      onClick={() => setReviewRating(star)}
+                      className="p-1 transition-transform hover:scale-110"
+                    >
+                      <Star
+                        className={`w-8 h-8 transition-colors ${
+                          star <= reviewRating
+                            ? 'fill-amber-400 text-amber-400'
+                            : 'text-slate-300'
+                        }`}
+                      />
+                    </button>
+                  ))}
+                </div>
+              </div>
+              
+              {/* Feedback */}
+              <div className="space-y-2">
+                <Label htmlFor="review-feedback" className="text-slate-700">Your Feedback</Label>
+                <Textarea
+                  id="review-feedback"
+                  data-testid="review-feedback-input"
+                  placeholder="Tell us about your experience..."
+                  value={reviewFeedback}
+                  onChange={(e) => setReviewFeedback(e.target.value)}
+                  className="bg-slate-50 border-slate-200 focus:ring-2 focus:ring-sky-100 focus:border-sky-400 rounded-xl min-h-[100px]"
+                />
+              </div>
+            </div>
+          )}
+          
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setReviewDialog(false)}>
+              Cancel
+            </Button>
+            <Button
+              data-testid="submit-review-btn"
+              onClick={handleSubmitReview}
+              disabled={submittingReview || reviewRating === 0}
+              className="bg-amber-500 hover:bg-amber-600"
+            >
+              {submittingReview ? 'Submitting...' : 'Submit Review'}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 };
