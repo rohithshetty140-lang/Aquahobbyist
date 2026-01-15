@@ -70,31 +70,17 @@ const BookServicePage = () => {
   // Cancel confirmation
   const [cancelDialog, setCancelDialog] = useState(false);
   const [bookingToCancel, setBookingToCancel] = useState(null);
+  
+  // Dynamic services and extras
+  const [services, setServices] = useState([]);
+  const [extraCharges, setExtraCharges] = useState([]);
+  const [selectedExtras, setSelectedExtras] = useState([]);
+  const [loadingServices, setLoadingServices] = useState(true);
 
-  const services = [
-    {
-      id: 'setup',
-      title: 'Aquarium Setup',
-      description: 'New tank setup, cycling, and initial fish introduction',
-      icon: Droplets,
-      prices: {
-        small: '₹2,000 - ₹3,500',
-        medium: '₹4,000 - ₹6,500',
-        large: '₹7,000 - ₹12,000'
-      }
-    },
-    {
-      id: 'maintenance',
-      title: 'Aquarium Maintenance',
-      description: 'Regular cleaning, water changes, and health checks',
-      icon: Wrench,
-      prices: {
-        small: '₹500 - ₹800',
-        medium: '₹1,000 - ₹1,500',
-        large: '₹2,000 - ₹3,000'
-      }
-    }
-  ];
+  const serviceIcons = {
+    'setup': Droplets,
+    'maintenance': Wrench
+  };
 
   const tankSizes = [
     { id: 'small', label: 'Small', description: 'Up to 50 liters' },
@@ -104,6 +90,7 @@ const BookServicePage = () => {
 
   useEffect(() => {
     fetchMyBookings();
+    fetchServicesAndExtras();
   }, []);
 
   useEffect(() => {
