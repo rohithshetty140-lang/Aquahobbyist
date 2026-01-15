@@ -112,6 +112,21 @@ const BookServicePage = () => {
     setLoadingBookings(false);
   };
 
+  const fetchServicesAndExtras = async () => {
+    setLoadingServices(true);
+    try {
+      const [servicesRes, extrasRes] = await Promise.all([
+        axios.get(`${API}/services`),
+        axios.get(`${API}/extra-charges`)
+      ]);
+      setServices(servicesRes.data);
+      setExtraCharges(extrasRes.data);
+    } catch (error) {
+      console.error('Error fetching services:', error);
+    }
+    setLoadingServices(false);
+  };
+
   const fetchAvailability = async (date) => {
     setIsLoading(true);
     try {
