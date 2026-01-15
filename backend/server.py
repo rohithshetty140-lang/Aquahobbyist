@@ -379,6 +379,8 @@ async def create_booking_with_extras(booking: BookingCreateWithExtras, current_u
         "updated_at": now
     }
     await db.bookings.insert_one(booking_doc)
+    # Remove MongoDB _id before returning
+    booking_doc.pop("_id", None)
     return booking_doc
 
 @api_router.get("/bookings", response_model=List[BookingResponse])
