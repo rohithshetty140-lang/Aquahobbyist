@@ -109,7 +109,7 @@ class AquaHobbyistAPITester:
         # Test admin login
         admin_data = {
             "name": "Admin User",
-            "phone": "9999999999",  # Admin phone from env
+            "phone": "9221802706",  # Admin phone from requirements
             "city": "Thane"
         }
         
