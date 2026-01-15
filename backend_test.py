@@ -563,6 +563,11 @@ class AquaHobbyistAPITester:
         if self.admin_token:
             self.test_admin_stats()
 
+        # Test new Services & Pricing management features
+        self.test_services_management()
+        self.test_extra_charges_management()
+        self.test_booking_with_extras()
+
         return self.generate_report()
 
     def generate_report(self):
