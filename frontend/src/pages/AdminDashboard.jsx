@@ -1,0 +1,496 @@
+import { useState, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { useAuth } from '@/context/AuthContext';
+import { Button } from '@/components/ui/button';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { Badge } from '@/components/ui/badge';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
+import { Calendar } from '@/components/ui/calendar';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
+import { toast } from 'sonner';
+import { format } from 'date-fns';
+import { 
+  ArrowLeft, 
+  Calendar as CalendarIcon, 
+  Star, 
+  Users,
+  Check,
+  X,
+  Clock,
+  RefreshCw,
+  CheckCircle,
+  XCircle
+} from 'lucide-react';
+import { motion } from 'framer-motion';
+import axios from 'axios';
+
+const API = `${process.env.REACT_APP_BACKEND_URL}/api`;
+
+const AdminDashboard = () => {
+  const { getAuthHeaders } = useAuth();
+  const navigate = useNavigate();
+  const [activeTab, setActiveTab] = useState('bookings');
+  const [stats, setStats] = useState(null);
+  const [bookings, setBookings] = useState([]);
+  const [reviews, setReviews] = useState([]);
+  const [isLoading, setIsLoading] = useState(true);
+  
+  // Reschedule dialog
+  const [rescheduleDialog, setRescheduleDialog] = useState(false);
+  const [selectedBooking, setSelectedBooking] = useState(null);
+  const [rescheduleDate, setRescheduleDate] = useState(null);
+  const [rescheduleTime, setRescheduleTime] = useState('');
+  const [availableSlots, setAvailableSlots] = useState([]);
+
+  useEffect(() => {
+    fetchData();
+  }, []);
+
+  const fetchData = async () => {
+    setIsLoading(true);
+    try {
+      const [statsRes, bookingsRes, reviewsRes] = await Promise.all([
+        axios.get(`${API}/admin/stats`, { headers: getAuthHeaders() }),
+        axios.get(`${API}/admin/bookings`, { headers: getAuthHeaders() }),
+        axios.get(`${API}/admin/reviews`, { headers: getAuthHeaders() })
+      ]);
+      setStats(statsRes.data);
+      setBookings(bookingsRes.data);
+      setReviews(reviewsRes.data);
+    } catch (error) {
+      console.error('Error fetching admin data:', error);
+      toast.error('Failed to load admin data');
+    }
+    setIsLoading(false);
+  };
+
+  const updateBookingStatus = async (bookingId, status, rescheduleData = null) => {
+    try {
+      const data = { status };
+      if (rescheduleData) {
+        data.reschedule_date = rescheduleData.date;
+        data.reschedule_time = rescheduleData.time;
+      }
+      await axios.patch(`${API}/admin/bookings/${bookingId}`, data, {
+        headers: getAuthHeaders()
+      });
+      toast.success(`Booking ${status}`);
+      fetchData();
+      setRescheduleDialog(false);
+    } catch (error) {
+      console.error('Error updating booking:', error);
+      toast.error('Failed to update booking');
+    }
+  };
+
+  const updateReviewStatus = async (reviewId, status) => {
+    try {
+      await axios.patch(`${API}/admin/reviews/${reviewId}?status=${status}`, {}, {
+        headers: getAuthHeaders()
+      });
+      toast.success(`Review ${status}`);
+      fetchData();
+    } catch (error) {
+      console.error('Error updating review:', error);
+      toast.error('Failed to update review');
+    }
+  };
+
+  const fetchAvailability = async (date) => {
+    try {
+      const response = await axios.get(`${API}/availability?date=${format(date, 'yyyy-MM-dd')}`, {
+        headers: getAuthHeaders()
+      });
+      setAvailableSlots(response.data.available_slots);
+    } catch (error) {
+      setAvailableSlots([]);
+    }
+  };
+
+  const openRescheduleDialog = (booking) => {
+    setSelectedBooking(booking);
+    setRescheduleDate(null);
+    setRescheduleTime('');
+    setAvailableSlots([]);
+    setRescheduleDialog(true);
+  };
+
+  const handleReschedule = () => {
+    if (!rescheduleDate || !rescheduleTime) {
+      toast.error('Please select date and time');
+      return;
+    }
+    updateBookingStatus(selectedBooking.id, 'rescheduled', {
+      date: format(rescheduleDate, 'yyyy-MM-dd'),
+      time: rescheduleTime
+    });
+  };
+
+  const getStatusBadge = (status) => {
+    const styles = {
+      requested: 'bg-amber-100 text-amber-700',
+      confirmed: 'bg-emerald-100 text-emerald-700',
+      completed: 'bg-sky-100 text-sky-700',
+      cancelled: 'bg-red-100 text-red-700',
+      rescheduled: 'bg-purple-100 text-purple-700',
+      pending: 'bg-amber-100 text-amber-700',
+      approved: 'bg-emerald-100 text-emerald-700',
+      rejected: 'bg-red-100 text-red-700'
+    };
+    return (
+      <Badge className={`${styles[status] || 'bg-slate-100 text-slate-700'} capitalize`}>
+        {status}
+      </Badge>
+    );
+  };
+
+  if (isLoading) {
+    return (
+      <div className="min-h-screen bg-slate-50 flex items-center justify-center">
+        <div className="animate-pulse text-sky-600">Loading...</div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="min-h-screen bg-slate-50">
+      {/* Header */}
+      <header className="sticky top-0 bg-white/90 backdrop-blur-lg border-b border-slate-100 z-20">
+        <div className="max-w-4xl mx-auto px-6 py-4 flex items-center gap-4">
+          <Button
+            variant="ghost"
+            size="icon"
+            data-testid="back-btn"
+            onClick={() => navigate('/')}
+            className="text-slate-600"
+          >
+            <ArrowLeft className="w-5 h-5" />
+          </Button>
+          <h1 className="font-heading text-xl font-bold text-slate-900">Admin Dashboard</h1>
+        </div>
+      </header>
+
+      <div className="max-w-4xl mx-auto p-6">
+        {/* Stats Cards */}
+        {stats && (
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-8">
+            <motion.div
+              initial={{ opacity: 0, y: 20 }}
+              animate={{ opacity: 1, y: 0 }}
+              className="bg-white rounded-xl p-4 border border-slate-200"
+            >
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 bg-sky-100 rounded-lg flex items-center justify-center">
+                  <CalendarIcon className="w-5 h-5 text-sky-600" />
+                </div>
+                <div>
+                  <p className="text-2xl font-bold text-slate-900">{stats.bookings.total}</p>
+                  <p className="text-xs text-slate-500">Total Bookings</p>
+                </div>
+              </div>
+            </motion.div>
+            
+            <motion.div
+              initial={{ opacity: 0, y: 20 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ delay: 0.1 }}
+              className="bg-white rounded-xl p-4 border border-slate-200"
+            >
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 bg-amber-100 rounded-lg flex items-center justify-center">
+                  <Clock className="w-5 h-5 text-amber-600" />
+                </div>
+                <div>
+                  <p className="text-2xl font-bold text-slate-900">{stats.bookings.pending}</p>
+                  <p className="text-xs text-slate-500">Pending</p>
+                </div>
+              </div>
+            </motion.div>
+            
+            <motion.div
+              initial={{ opacity: 0, y: 20 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ delay: 0.2 }}
+              className="bg-white rounded-xl p-4 border border-slate-200"
+            >
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 bg-amber-100 rounded-lg flex items-center justify-center">
+                  <Star className="w-5 h-5 text-amber-600" />
+                </div>
+                <div>
+                  <p className="text-2xl font-bold text-slate-900">{stats.reviews.pending}</p>
+                  <p className="text-xs text-slate-500">Reviews Pending</p>
+                </div>
+              </div>
+            </motion.div>
+            
+            <motion.div
+              initial={{ opacity: 0, y: 20 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ delay: 0.3 }}
+              className="bg-white rounded-xl p-4 border border-slate-200"
+            >
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 bg-emerald-100 rounded-lg flex items-center justify-center">
+                  <Users className="w-5 h-5 text-emerald-600" />
+                </div>
+                <div>
+                  <p className="text-2xl font-bold text-slate-900">{stats.users}</p>
+                  <p className="text-xs text-slate-500">Users</p>
+                </div>
+              </div>
+            </motion.div>
+          </div>
+        )}
+
+        {/* Tabs */}
+        <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
+          <TabsList className="grid w-full grid-cols-2 mb-6">
+            <TabsTrigger value="bookings" data-testid="tab-bookings">
+              Bookings ({bookings.length})
+            </TabsTrigger>
+            <TabsTrigger value="reviews" data-testid="tab-reviews">
+              Reviews ({reviews.length})
+            </TabsTrigger>
+          </TabsList>
+
+          <TabsContent value="bookings" className="space-y-4">
+            {bookings.length === 0 ? (
+              <div className="text-center py-12 text-slate-500">
+                No bookings yet
+              </div>
+            ) : (
+              bookings.map((booking) => (
+                <motion.div
+                  key={booking.id}
+                  initial={{ opacity: 0, y: 10 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  data-testid={`booking-item-${booking.id}`}
+                  className="bg-white rounded-xl p-4 border border-slate-200"
+                >
+                  <div className="flex flex-wrap items-start justify-between gap-4">
+                    <div className="space-y-1">
+                      <div className="flex items-center gap-2">
+                        <h3 className="font-semibold text-slate-900">{booking.user_name}</h3>
+                        {getStatusBadge(booking.status)}
+                      </div>
+                      <p className="text-sm text-slate-500">{booking.user_phone}</p>
+                    </div>
+                    <div className="text-right">
+                      <p className="font-medium text-slate-900 capitalize">
+                        {booking.service_type} ({booking.tank_size})
+                      </p>
+                      <p className="text-sm text-sky-600">{booking.price_range}</p>
+                    </div>
+                  </div>
+                  
+                  <div className="mt-3 pt-3 border-t border-slate-100 flex flex-wrap items-center justify-between gap-4">
+                    <div className="text-sm text-slate-600">
+                      <span className="font-medium">{booking.date}</span> at {booking.time_slot}
+                    </div>
+                    
+                    {booking.status === 'requested' && (
+                      <div className="flex gap-2">
+                        <Button
+                          size="sm"
+                          data-testid={`confirm-booking-${booking.id}-btn`}
+                          onClick={() => updateBookingStatus(booking.id, 'confirmed')}
+                          className="bg-emerald-600 hover:bg-emerald-700 text-white rounded-full"
+                        >
+                          <Check className="w-4 h-4 mr-1" /> Confirm
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          data-testid={`reschedule-booking-${booking.id}-btn`}
+                          onClick={() => openRescheduleDialog(booking)}
+                          className="rounded-full"
+                        >
+                          <RefreshCw className="w-4 h-4 mr-1" /> Reschedule
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="destructive"
+                          data-testid={`cancel-booking-${booking.id}-btn`}
+                          onClick={() => updateBookingStatus(booking.id, 'cancelled')}
+                          className="rounded-full"
+                        >
+                          <X className="w-4 h-4 mr-1" /> Cancel
+                        </Button>
+                      </div>
+                    )}
+                    
+                    {booking.status === 'confirmed' && (
+                      <Button
+                        size="sm"
+                        data-testid={`complete-booking-${booking.id}-btn`}
+                        onClick={() => updateBookingStatus(booking.id, 'completed')}
+                        className="bg-sky-600 hover:bg-sky-700 text-white rounded-full"
+                      >
+                        <CheckCircle className="w-4 h-4 mr-1" /> Mark Complete
+                      </Button>
+                    )}
+                  </div>
+                  
+                  {booking.notes && (
+                    <p className="mt-2 text-sm text-slate-500 italic">Note: {booking.notes}</p>
+                  )}
+                </motion.div>
+              ))
+            )}
+          </TabsContent>
+
+          <TabsContent value="reviews" className="space-y-4">
+            {reviews.length === 0 ? (
+              <div className="text-center py-12 text-slate-500">
+                No reviews yet
+              </div>
+            ) : (
+              reviews.map((review) => (
+                <motion.div
+                  key={review.id}
+                  initial={{ opacity: 0, y: 10 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  data-testid={`review-item-${review.id}`}
+                  className="bg-white rounded-xl p-4 border border-slate-200"
+                >
+                  <div className="flex items-start justify-between gap-4">
+                    <div>
+                      <div className="flex items-center gap-2 mb-1">
+                        <h3 className="font-semibold text-slate-900">{review.user_name}</h3>
+                        {getStatusBadge(review.status)}
+                      </div>
+                      <div className="flex items-center gap-1 mb-2">
+                        {[1, 2, 3, 4, 5].map((star) => (
+                          <Star
+                            key={star}
+                            className={`w-4 h-4 ${
+                              star <= review.rating
+                                ? 'fill-amber-400 text-amber-400'
+                                : 'text-slate-300'
+                            }`}
+                          />
+                        ))}
+                      </div>
+                      <p className="text-sm text-slate-700">{review.feedback}</p>
+                      <p className="text-xs text-slate-400 mt-2">
+                        {new Date(review.created_at).toLocaleDateString()}
+                      </p>
+                    </div>
+                    
+                    {review.status === 'pending' && (
+                      <div className="flex gap-2">
+                        <Button
+                          size="sm"
+                          data-testid={`approve-review-${review.id}-btn`}
+                          onClick={() => updateReviewStatus(review.id, 'approved')}
+                          className="bg-emerald-600 hover:bg-emerald-700 text-white rounded-full"
+                        >
+                          <CheckCircle className="w-4 h-4" />
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="destructive"
+                          data-testid={`reject-review-${review.id}-btn`}
+                          onClick={() => updateReviewStatus(review.id, 'rejected')}
+                          className="rounded-full"
+                        >
+                          <XCircle className="w-4 h-4" />
+                        </Button>
+                      </div>
+                    )}
+                  </div>
+                </motion.div>
+              ))
+            )}
+          </TabsContent>
+        </Tabs>
+      </div>
+
+      {/* Reschedule Dialog */}
+      <Dialog open={rescheduleDialog} onOpenChange={setRescheduleDialog}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Reschedule Booking</DialogTitle>
+            <DialogDescription>
+              Select a new date and time for this booking.
+            </DialogDescription>
+          </DialogHeader>
+          
+          <div className="space-y-4 py-4">
+            <div className="bg-slate-50 rounded-xl p-4">
+              <Calendar
+                mode="single"
+                selected={rescheduleDate}
+                onSelect={(date) => {
+                  setRescheduleDate(date);
+                  if (date) fetchAvailability(date);
+                }}
+                fromDate={new Date()}
+                className="mx-auto"
+              />
+            </div>
+            
+            {rescheduleDate && availableSlots.length > 0 && (
+              <div>
+                <label className="text-sm font-medium text-slate-700 mb-2 block">
+                  Available Time Slots
+                </label>
+                <Select value={rescheduleTime} onValueChange={setRescheduleTime}>
+                  <SelectTrigger data-testid="reschedule-time-select">
+                    <SelectValue placeholder="Select time" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {availableSlots.map((slot) => (
+                      <SelectItem key={slot} value={slot}>
+                        {slot}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            )}
+            
+            {rescheduleDate && availableSlots.length === 0 && (
+              <p className="text-sm text-red-500 text-center">
+                No slots available for this date
+              </p>
+            )}
+          </div>
+          
+          <DialogFooter>
+            <Button
+              variant="outline"
+              onClick={() => setRescheduleDialog(false)}
+            >
+              Cancel
+            </Button>
+            <Button
+              data-testid="confirm-reschedule-btn"
+              onClick={handleReschedule}
+              disabled={!rescheduleDate || !rescheduleTime}
+              className="bg-sky-600 hover:bg-sky-700"
+            >
+              Confirm Reschedule
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+};
+
+export default AdminDashboard;
