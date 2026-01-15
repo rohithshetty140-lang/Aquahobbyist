@@ -5,7 +5,7 @@ import LoginPage from "@/pages/LoginPage";
 import HomePage from "@/pages/HomePage";
 import BookServicePage from "@/pages/BookServicePage";
 import AskAIPage from "@/pages/AskAIPage";
-import ReviewPage from "@/pages/ReviewPage";
+import AddressPage from "@/pages/AddressPage";
 import AdminDashboard from "@/pages/AdminDashboard";
 import AdminPricingPage from "@/pages/AdminPricingPage";
 import "@/App.css";
