@@ -652,16 +652,16 @@ DAILY_AI_LIMIT = 3
 
 # FAQ cache for common questions
 FAQ_CACHE = {
-    "how often feed fish": "Feed most fish once or twice daily, only what they finish in 30-60 seconds. Overfeeding causes dirty water.",
-    "feed goldfish": "Feed goldfish 1-2 times daily, small amounts they finish in 30 seconds. Skip one day weekly for digestion.",
+    "feed": "Feed most fish once or twice daily, only what they finish in 30-60 seconds. Overfeeding causes dirty water.",
     "water change": "Change 20-30% water weekly for most tanks. Use dechlorinated water at similar temperature.",
-    "cloudy water": "Cloudy water usually means overfeeding or new tank syndrome. Reduce feeding and do a 25% water change.",
-    "tank cycle": "New tanks need 4-6 weeks to cycle. Add fish slowly, test water weekly. Consider booking our setup service.",
-    "fish dying": "Check water temperature, ammonia levels, and recent changes. For serious issues, book a maintenance visit with us.",
+    "cloudy": "Cloudy water usually means overfeeding or new tank syndrome. Reduce feeding and do a 25% water change.",
+    "cycle": "New tanks need 4-6 weeks to cycle. Add fish slowly, test water weekly. Consider booking our setup service.",
+    "dying": "Check water temperature, ammonia levels, and recent changes. For serious issues, book a maintenance visit with us.",
     "algae": "Reduce light to 8 hours daily, avoid overfeeding, and do regular water changes. Some algae is normal.",
     "tank size": "General rule: 1 inch of fish per gallon for small fish. Goldfish need 20+ gallons each.",
-    "compatible fish": "Avoid mixing aggressive with peaceful fish. Research before adding new fish or ask us during a service visit.",
-    "filter clean": "Rinse filter media in old tank water monthly. Never use tap water as it kills good bacteria."
+    "compatible": "Avoid mixing aggressive with peaceful fish. Research before adding new fish or ask us during a service visit.",
+    "filter": "Rinse filter media in old tank water monthly. Never use tap water as it kills good bacteria.",
+    "temperature": "Most tropical fish need 75-80F (24-27C). Get a reliable heater and thermometer for your tank."
 }
 
 def check_faq_cache(message: str) -> str:
