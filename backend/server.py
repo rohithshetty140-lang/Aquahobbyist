@@ -537,6 +537,11 @@ async def update_booking_status(
     return BookingResponse(**result)
 
 # ============== REVIEW ROUTES ==============
+class BookingReviewCreate(BaseModel):
+    booking_id: str
+    rating: int
+    feedback: str
+
 @api_router.post("/reviews", response_model=ReviewResponse)
 async def create_review(review: ReviewCreate, current_user: dict = Depends(get_current_user)):
     user = await db.users.find_one({"id": current_user["user_id"]}, {"_id": 0})
@@ -548,6 +553,43 @@ async def create_review(review: ReviewCreate, current_user: dict = Depends(get_c
     
     review_doc = {
         "id": str(uuid.uuid4()),
+        "user_id": current_user["user_id"],
+        "user_name": user["name"],
+        "rating": review.rating,
+        "feedback": review.feedback,
+        "status": "pending",
+        "created_at": datetime.now(timezone.utc).isoformat()
+    }
+    await db.reviews.insert_one(review_doc)
+    return ReviewResponse(**review_doc)
+
+@api_router.post("/reviews/booking", response_model=ReviewResponse)
+async def create_booking_review(review: BookingReviewCreate, current_user: dict = Depends(get_current_user)):
+    """Create a review for a completed booking"""
+    user = await db.users.find_one({"id": current_user["user_id"]}, {"_id": 0})
+    if not user:
+        raise HTTPException(status_code=404, detail="User not found")
+    
+    # Verify booking exists, belongs to user, and is completed
+    booking = await db.bookings.find_one({"id": review.booking_id}, {"_id": 0})
+    if not booking:
+        raise HTTPException(status_code=404, detail="Booking not found")
+    if booking["user_id"] != current_user["user_id"]:
+        raise HTTPException(status_code=403, detail="Not authorized")
+    if booking["status"] != "completed":
+        raise HTTPException(status_code=400, detail="Can only review completed bookings")
+    
+    # Check if already reviewed
+    existing = await db.reviews.find_one({"booking_id": review.booking_id})
+    if existing:
+        raise HTTPException(status_code=400, detail="Already reviewed this booking")
+    
+    if review.rating < 1 or review.rating > 5:
+        raise HTTPException(status_code=400, detail="Rating must be between 1 and 5")
+    
+    review_doc = {
+        "id": str(uuid.uuid4()),
+        "booking_id": review.booking_id,
         "user_id": current_user["user_id"],
         "user_name": user["name"],
         "rating": review.rating,
