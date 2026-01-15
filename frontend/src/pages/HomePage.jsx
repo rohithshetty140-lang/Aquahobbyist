@@ -1,0 +1,166 @@
+import { useNavigate } from 'react-router-dom';
+import { useAuth } from '@/context/AuthContext';
+import { Button } from '@/components/ui/button';
+import { 
+  Droplets, 
+  Calendar, 
+  MessageCircle, 
+  Star, 
+  LogOut,
+  Settings,
+  ChevronRight
+} from 'lucide-react';
+import { motion } from 'framer-motion';
+
+const HomePage = () => {
+  const { user, logout } = useAuth();
+  const navigate = useNavigate();
+
+  const handleLogout = () => {
+    logout();
+    navigate('/login');
+  };
+
+  const menuItems = [
+    {
+      id: 'book',
+      title: 'Book Service',
+      description: 'Schedule aquarium setup or maintenance',
+      icon: Calendar,
+      color: 'bg-sky-600',
+      shadowColor: 'shadow-sky-600/30',
+      path: '/book',
+      featured: true
+    },
+    {
+      id: 'ai',
+      title: 'Ask AI',
+      description: 'Get fish care guidance',
+      icon: MessageCircle,
+      color: 'bg-emerald-600',
+      shadowColor: 'shadow-emerald-600/30',
+      path: '/ask-ai',
+      featured: false
+    },
+    {
+      id: 'review',
+      title: 'Give Review',
+      description: 'Share your experience',
+      icon: Star,
+      color: 'bg-amber-500',
+      shadowColor: 'shadow-amber-500/30',
+      path: '/review',
+      featured: false
+    }
+  ];
+
+  return (
+    <div className="min-h-screen bg-gradient-to-b from-slate-50 to-sky-50">
+      {/* Decorative blobs */}
+      <div className="fixed inset-0 overflow-hidden pointer-events-none">
+        <div className="absolute -top-40 -right-40 w-80 h-80 bg-sky-100 rounded-full blur-3xl opacity-60" />
+        <div className="absolute bottom-0 -left-40 w-96 h-96 bg-blue-100 rounded-full blur-3xl opacity-40" />
+      </div>
+
+      <div className="relative z-10 p-6 max-w-lg mx-auto">
+        {/* Header */}
+        <motion.header
+          initial={{ opacity: 0, y: -20 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.4 }}
+          className="flex items-center justify-between mb-8"
+        >
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 bg-sky-600 rounded-xl flex items-center justify-center shadow-lg shadow-sky-600/30">
+              <Droplets className="w-5 h-5 text-white" />
+            </div>
+            <div>
+              <h1 className="font-heading text-lg font-bold text-slate-900">AquaHobbyist</h1>
+              <p className="text-xs text-slate-500">Thane</p>
+            </div>
+          </div>
+          <div className="flex items-center gap-2">
+            {user?.is_admin && (
+              <Button
+                variant="ghost"
+                size="icon"
+                data-testid="admin-btn"
+                onClick={() => navigate('/admin')}
+                className="text-slate-600 hover:text-sky-600"
+              >
+                <Settings className="w-5 h-5" />
+              </Button>
+            )}
+            <Button
+              variant="ghost"
+              size="icon"
+              data-testid="logout-btn"
+              onClick={handleLogout}
+              className="text-slate-600 hover:text-red-500"
+            >
+              <LogOut className="w-5 h-5" />
+            </Button>
+          </div>
+        </motion.header>
+
+        {/* Welcome Message */}
+        <motion.div
+          initial={{ opacity: 0, y: 20 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.4, delay: 0.1 }}
+          className="mb-8"
+        >
+          <h2 className="font-heading text-2xl font-bold text-slate-900">
+            Hello, {user?.name?.split(' ')[0]} 👋
+          </h2>
+          <p className="text-slate-500 mt-1">How can we help you today?</p>
+        </motion.div>
+
+        {/* Menu Grid */}
+        <div className="space-y-4">
+          {menuItems.map((item, index) => (
+            <motion.div
+              key={item.id}
+              initial={{ opacity: 0, y: 20 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.4, delay: 0.2 + index * 0.1 }}
+            >
+              <button
+                data-testid={`menu-${item.id}-btn`}
+                onClick={() => navigate(item.path)}
+                className={`w-full text-left bg-white/80 backdrop-blur-md border border-white/20 rounded-2xl p-6 shadow-sm hover:shadow-md hover:scale-[1.02] active:scale-[0.98] transition-all duration-300 ${
+                  item.featured ? 'ring-2 ring-sky-200' : ''
+                }`}
+              >
+                <div className="flex items-center gap-4">
+                  <div className={`w-12 h-12 ${item.color} rounded-xl flex items-center justify-center shadow-lg ${item.shadowColor}`}>
+                    <item.icon className="w-6 h-6 text-white" />
+                  </div>
+                  <div className="flex-1">
+                    <h3 className="font-heading font-semibold text-slate-900">{item.title}</h3>
+                    <p className="text-sm text-slate-500">{item.description}</p>
+                  </div>
+                  <ChevronRight className="w-5 h-5 text-slate-400" />
+                </div>
+              </button>
+            </motion.div>
+          ))}
+        </div>
+
+        {/* Footer */}
+        <motion.footer
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          transition={{ duration: 0.4, delay: 0.6 }}
+          className="mt-12 text-center"
+        >
+          <p className="text-xs text-slate-400">
+            AquaHobbyist • Professional Aquarium Services
+          </p>
+        </motion.footer>
+      </div>
+    </div>
+  );
+};
+
+export default HomePage;

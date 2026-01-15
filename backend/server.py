@@ -1,15 +1,17 @@
-from fastapi import FastAPI, APIRouter
+from fastapi import FastAPI, APIRouter, HTTPException, Depends
+from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from dotenv import load_dotenv
 from starlette.middleware.cors import CORSMiddleware
 from motor.motor_asyncio import AsyncIOMotorClient
 import os
 import logging
 from pathlib import Path
-from pydantic import BaseModel, Field, ConfigDict
-from typing import List
+from pydantic import BaseModel, Field
+from typing import List, Optional
 import uuid
 from datetime import datetime, timezone
-
+import jwt
+from emergentintegrations.llm.chat import LlmChat, UserMessage
 
 ROOT_DIR = Path(__file__).parent
 load_dotenv(ROOT_DIR / '.env')
@@ -19,54 +21,381 @@ mongo_url = os.environ['MONGO_URL']
 client = AsyncIOMotorClient(mongo_url)
 db = client[os.environ['DB_NAME']]
 
-# Create the main app without a prefix
+# JWT config
+JWT_SECRET = os.environ.get('JWT_SECRET', 'aquahobbyist_secret')
+JWT_ALGORITHM = "HS256"
+ADMIN_PHONE = os.environ.get('ADMIN_PHONE', '9999999999')
+EMERGENT_LLM_KEY = os.environ.get('EMERGENT_LLM_KEY', '')
+
+# Create the main app
 app = FastAPI()
-
-# Create a router with the /api prefix
 api_router = APIRouter(prefix="/api")
+security = HTTPBearer()
 
+# Logging
+logging.basicConfig(level=logging.INFO, format='%(asctime)s - %(name)s - %(levelname)s - %(message)s')
+logger = logging.getLogger(__name__)
 
-# Define Models
-class StatusCheck(BaseModel):
-    model_config = ConfigDict(extra="ignore")  # Ignore MongoDB's _id field
+# ============== MODELS ==============
+class UserCreate(BaseModel):
+    name: str
+    phone: str
+    city: str = "Thane"
+
+class UserResponse(BaseModel):
+    id: str
+    name: str
+    phone: str
+    city: str
+    is_admin: bool
+    created_at: str
+
+class LoginResponse(BaseModel):
+    token: str
+    user: UserResponse
+
+class BookingCreate(BaseModel):
+    service_type: str  # "setup" or "maintenance"
+    tank_size: str  # "small", "medium", "large"
+    date: str
+    time_slot: str
+    notes: Optional[str] = ""
+
+class BookingResponse(BaseModel):
+    id: str
+    user_id: str
+    user_name: str
+    user_phone: str
+    service_type: str
+    tank_size: str
+    date: str
+    time_slot: str
+    notes: str
+    status: str  # requested, confirmed, rescheduled, cancelled, completed
+    price_range: str
+    created_at: str
+    updated_at: str
+
+class BookingStatusUpdate(BaseModel):
+    status: str
+    reschedule_date: Optional[str] = None
+    reschedule_time: Optional[str] = None
+
+class ReviewCreate(BaseModel):
+    rating: int  # 1-5
+    feedback: str
+
+class ReviewResponse(BaseModel):
+    id: str
+    user_id: str
+    user_name: str
+    rating: int
+    feedback: str
+    status: str  # pending, approved, rejected
+    created_at: str
+
+class ChatMessage(BaseModel):
+    message: str
+
+class ChatResponse(BaseModel):
+    response: str
+
+# ============== AUTH HELPERS ==============
+def create_token(user_id: str, phone: str, is_admin: bool) -> str:
+    payload = {
+        "user_id": user_id,
+        "phone": phone,
+        "is_admin": is_admin,
+        "exp": datetime.now(timezone.utc).timestamp() + 86400 * 7  # 7 days
+    }
+    return jwt.encode(payload, JWT_SECRET, algorithm=JWT_ALGORITHM)
+
+def decode_token(token: str) -> dict:
+    try:
+        return jwt.decode(token, JWT_SECRET, algorithms=[JWT_ALGORITHM])
+    except jwt.ExpiredSignatureError:
+        raise HTTPException(status_code=401, detail="Token expired")
+    except jwt.InvalidTokenError:
+        raise HTTPException(status_code=401, detail="Invalid token")
+
+async def get_current_user(credentials: HTTPAuthorizationCredentials = Depends(security)):
+    payload = decode_token(credentials.credentials)
+    return payload
+
+async def get_admin_user(credentials: HTTPAuthorizationCredentials = Depends(security)):
+    payload = decode_token(credentials.credentials)
+    if not payload.get("is_admin"):
+        raise HTTPException(status_code=403, detail="Admin access required")
+    return payload
+
+def get_price_range(service_type: str, tank_size: str) -> str:
+    prices = {
+        "setup": {"small": "₹2,000 - ₹3,500", "medium": "₹4,000 - ₹6,500", "large": "₹7,000 - ₹12,000"},
+        "maintenance": {"small": "₹500 - ₹800", "medium": "₹1,000 - ₹1,500", "large": "₹2,000 - ₹3,000"}
+    }
+    return prices.get(service_type, {}).get(tank_size, "Contact for quote")
+
+# ============== AUTH ROUTES ==============
+@api_router.post("/auth/login", response_model=LoginResponse)
+async def login(user_data: UserCreate):
+    # Check if user exists
+    existing_user = await db.users.find_one({"phone": user_data.phone}, {"_id": 0})
     
-    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
-    client_name: str
-    timestamp: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
-
-class StatusCheckCreate(BaseModel):
-    client_name: str
-
-# Add your routes to the router instead of directly to app
-@api_router.get("/")
-async def root():
-    return {"message": "Hello World"}
-
-@api_router.post("/status", response_model=StatusCheck)
-async def create_status_check(input: StatusCheckCreate):
-    status_dict = input.model_dump()
-    status_obj = StatusCheck(**status_dict)
+    if existing_user:
+        # Update name/city if changed
+        await db.users.update_one(
+            {"phone": user_data.phone},
+            {"$set": {"name": user_data.name, "city": user_data.city}}
+        )
+        user = existing_user
+        user["name"] = user_data.name
+        user["city"] = user_data.city
+    else:
+        # Create new user
+        is_admin = user_data.phone == ADMIN_PHONE
+        user = {
+            "id": str(uuid.uuid4()),
+            "name": user_data.name,
+            "phone": user_data.phone,
+            "city": user_data.city,
+            "is_admin": is_admin,
+            "created_at": datetime.now(timezone.utc).isoformat()
+        }
+        await db.users.insert_one(user)
     
-    # Convert to dict and serialize datetime to ISO string for MongoDB
-    doc = status_obj.model_dump()
-    doc['timestamp'] = doc['timestamp'].isoformat()
-    
-    _ = await db.status_checks.insert_one(doc)
-    return status_obj
+    token = create_token(user["id"], user["phone"], user.get("is_admin", False))
+    return LoginResponse(token=token, user=UserResponse(**user))
 
-@api_router.get("/status", response_model=List[StatusCheck])
-async def get_status_checks():
-    # Exclude MongoDB's _id field from the query results
-    status_checks = await db.status_checks.find({}, {"_id": 0}).to_list(1000)
-    
-    # Convert ISO string timestamps back to datetime objects
-    for check in status_checks:
-        if isinstance(check['timestamp'], str):
-            check['timestamp'] = datetime.fromisoformat(check['timestamp'])
-    
-    return status_checks
+@api_router.get("/auth/me", response_model=UserResponse)
+async def get_me(current_user: dict = Depends(get_current_user)):
+    user = await db.users.find_one({"id": current_user["user_id"]}, {"_id": 0})
+    if not user:
+        raise HTTPException(status_code=404, detail="User not found")
+    return UserResponse(**user)
 
-# Include the router in the main app
+# ============== BOOKING ROUTES ==============
+@api_router.post("/bookings", response_model=BookingResponse)
+async def create_booking(booking: BookingCreate, current_user: dict = Depends(get_current_user)):
+    user = await db.users.find_one({"id": current_user["user_id"]}, {"_id": 0})
+    if not user:
+        raise HTTPException(status_code=404, detail="User not found")
+    
+    now = datetime.now(timezone.utc).isoformat()
+    booking_doc = {
+        "id": str(uuid.uuid4()),
+        "user_id": current_user["user_id"],
+        "user_name": user["name"],
+        "user_phone": user["phone"],
+        "service_type": booking.service_type,
+        "tank_size": booking.tank_size,
+        "date": booking.date,
+        "time_slot": booking.time_slot,
+        "notes": booking.notes or "",
+        "status": "requested",
+        "price_range": get_price_range(booking.service_type, booking.tank_size),
+        "created_at": now,
+        "updated_at": now
+    }
+    await db.bookings.insert_one(booking_doc)
+    return BookingResponse(**booking_doc)
+
+@api_router.get("/bookings", response_model=List[BookingResponse])
+async def get_user_bookings(current_user: dict = Depends(get_current_user)):
+    bookings = await db.bookings.find(
+        {"user_id": current_user["user_id"]}, {"_id": 0}
+    ).sort("created_at", -1).to_list(100)
+    return [BookingResponse(**b) for b in bookings]
+
+@api_router.get("/admin/bookings", response_model=List[BookingResponse])
+async def get_all_bookings(current_user: dict = Depends(get_admin_user)):
+    bookings = await db.bookings.find({}, {"_id": 0}).sort("created_at", -1).to_list(500)
+    return [BookingResponse(**b) for b in bookings]
+
+@api_router.patch("/admin/bookings/{booking_id}", response_model=BookingResponse)
+async def update_booking_status(
+    booking_id: str, 
+    update: BookingStatusUpdate, 
+    current_user: dict = Depends(get_admin_user)
+):
+    update_data = {
+        "status": update.status,
+        "updated_at": datetime.now(timezone.utc).isoformat()
+    }
+    if update.reschedule_date:
+        update_data["date"] = update.reschedule_date
+    if update.reschedule_time:
+        update_data["time_slot"] = update.reschedule_time
+    
+    result = await db.bookings.find_one_and_update(
+        {"id": booking_id},
+        {"$set": update_data},
+        return_document=True
+    )
+    if not result:
+        raise HTTPException(status_code=404, detail="Booking not found")
+    
+    result.pop("_id", None)
+    return BookingResponse(**result)
+
+# ============== REVIEW ROUTES ==============
+@api_router.post("/reviews", response_model=ReviewResponse)
+async def create_review(review: ReviewCreate, current_user: dict = Depends(get_current_user)):
+    user = await db.users.find_one({"id": current_user["user_id"]}, {"_id": 0})
+    if not user:
+        raise HTTPException(status_code=404, detail="User not found")
+    
+    if review.rating < 1 or review.rating > 5:
+        raise HTTPException(status_code=400, detail="Rating must be between 1 and 5")
+    
+    review_doc = {
+        "id": str(uuid.uuid4()),
+        "user_id": current_user["user_id"],
+        "user_name": user["name"],
+        "rating": review.rating,
+        "feedback": review.feedback,
+        "status": "pending",
+        "created_at": datetime.now(timezone.utc).isoformat()
+    }
+    await db.reviews.insert_one(review_doc)
+    return ReviewResponse(**review_doc)
+
+@api_router.get("/reviews/approved", response_model=List[ReviewResponse])
+async def get_approved_reviews():
+    reviews = await db.reviews.find({"status": "approved"}, {"_id": 0}).sort("created_at", -1).to_list(50)
+    return [ReviewResponse(**r) for r in reviews]
+
+@api_router.get("/reviews/mine", response_model=List[ReviewResponse])
+async def get_my_reviews(current_user: dict = Depends(get_current_user)):
+    reviews = await db.reviews.find(
+        {"user_id": current_user["user_id"]}, {"_id": 0}
+    ).sort("created_at", -1).to_list(50)
+    return [ReviewResponse(**r) for r in reviews]
+
+@api_router.get("/admin/reviews", response_model=List[ReviewResponse])
+async def get_all_reviews(current_user: dict = Depends(get_admin_user)):
+    reviews = await db.reviews.find({}, {"_id": 0}).sort("created_at", -1).to_list(500)
+    return [ReviewResponse(**r) for r in reviews]
+
+@api_router.patch("/admin/reviews/{review_id}")
+async def update_review_status(
+    review_id: str, 
+    status: str, 
+    current_user: dict = Depends(get_admin_user)
+):
+    if status not in ["approved", "rejected"]:
+        raise HTTPException(status_code=400, detail="Invalid status")
+    
+    result = await db.reviews.find_one_and_update(
+        {"id": review_id},
+        {"$set": {"status": status}},
+        return_document=True
+    )
+    if not result:
+        raise HTTPException(status_code=404, detail="Review not found")
+    
+    result.pop("_id", None)
+    return ReviewResponse(**result)
+
+# ============== AI CHAT ROUTES ==============
+@api_router.post("/chat", response_model=ChatResponse)
+async def chat_with_ai(message: ChatMessage, current_user: dict = Depends(get_current_user)):
+    try:
+        chat = LlmChat(
+            api_key=EMERGENT_LLM_KEY,
+            session_id=f"aqua_{current_user['user_id']}",
+            system_message="""You are Aqua Intelligence™, a helpful AI assistant for AquaHobbyist - an aquarium service in Thane.
+            
+You provide expert guidance on:
+- Fish care and feeding schedules
+- Aquarium maintenance routines
+- Fish compatibility and tank setup
+- Water quality management
+- Common fish health issues (general guidance only)
+
+Important guidelines:
+1. Be friendly, calm, and professional
+2. Give practical, actionable advice
+3. For serious fish health issues, recommend consulting a professional
+4. Keep responses concise but helpful
+5. If asked about services, mention that users can book through the app
+
+Disclaimer: Your advice is for general guidance only. For serious health issues with your fish, please consult an aquarium expert."""
+        ).with_model("openai", "gpt-5.2")
+        
+        user_message = UserMessage(text=message.message)
+        response = await chat.send_message(user_message)
+        
+        # Store chat in database
+        chat_doc = {
+            "id": str(uuid.uuid4()),
+            "user_id": current_user["user_id"],
+            "user_message": message.message,
+            "ai_response": response,
+            "created_at": datetime.now(timezone.utc).isoformat()
+        }
+        await db.chat_history.insert_one(chat_doc)
+        
+        return ChatResponse(response=response)
+    except Exception as e:
+        logger.error(f"AI Chat error: {str(e)}")
+        raise HTTPException(status_code=500, detail="Unable to process your request. Please try again.")
+
+@api_router.get("/chat/history")
+async def get_chat_history(current_user: dict = Depends(get_current_user)):
+    history = await db.chat_history.find(
+        {"user_id": current_user["user_id"]}, {"_id": 0}
+    ).sort("created_at", -1).to_list(50)
+    return history
+
+# ============== AVAILABILITY ROUTES ==============
+@api_router.get("/availability")
+async def get_availability(date: str):
+    # Get booked slots for the date
+    booked = await db.bookings.find(
+        {"date": date, "status": {"$in": ["requested", "confirmed"]}},
+        {"_id": 0, "time_slot": 1}
+    ).to_list(100)
+    
+    booked_slots = [b["time_slot"] for b in booked]
+    
+    all_slots = [
+        "09:00 AM", "10:00 AM", "11:00 AM", "12:00 PM",
+        "02:00 PM", "03:00 PM", "04:00 PM", "05:00 PM"
+    ]
+    
+    available_slots = [slot for slot in all_slots if slot not in booked_slots]
+    return {"date": date, "available_slots": available_slots}
+
+# ============== STATS ROUTES ==============
+@api_router.get("/admin/stats")
+async def get_admin_stats(current_user: dict = Depends(get_admin_user)):
+    total_bookings = await db.bookings.count_documents({})
+    pending_bookings = await db.bookings.count_documents({"status": "requested"})
+    confirmed_bookings = await db.bookings.count_documents({"status": "confirmed"})
+    completed_bookings = await db.bookings.count_documents({"status": "completed"})
+    
+    total_reviews = await db.reviews.count_documents({})
+    pending_reviews = await db.reviews.count_documents({"status": "pending"})
+    approved_reviews = await db.reviews.count_documents({"status": "approved"})
+    
+    total_users = await db.users.count_documents({})
+    
+    return {
+        "bookings": {
+            "total": total_bookings,
+            "pending": pending_bookings,
+            "confirmed": confirmed_bookings,
+            "completed": completed_bookings
+        },
+        "reviews": {
+            "total": total_reviews,
+            "pending": pending_reviews,
+            "approved": approved_reviews
+        },
+        "users": total_users
+    }
+
+# Include router and middleware
 app.include_router(api_router)
 
 app.add_middleware(
@@ -76,13 +405,6 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
-
-# Configure logging
-logging.basicConfig(
-    level=logging.INFO,
-    format='%(asctime)s - %(name)s - %(levelname)s - %(message)s'
-)
-logger = logging.getLogger(__name__)
 
 @app.on_event("shutdown")
 async def shutdown_db_client():
