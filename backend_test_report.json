@@ -1,6 +1,6 @@
 {
-  "total_tests": 15,
-  "passed_tests": 15,
+  "total_tests": 20,
+  "passed_tests": 20,
   "failed_tests": 0,
   "success_rate": 100.0,
   "test_results": [
@@ -9,7 +9,7 @@
       "status": "PASS",
       "details": "User logged in successfully",
       "response_data": {
-        "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VyX2lkIjoiOTc0MGI3YzItNjMyYy00MThmLWI3N2ItMWRiZDljMDljYTllIiwicGhvbmUiOiI5ODc2NTQzMjEwIiwiaXNfYWRtaW4iOmZhbHNlLCJleHAiOjE3NjkxMDQ2OTguNjQ4NDI2fQ.saiGTPDqQBvxUsEgg1Qgz1QZl66iY45LQ5VsKV5LB1s",
+        "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VyX2lkIjoiOTc0MGI3YzItNjMyYy00MThmLWI3N2ItMWRiZDljMDljYTllIiwicGhvbmUiOiI5ODc2NTQzMjEwIiwiaXNfYWRtaW4iOmZhbHNlLCJleHAiOjE3NjkxMDY1MjcuMTkwNjE1fQ.m4ZgGu19JTmmNWJ72HA7T7mxoMgtntb3FQXhw4ITDd4",
         "user": {
           "id": "9740b7c2-632c-418f-b77b-1dbd9c09ca9e",
           "name": "Test User",
@@ -31,7 +31,7 @@
       "status": "PASS",
       "details": "Admin logged in successfully",
       "response_data": {
-        "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VyX2lkIjoiNjFlMmZhZjEtMGZhZS00MDMxLTg5MjYtZWVlZDQyNDkzN2U5IiwicGhvbmUiOiI5OTk5OTk5OTk5IiwiaXNfYWRtaW4iOnRydWUsImV4cCI6MTc2OTEwNDY5OC43Mjc2MDN9.h4_pxeRVB2MLIhE0b6a6ufinErwu6cfDCJyNXnBN7WQ",
+        "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VyX2lkIjoiNjFlMmZhZjEtMGZhZS00MDMxLTg5MjYtZWVlZDQyNDkzN2U5IiwicGhvbmUiOiI5OTk5OTk5OTk5IiwiaXNfYWRtaW4iOnRydWUsImV4cCI6MTc2OTEwNjUyNy4yNjY1MDd9.Qz0n9NrDe7-vYNUdsKJi84HJXvJd3dV2w4Ct4fi1gUA",
         "user": {
           "id": "61e2faf1-0fae-4031-8926-eeed424937e9",
           "name": "Admin User",
@@ -45,25 +45,55 @@
     {
       "test": "Check Availability",
       "status": "PASS",
-      "details": "Found 8 available slots",
+      "details": "Found 6 available slots",
       "response_data": null
     },
     {
       "test": "Create Booking",
       "status": "PASS",
-      "details": "Booking created with ID: 8a180eb3-e8ac-4a64-ac1b-3a3ff251c2ec",
+      "details": "Booking created with ID: d7655e58-38dd-426f-90b5-58e01ad44ce4",
       "response_data": null
     },
     {
       "test": "Get User Bookings",
       "status": "PASS",
-      "details": "Retrieved 1 bookings",
+      "details": "Retrieved 3 bookings",
+      "response_data": null
+    },
+    {
+      "test": "Reschedule Booking",
+      "status": "PASS",
+      "details": "Booking rescheduled to 2026-01-17 at 02:00 PM",
+      "response_data": null
+    },
+    {
+      "test": "Reschedule Invalid Booking",
+      "status": "PASS",
+      "details": "Correctly returned 404 for invalid booking",
+      "response_data": null
+    },
+    {
+      "test": "Cancel Booking",
+      "status": "PASS",
+      "details": "Booking cancelled successfully",
+      "response_data": null
+    },
+    {
+      "test": "Cancel Invalid Booking",
+      "status": "PASS",
+      "details": "Correctly returned 404 for invalid booking",
+      "response_data": null
+    },
+    {
+      "test": "Reschedule Cancelled Booking",
+      "status": "PASS",
+      "details": "Correctly prevented reschedule of cancelled booking",
       "response_data": null
     },
     {
       "test": "Get All Bookings (Admin)",
       "status": "PASS",
-      "details": "Retrieved 1 bookings",
+      "details": "Retrieved 6 bookings",
       "response_data": null
     },
     {
@@ -75,19 +105,19 @@
     {
       "test": "Create Review",
       "status": "PASS",
-      "details": "Review created with ID: 6aafec49-95a2-4bd2-b79e-ef86deaac88a",
+      "details": "Review created with ID: af04f373-8c3d-414a-b89d-6aa9b841bdd6",
       "response_data": null
     },
     {
       "test": "Get My Reviews",
       "status": "PASS",
-      "details": "Retrieved 1 reviews",
+      "details": "Retrieved 2 reviews",
       "response_data": null
     },
     {
       "test": "Get All Reviews (Admin)",
       "status": "PASS",
-      "details": "Retrieved 1 reviews",
+      "details": "Retrieved 3 reviews",
       "response_data": null
     },
     {
@@ -99,13 +129,13 @@
     {
       "test": "AI Chat",
       "status": "PASS",
-      "details": "AI responded: Feed most goldfish **1\u20132 times per day**, offering only what they can finish in **about 30\u201360 second...",
+      "details": "AI responded: Feed most goldfish **1\u20132 times per day**, giving only what they can finish in **about 30\u201360 seconds*...",
       "response_data": null
     },
     {
       "test": "Get Chat History",
       "status": "PASS",
-      "details": "Retrieved 1 chat messages",
+      "details": "Retrieved 2 chat messages",
       "response_data": null
     },
     {
