@@ -100,6 +100,75 @@ class ChatMessage(BaseModel):
 class ChatResponse(BaseModel):
     response: str
 
+# ============== SERVICE & PRICING MODELS ==============
+class TankPricing(BaseModel):
+    small_min: int
+    small_max: int
+    medium_min: int
+    medium_max: int
+    large_min: int
+    large_max: int
+
+class ServiceCreate(BaseModel):
+    name: str
+    service_key: str  # "setup" or "maintenance"
+    description: str
+    pricing: TankPricing
+    is_active: bool = True
+
+class ServiceResponse(BaseModel):
+    id: str
+    name: str
+    service_key: str
+    description: str
+    pricing: TankPricing
+    is_active: bool
+    created_at: str
+    updated_at: str
+
+class ExtraChargeCreate(BaseModel):
+    name: str
+    description: str
+    price: int
+    is_active: bool = True
+
+class ExtraChargeResponse(BaseModel):
+    id: str
+    name: str
+    description: str
+    price: int
+    is_active: bool
+    created_at: str
+
+class BookingCreateWithExtras(BaseModel):
+    service_type: str
+    tank_size: str
+    date: str
+    time_slot: str
+    notes: Optional[str] = ""
+    extra_charges: Optional[List[str]] = []  # List of extra charge IDs
+
+class BookingResponseWithExtras(BaseModel):
+    id: str
+    user_id: str
+    user_name: str
+    user_phone: str
+    service_type: str
+    tank_size: str
+    date: str
+    time_slot: str
+    notes: str
+    status: str
+    price_range: str
+    extra_charges: List[dict]
+    estimated_total: str
+    final_price: Optional[int] = None
+    created_at: str
+    updated_at: str
+
+class FinalPriceUpdate(BaseModel):
+    final_price: int
+
 # ============== AUTH HELPERS ==============
 def create_token(user_id: str, phone: str, is_admin: bool) -> str:
     payload = {
