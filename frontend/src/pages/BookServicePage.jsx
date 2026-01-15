@@ -5,15 +5,37 @@ import { Button } from '@/components/ui/button';
 import { Calendar } from '@/components/ui/calendar';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
+import { Badge } from '@/components/ui/badge';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
 import { toast } from 'sonner';
-import { format, addDays, isBefore, startOfDay } from 'date-fns';
+import { format, addDays, isBefore, startOfDay, parseISO } from 'date-fns';
 import { 
   ArrowLeft, 
   ArrowRight, 
   Droplets, 
   Wrench, 
   Check,
-  Clock
+  Clock,
+  Plus,
+  Calendar as CalendarIcon,
+  RefreshCw,
+  X,
+  CheckCircle
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import axios from 'axios';
@@ -23,6 +45,7 @@ const API = `${process.env.REACT_APP_BACKEND_URL}/api`;
 const BookServicePage = () => {
   const { getAuthHeaders } = useAuth();
   const navigate = useNavigate();
+  const [activeTab, setActiveTab] = useState('book');
   const [step, setStep] = useState(1);
   const [serviceType, setServiceType] = useState('');
   const [tankSize, setTankSize] = useState('');
@@ -32,6 +55,21 @@ const BookServicePage = () => {
   const [availableSlots, setAvailableSlots] = useState([]);
   const [isLoading, setIsLoading] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  
+  // My Bookings state
+  const [myBookings, setMyBookings] = useState([]);
+  const [loadingBookings, setLoadingBookings] = useState(true);
+  
+  // Reschedule dialog
+  const [rescheduleDialog, setRescheduleDialog] = useState(false);
+  const [selectedBooking, setSelectedBooking] = useState(null);
+  const [rescheduleDate, setRescheduleDate] = useState(null);
+  const [rescheduleTime, setRescheduleTime] = useState('');
+  const [rescheduleSlots, setRescheduleSlots] = useState([]);
+  
+  // Cancel confirmation
+  const [cancelDialog, setCancelDialog] = useState(false);
+  const [bookingToCancel, setBookingToCancel] = useState(null);
 
   const services = [
     {
@@ -65,10 +103,27 @@ const BookServicePage = () => {
   ];
 
   useEffect(() => {
+    fetchMyBookings();
+  }, []);
+
+  useEffect(() => {
     if (selectedDate) {
       fetchAvailability(format(selectedDate, 'yyyy-MM-dd'));
     }
   }, [selectedDate]);
+
+  const fetchMyBookings = async () => {
+    setLoadingBookings(true);
+    try {
+      const response = await axios.get(`${API}/bookings`, {
+        headers: getAuthHeaders()
+      });
+      setMyBookings(response.data);
+    } catch (error) {
+      console.error('Error fetching bookings:', error);
+    }
+    setLoadingBookings(false);
+  };
 
   const fetchAvailability = async (date) => {
     setIsLoading(true);
@@ -82,6 +137,17 @@ const BookServicePage = () => {
       setAvailableSlots([]);
     }
     setIsLoading(false);
+  };
+
+  const fetchRescheduleSlots = async (date) => {
+    try {
+      const response = await axios.get(`${API}/availability?date=${format(date, 'yyyy-MM-dd')}`, {
+        headers: getAuthHeaders()
+      });
+      setRescheduleSlots(response.data.available_slots);
+    } catch (error) {
+      setRescheduleSlots([]);
+    }
   };
 
   const handleSubmit = async () => {
@@ -102,12 +168,69 @@ const BookServicePage = () => {
         headers: getAuthHeaders()
       });
       toast.success('Booking request submitted successfully!');
-      navigate('/');
+      // Reset form and show bookings
+      setServiceType('');
+      setTankSize('');
+      setSelectedDate(null);
+      setTimeSlot('');
+      setNotes('');
+      setStep(1);
+      setActiveTab('bookings');
+      fetchMyBookings();
     } catch (error) {
       console.error('Booking error:', error);
       toast.error(error.response?.data?.detail || 'Failed to submit booking');
     }
     setIsSubmitting(false);
+  };
+
+  const handleReschedule = async () => {
+    if (!rescheduleDate || !rescheduleTime) {
+      toast.error('Please select date and time');
+      return;
+    }
+    
+    try {
+      await axios.patch(`${API}/bookings/${selectedBooking.id}/reschedule`, {
+        new_date: format(rescheduleDate, 'yyyy-MM-dd'),
+        new_time: rescheduleTime
+      }, {
+        headers: getAuthHeaders()
+      });
+      toast.success('Booking rescheduled successfully');
+      setRescheduleDialog(false);
+      fetchMyBookings();
+    } catch (error) {
+      console.error('Reschedule error:', error);
+      toast.error(error.response?.data?.detail || 'Failed to reschedule');
+    }
+  };
+
+  const handleCancel = async () => {
+    try {
+      await axios.patch(`${API}/bookings/${bookingToCancel.id}/cancel`, {}, {
+        headers: getAuthHeaders()
+      });
+      toast.success('Booking cancelled');
+      setCancelDialog(false);
+      fetchMyBookings();
+    } catch (error) {
+      console.error('Cancel error:', error);
+      toast.error(error.response?.data?.detail || 'Failed to cancel booking');
+    }
+  };
+
+  const openRescheduleDialog = (booking) => {
+    setSelectedBooking(booking);
+    setRescheduleDate(null);
+    setRescheduleTime('');
+    setRescheduleSlots([]);
+    setRescheduleDialog(true);
+  };
+
+  const openCancelDialog = (booking) => {
+    setBookingToCancel(booking);
+    setCancelDialog(true);
   };
 
   const canProceed = () => {
@@ -122,6 +245,43 @@ const BookServicePage = () => {
     return service?.prices[tankSize] || '';
   };
 
+  const getStatusBadge = (status) => {
+    const styles = {
+      requested: 'bg-amber-100 text-amber-700',
+      confirmed: 'bg-emerald-100 text-emerald-700',
+      completed: 'bg-sky-100 text-sky-700',
+      cancelled: 'bg-red-100 text-red-700',
+      rescheduled: 'bg-purple-100 text-purple-700'
+    };
+    return (
+      <Badge className={`${styles[status] || 'bg-slate-100 text-slate-700'} capitalize`}>
+        {status}
+      </Badge>
+    );
+  };
+
+  const getStatusIcon = (status) => {
+    switch (status) {
+      case 'requested': return <Clock className="w-4 h-4 text-amber-600" />;
+      case 'confirmed': return <CheckCircle className="w-4 h-4 text-emerald-600" />;
+      case 'completed': return <Check className="w-4 h-4 text-sky-600" />;
+      case 'cancelled': return <X className="w-4 h-4 text-red-600" />;
+      case 'rescheduled': return <RefreshCw className="w-4 h-4 text-purple-600" />;
+      default: return <Clock className="w-4 h-4 text-slate-400" />;
+    }
+  };
+
+  const canModifyBooking = (status) => {
+    return status === 'requested' || status === 'rescheduled';
+  };
+
+  const upcomingBookings = myBookings.filter(b => 
+    ['requested', 'confirmed', 'rescheduled'].includes(b.status)
+  );
+  const pastBookings = myBookings.filter(b => 
+    ['completed', 'cancelled'].includes(b.status)
+  );
+
   return (
     <div className="min-h-screen bg-gradient-to-b from-slate-50 to-sky-50">
       {/* Header */}
@@ -131,281 +291,556 @@ const BookServicePage = () => {
             variant="ghost"
             size="icon"
             data-testid="back-btn"
-            onClick={() => step > 1 ? setStep(step - 1) : navigate('/')}
+            onClick={() => {
+              if (activeTab === 'book' && step > 1) {
+                setStep(step - 1);
+              } else {
+                navigate('/');
+              }
+            }}
             className="text-slate-600"
           >
             <ArrowLeft className="w-5 h-5" />
           </Button>
           <div className="flex-1">
             <h1 className="font-heading font-semibold text-slate-900">Book Service</h1>
-            <p className="text-xs text-slate-500">Step {step} of 3</p>
+            {activeTab === 'book' && (
+              <p className="text-xs text-slate-500">Step {step} of 3</p>
+            )}
           </div>
         </div>
-        {/* Progress bar */}
-        <div className="h-1 bg-slate-100">
-          <div 
-            className="h-full bg-sky-600 transition-all duration-300"
-            style={{ width: `${(step / 3) * 100}%` }}
-          />
-        </div>
+        {/* Progress bar - only show when booking */}
+        {activeTab === 'book' && (
+          <div className="h-1 bg-slate-100">
+            <div 
+              className="h-full bg-sky-600 transition-all duration-300"
+              style={{ width: `${(step / 3) * 100}%` }}
+            />
+          </div>
+        )}
       </header>
 
       <div className="max-w-lg mx-auto p-6">
-        <AnimatePresence mode="wait">
-          {/* Step 1: Service Selection */}
-          {step === 1 && (
-            <motion.div
-              key="step1"
-              initial={{ opacity: 0, x: 20 }}
-              animate={{ opacity: 1, x: 0 }}
-              exit={{ opacity: 0, x: -20 }}
-              transition={{ duration: 0.3 }}
-              className="space-y-6"
-            >
-              <div>
-                <h2 className="font-heading text-xl font-semibold text-slate-900 mb-4">
-                  Select Service
-                </h2>
-                <div className="space-y-3">
-                  {services.map((service) => (
-                    <button
-                      key={service.id}
-                      data-testid={`service-${service.id}-btn`}
-                      onClick={() => setServiceType(service.id)}
-                      className={`w-full text-left p-4 rounded-2xl border-2 transition-all duration-200 ${
-                        serviceType === service.id
-                          ? 'border-sky-500 bg-sky-50'
-                          : 'border-slate-200 bg-white hover:border-slate-300'
-                      }`}
-                    >
-                      <div className="flex items-start gap-3">
-                        <div className={`w-10 h-10 rounded-xl flex items-center justify-center ${
-                          serviceType === service.id ? 'bg-sky-600' : 'bg-slate-100'
-                        }`}>
-                          <service.icon className={`w-5 h-5 ${
-                            serviceType === service.id ? 'text-white' : 'text-slate-600'
-                          }`} />
-                        </div>
-                        <div className="flex-1">
-                          <h3 className="font-medium text-slate-900">{service.title}</h3>
-                          <p className="text-sm text-slate-500">{service.description}</p>
-                        </div>
-                        {serviceType === service.id && (
-                          <Check className="w-5 h-5 text-sky-600" />
-                        )}
-                      </div>
-                    </button>
-                  ))}
-                </div>
-              </div>
+        {/* Tabs */}
+        <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
+          <TabsList className="grid w-full grid-cols-2 mb-6">
+            <TabsTrigger value="book" data-testid="tab-book">
+              <Plus className="w-4 h-4 mr-2" /> New Booking
+            </TabsTrigger>
+            <TabsTrigger value="bookings" data-testid="tab-bookings">
+              <CalendarIcon className="w-4 h-4 mr-2" /> My Bookings ({myBookings.length})
+            </TabsTrigger>
+          </TabsList>
 
-              <div>
-                <h2 className="font-heading text-xl font-semibold text-slate-900 mb-4">
-                  Tank Size
-                </h2>
-                <div className="grid grid-cols-3 gap-3">
-                  {tankSizes.map((size) => (
-                    <button
-                      key={size.id}
-                      data-testid={`tank-${size.id}-btn`}
-                      onClick={() => setTankSize(size.id)}
-                      className={`p-4 rounded-xl border-2 text-center transition-all duration-200 ${
-                        tankSize === size.id
-                          ? 'border-sky-500 bg-sky-50'
-                          : 'border-slate-200 bg-white hover:border-slate-300'
-                      }`}
-                    >
-                      <h3 className="font-medium text-slate-900">{size.label}</h3>
-                      <p className="text-xs text-slate-500 mt-1">{size.description}</p>
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              {serviceType && tankSize && (
+          {/* New Booking Tab */}
+          <TabsContent value="book">
+            <AnimatePresence mode="wait">
+              {/* Step 1: Service Selection */}
+              {step === 1 && (
                 <motion.div
-                  initial={{ opacity: 0, y: 10 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  className="bg-sky-50 rounded-xl p-4 border border-sky-200"
+                  key="step1"
+                  initial={{ opacity: 0, x: 20 }}
+                  animate={{ opacity: 1, x: 0 }}
+                  exit={{ opacity: 0, x: -20 }}
+                  transition={{ duration: 0.3 }}
+                  className="space-y-6"
                 >
-                  <p className="text-sm text-slate-600">Estimated Price Range</p>
-                  <p className="font-heading font-semibold text-sky-700 text-lg">
-                    {getPriceRange()}
-                  </p>
-                  <p className="text-xs text-slate-500 mt-1">
-                    Payment is collected after service completion
-                  </p>
-                </motion.div>
-              )}
-            </motion.div>
-          )}
-
-          {/* Step 2: Date & Time */}
-          {step === 2 && (
-            <motion.div
-              key="step2"
-              initial={{ opacity: 0, x: 20 }}
-              animate={{ opacity: 1, x: 0 }}
-              exit={{ opacity: 0, x: -20 }}
-              transition={{ duration: 0.3 }}
-              className="space-y-6"
-            >
-              <div>
-                <h2 className="font-heading text-xl font-semibold text-slate-900 mb-4">
-                  Select Date
-                </h2>
-                <div className="bg-white rounded-2xl border border-slate-200 p-4">
-                  <Calendar
-                    mode="single"
-                    selected={selectedDate}
-                    onSelect={setSelectedDate}
-                    disabled={(date) => isBefore(date, startOfDay(new Date()))}
-                    fromDate={new Date()}
-                    toDate={addDays(new Date(), 30)}
-                    className="mx-auto"
-                    data-testid="booking-calendar"
-                  />
-                </div>
-              </div>
-
-              {selectedDate && (
-                <motion.div
-                  initial={{ opacity: 0, y: 10 }}
-                  animate={{ opacity: 1, y: 0 }}
-                >
-                  <h2 className="font-heading text-xl font-semibold text-slate-900 mb-4">
-                    Available Time Slots
-                  </h2>
-                  {isLoading ? (
-                    <div className="text-center py-8 text-slate-500">
-                      Loading available slots...
-                    </div>
-                  ) : availableSlots.length === 0 ? (
-                    <div className="text-center py-8 text-slate-500">
-                      No slots available for this date
-                    </div>
-                  ) : (
-                    <div className="grid grid-cols-2 gap-3">
-                      {availableSlots.map((slot) => (
+                  <div>
+                    <h2 className="font-heading text-xl font-semibold text-slate-900 mb-4">
+                      Select Service
+                    </h2>
+                    <div className="space-y-3">
+                      {services.map((service) => (
                         <button
-                          key={slot}
-                          data-testid={`slot-${slot.replace(/[:\s]/g, '-')}-btn`}
-                          onClick={() => setTimeSlot(slot)}
-                          className={`p-4 rounded-xl border-2 flex items-center justify-center gap-2 transition-all duration-200 ${
-                            timeSlot === slot
+                          key={service.id}
+                          data-testid={`service-${service.id}-btn`}
+                          onClick={() => setServiceType(service.id)}
+                          className={`w-full text-left p-4 rounded-2xl border-2 transition-all duration-200 ${
+                            serviceType === service.id
                               ? 'border-sky-500 bg-sky-50'
                               : 'border-slate-200 bg-white hover:border-slate-300'
                           }`}
                         >
-                          <Clock className={`w-4 h-4 ${
-                            timeSlot === slot ? 'text-sky-600' : 'text-slate-400'
-                          }`} />
-                          <span className={timeSlot === slot ? 'text-sky-700' : 'text-slate-700'}>
-                            {slot}
-                          </span>
+                          <div className="flex items-start gap-3">
+                            <div className={`w-10 h-10 rounded-xl flex items-center justify-center ${
+                              serviceType === service.id ? 'bg-sky-600' : 'bg-slate-100'
+                            }`}>
+                              <service.icon className={`w-5 h-5 ${
+                                serviceType === service.id ? 'text-white' : 'text-slate-600'
+                              }`} />
+                            </div>
+                            <div className="flex-1">
+                              <h3 className="font-medium text-slate-900">{service.title}</h3>
+                              <p className="text-sm text-slate-500">{service.description}</p>
+                            </div>
+                            {serviceType === service.id && (
+                              <Check className="w-5 h-5 text-sky-600" />
+                            )}
+                          </div>
                         </button>
                       ))}
                     </div>
+                  </div>
+
+                  <div>
+                    <h2 className="font-heading text-xl font-semibold text-slate-900 mb-4">
+                      Tank Size
+                    </h2>
+                    <div className="grid grid-cols-3 gap-3">
+                      {tankSizes.map((size) => (
+                        <button
+                          key={size.id}
+                          data-testid={`tank-${size.id}-btn`}
+                          onClick={() => setTankSize(size.id)}
+                          className={`p-4 rounded-xl border-2 text-center transition-all duration-200 ${
+                            tankSize === size.id
+                              ? 'border-sky-500 bg-sky-50'
+                              : 'border-slate-200 bg-white hover:border-slate-300'
+                          }`}
+                        >
+                          <h3 className="font-medium text-slate-900">{size.label}</h3>
+                          <p className="text-xs text-slate-500 mt-1">{size.description}</p>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  {serviceType && tankSize && (
+                    <motion.div
+                      initial={{ opacity: 0, y: 10 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      className="bg-sky-50 rounded-xl p-4 border border-sky-200"
+                    >
+                      <p className="text-sm text-slate-600">Estimated Price Range</p>
+                      <p className="font-heading font-semibold text-sky-700 text-lg">
+                        {getPriceRange()}
+                      </p>
+                      <p className="text-xs text-slate-500 mt-1">
+                        Payment is collected after service completion
+                      </p>
+                    </motion.div>
                   )}
                 </motion.div>
               )}
-            </motion.div>
-          )}
 
-          {/* Step 3: Review & Submit */}
-          {step === 3 && (
-            <motion.div
-              key="step3"
-              initial={{ opacity: 0, x: 20 }}
-              animate={{ opacity: 1, x: 0 }}
-              exit={{ opacity: 0, x: -20 }}
-              transition={{ duration: 0.3 }}
-              className="space-y-6"
-            >
-              <h2 className="font-heading text-xl font-semibold text-slate-900">
-                Review Your Booking
-              </h2>
-
-              <div className="bg-white rounded-2xl border border-slate-200 p-6 space-y-4">
-                <div className="flex justify-between items-start">
+              {/* Step 2: Date & Time */}
+              {step === 2 && (
+                <motion.div
+                  key="step2"
+                  initial={{ opacity: 0, x: 20 }}
+                  animate={{ opacity: 1, x: 0 }}
+                  exit={{ opacity: 0, x: -20 }}
+                  transition={{ duration: 0.3 }}
+                  className="space-y-6"
+                >
                   <div>
-                    <p className="text-sm text-slate-500">Service</p>
-                    <p className="font-medium text-slate-900">
-                      {getSelectedService()?.title}
-                    </p>
+                    <h2 className="font-heading text-xl font-semibold text-slate-900 mb-4">
+                      Select Date
+                    </h2>
+                    <div className="bg-white rounded-2xl border border-slate-200 p-4">
+                      <Calendar
+                        mode="single"
+                        selected={selectedDate}
+                        onSelect={setSelectedDate}
+                        disabled={(date) => isBefore(date, startOfDay(new Date()))}
+                        fromDate={new Date()}
+                        toDate={addDays(new Date(), 30)}
+                        className="mx-auto"
+                        data-testid="booking-calendar"
+                      />
+                    </div>
                   </div>
-                  <div className="text-right">
-                    <p className="text-sm text-slate-500">Tank Size</p>
-                    <p className="font-medium text-slate-900 capitalize">{tankSize}</p>
-                  </div>
-                </div>
-                <div className="border-t border-slate-100 pt-4">
-                  <div className="flex justify-between">
-                    <div>
-                      <p className="text-sm text-slate-500">Date</p>
-                      <p className="font-medium text-slate-900">
-                        {selectedDate && format(selectedDate, 'EEEE, MMM d, yyyy')}
+
+                  {selectedDate && (
+                    <motion.div
+                      initial={{ opacity: 0, y: 10 }}
+                      animate={{ opacity: 1, y: 0 }}
+                    >
+                      <h2 className="font-heading text-xl font-semibold text-slate-900 mb-4">
+                        Available Time Slots
+                      </h2>
+                      {isLoading ? (
+                        <div className="text-center py-8 text-slate-500">
+                          Loading available slots...
+                        </div>
+                      ) : availableSlots.length === 0 ? (
+                        <div className="text-center py-8 text-slate-500">
+                          No slots available for this date
+                        </div>
+                      ) : (
+                        <div className="grid grid-cols-2 gap-3">
+                          {availableSlots.map((slot) => (
+                            <button
+                              key={slot}
+                              data-testid={`slot-${slot.replace(/[:\s]/g, '-')}-btn`}
+                              onClick={() => setTimeSlot(slot)}
+                              className={`p-4 rounded-xl border-2 flex items-center justify-center gap-2 transition-all duration-200 ${
+                                timeSlot === slot
+                                  ? 'border-sky-500 bg-sky-50'
+                                  : 'border-slate-200 bg-white hover:border-slate-300'
+                              }`}
+                            >
+                              <Clock className={`w-4 h-4 ${
+                                timeSlot === slot ? 'text-sky-600' : 'text-slate-400'
+                              }`} />
+                              <span className={timeSlot === slot ? 'text-sky-700' : 'text-slate-700'}>
+                                {slot}
+                              </span>
+                            </button>
+                          ))}
+                        </div>
+                      )}
+                    </motion.div>
+                  )}
+                </motion.div>
+              )}
+
+              {/* Step 3: Review & Submit */}
+              {step === 3 && (
+                <motion.div
+                  key="step3"
+                  initial={{ opacity: 0, x: 20 }}
+                  animate={{ opacity: 1, x: 0 }}
+                  exit={{ opacity: 0, x: -20 }}
+                  transition={{ duration: 0.3 }}
+                  className="space-y-6"
+                >
+                  <h2 className="font-heading text-xl font-semibold text-slate-900">
+                    Review Your Booking
+                  </h2>
+
+                  <div className="bg-white rounded-2xl border border-slate-200 p-6 space-y-4">
+                    <div className="flex justify-between items-start">
+                      <div>
+                        <p className="text-sm text-slate-500">Service</p>
+                        <p className="font-medium text-slate-900">
+                          {getSelectedService()?.title}
+                        </p>
+                      </div>
+                      <div className="text-right">
+                        <p className="text-sm text-slate-500">Tank Size</p>
+                        <p className="font-medium text-slate-900 capitalize">{tankSize}</p>
+                      </div>
+                    </div>
+                    <div className="border-t border-slate-100 pt-4">
+                      <div className="flex justify-between">
+                        <div>
+                          <p className="text-sm text-slate-500">Date</p>
+                          <p className="font-medium text-slate-900">
+                            {selectedDate && format(selectedDate, 'EEEE, MMM d, yyyy')}
+                          </p>
+                        </div>
+                        <div className="text-right">
+                          <p className="text-sm text-slate-500">Time</p>
+                          <p className="font-medium text-slate-900">{timeSlot}</p>
+                        </div>
+                      </div>
+                    </div>
+                    <div className="border-t border-slate-100 pt-4">
+                      <p className="text-sm text-slate-500">Estimated Price</p>
+                      <p className="font-heading font-semibold text-sky-700 text-lg">
+                        {getPriceRange()}
                       </p>
                     </div>
-                    <div className="text-right">
-                      <p className="text-sm text-slate-500">Time</p>
-                      <p className="font-medium text-slate-900">{timeSlot}</p>
+                  </div>
+
+                  <div className="space-y-2">
+                    <Label htmlFor="notes" className="text-slate-700">Additional Notes (Optional)</Label>
+                    <Textarea
+                      id="notes"
+                      data-testid="booking-notes-input"
+                      placeholder="Any specific requirements or information..."
+                      value={notes}
+                      onChange={(e) => setNotes(e.target.value)}
+                      className="bg-slate-50 border-slate-200 focus:ring-2 focus:ring-sky-100 focus:border-sky-400 rounded-xl min-h-[100px]"
+                    />
+                  </div>
+
+                  <div className="bg-amber-50 rounded-xl p-4 border border-amber-200">
+                    <p className="text-sm text-amber-800">
+                      Payment will be collected after service completion. Our team will confirm your booking shortly.
+                    </p>
+                  </div>
+                </motion.div>
+              )}
+            </AnimatePresence>
+
+            {/* Navigation Buttons */}
+            <div className="mt-8 flex gap-4">
+              {step < 3 ? (
+                <Button
+                  data-testid="next-step-btn"
+                  onClick={() => setStep(step + 1)}
+                  disabled={!canProceed()}
+                  className="flex-1 h-12 bg-sky-600 hover:bg-sky-700 text-white rounded-full font-medium shadow-lg shadow-sky-600/30 hover:scale-[1.02] active:scale-[0.98] transition-all duration-200 disabled:opacity-50 disabled:hover:scale-100"
+                >
+                  Continue
+                  <ArrowRight className="w-4 h-4 ml-2" />
+                </Button>
+              ) : (
+                <Button
+                  data-testid="submit-booking-btn"
+                  onClick={handleSubmit}
+                  disabled={isSubmitting}
+                  className="flex-1 h-12 bg-sky-600 hover:bg-sky-700 text-white rounded-full font-medium shadow-lg shadow-sky-600/30 hover:scale-[1.02] active:scale-[0.98] transition-all duration-200 disabled:opacity-50"
+                >
+                  {isSubmitting ? 'Submitting...' : 'Confirm Booking'}
+                </Button>
+              )}
+            </div>
+          </TabsContent>
+
+          {/* My Bookings Tab */}
+          <TabsContent value="bookings" className="space-y-6">
+            {loadingBookings ? (
+              <div className="text-center py-12 text-slate-500">
+                Loading your bookings...
+              </div>
+            ) : myBookings.length === 0 ? (
+              <div className="text-center py-12">
+                <CalendarIcon className="w-12 h-12 text-slate-300 mx-auto mb-4" />
+                <p className="text-slate-500 mb-4">No bookings yet</p>
+                <Button
+                  data-testid="make-first-booking-btn"
+                  onClick={() => setActiveTab('book')}
+                  className="bg-sky-600 hover:bg-sky-700 text-white rounded-full"
+                >
+                  Make Your First Booking
+                </Button>
+              </div>
+            ) : (
+              <>
+                {/* Upcoming Bookings */}
+                {upcomingBookings.length > 0 && (
+                  <div>
+                    <h2 className="font-heading text-lg font-semibold text-slate-900 mb-4">
+                      Upcoming Bookings
+                    </h2>
+                    <div className="space-y-3">
+                      {upcomingBookings.map((booking) => (
+                        <motion.div
+                          key={booking.id}
+                          initial={{ opacity: 0, y: 10 }}
+                          animate={{ opacity: 1, y: 0 }}
+                          data-testid={`my-booking-${booking.id}`}
+                          className="bg-white/80 backdrop-blur-md border border-white/20 rounded-2xl p-4 shadow-sm"
+                        >
+                          <div className="flex items-start justify-between gap-3">
+                            <div className="flex items-center gap-3">
+                              {getStatusIcon(booking.status)}
+                              <div>
+                                <div className="flex items-center gap-2 mb-1">
+                                  <h3 className="font-medium text-slate-900 capitalize">
+                                    {booking.service_type} Service
+                                  </h3>
+                                  {getStatusBadge(booking.status)}
+                                </div>
+                                <p className="text-sm text-slate-500">
+                                  Tank: {booking.tank_size} • {booking.price_range}
+                                </p>
+                              </div>
+                            </div>
+                          </div>
+                          
+                          <div className="mt-3 pt-3 border-t border-slate-100">
+                            <div className="flex items-center justify-between">
+                              <div className="flex items-center gap-2 text-sm text-slate-600">
+                                <CalendarIcon className="w-4 h-4" />
+                                <span className="font-medium">{booking.date}</span>
+                                <span>at</span>
+                                <span className="font-medium">{booking.time_slot}</span>
+                              </div>
+                            </div>
+                            
+                            {booking.notes && (
+                              <p className="text-sm text-slate-500 mt-2 italic">
+                                Note: {booking.notes}
+                              </p>
+                            )}
+                            
+                            {canModifyBooking(booking.status) && (
+                              <div className="flex gap-2 mt-3">
+                                <Button
+                                  size="sm"
+                                  variant="outline"
+                                  data-testid={`reschedule-${booking.id}-btn`}
+                                  onClick={() => openRescheduleDialog(booking)}
+                                  className="rounded-full flex-1"
+                                >
+                                  <RefreshCw className="w-4 h-4 mr-1" /> Reschedule
+                                </Button>
+                                <Button
+                                  size="sm"
+                                  variant="outline"
+                                  data-testid={`cancel-${booking.id}-btn`}
+                                  onClick={() => openCancelDialog(booking)}
+                                  className="rounded-full text-red-600 hover:text-red-700 hover:bg-red-50"
+                                >
+                                  <X className="w-4 h-4 mr-1" /> Cancel
+                                </Button>
+                              </div>
+                            )}
+                          </div>
+                        </motion.div>
+                      ))}
                     </div>
                   </div>
-                </div>
-                <div className="border-t border-slate-100 pt-4">
-                  <p className="text-sm text-slate-500">Estimated Price</p>
-                  <p className="font-heading font-semibold text-sky-700 text-lg">
-                    {getPriceRange()}
-                  </p>
-                </div>
-              </div>
+                )}
 
-              <div className="space-y-2">
-                <Label htmlFor="notes" className="text-slate-700">Additional Notes (Optional)</Label>
-                <Textarea
-                  id="notes"
-                  data-testid="booking-notes-input"
-                  placeholder="Any specific requirements or information..."
-                  value={notes}
-                  onChange={(e) => setNotes(e.target.value)}
-                  className="bg-slate-50 border-slate-200 focus:ring-2 focus:ring-sky-100 focus:border-sky-400 rounded-xl min-h-[100px]"
-                />
-              </div>
+                {/* Past Bookings */}
+                {pastBookings.length > 0 && (
+                  <div>
+                    <h2 className="font-heading text-lg font-semibold text-slate-900 mb-4">
+                      Past Bookings
+                    </h2>
+                    <div className="space-y-3">
+                      {pastBookings.map((booking) => (
+                        <motion.div
+                          key={booking.id}
+                          initial={{ opacity: 0, y: 10 }}
+                          animate={{ opacity: 1, y: 0 }}
+                          data-testid={`past-booking-${booking.id}`}
+                          className="bg-white/60 backdrop-blur-md border border-slate-100 rounded-2xl p-4"
+                        >
+                          <div className="flex items-start justify-between gap-3">
+                            <div className="flex items-center gap-3">
+                              {getStatusIcon(booking.status)}
+                              <div>
+                                <div className="flex items-center gap-2 mb-1">
+                                  <h3 className="font-medium text-slate-700 capitalize">
+                                    {booking.service_type} Service
+                                  </h3>
+                                  {getStatusBadge(booking.status)}
+                                </div>
+                                <p className="text-sm text-slate-500">
+                                  Tank: {booking.tank_size} • {booking.date} at {booking.time_slot}
+                                </p>
+                              </div>
+                            </div>
+                          </div>
+                        </motion.div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </>
+            )}
+          </TabsContent>
+        </Tabs>
+      </div>
 
-              <div className="bg-amber-50 rounded-xl p-4 border border-amber-200">
-                <p className="text-sm text-amber-800">
-                  Payment will be collected after service completion. Our team will confirm your booking shortly.
+      {/* Reschedule Dialog */}
+      <Dialog open={rescheduleDialog} onOpenChange={setRescheduleDialog}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Reschedule Booking</DialogTitle>
+            <DialogDescription>
+              Select a new date and time for your booking.
+            </DialogDescription>
+          </DialogHeader>
+          
+          <div className="space-y-4 py-4">
+            <div className="bg-slate-50 rounded-xl p-4">
+              <Calendar
+                mode="single"
+                selected={rescheduleDate}
+                onSelect={(date) => {
+                  setRescheduleDate(date);
+                  if (date) fetchRescheduleSlots(date);
+                }}
+                disabled={(date) => isBefore(date, startOfDay(new Date()))}
+                fromDate={new Date()}
+                toDate={addDays(new Date(), 30)}
+                className="mx-auto"
+              />
+            </div>
+            
+            {rescheduleDate && rescheduleSlots.length > 0 && (
+              <div>
+                <label className="text-sm font-medium text-slate-700 mb-2 block">
+                  Available Time Slots
+                </label>
+                <Select value={rescheduleTime} onValueChange={setRescheduleTime}>
+                  <SelectTrigger data-testid="reschedule-time-select">
+                    <SelectValue placeholder="Select time" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {rescheduleSlots.map((slot) => (
+                      <SelectItem key={slot} value={slot}>
+                        {slot}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            )}
+            
+            {rescheduleDate && rescheduleSlots.length === 0 && (
+              <p className="text-sm text-red-500 text-center">
+                No slots available for this date
+              </p>
+            )}
+          </div>
+          
+          <DialogFooter>
+            <Button
+              variant="outline"
+              onClick={() => setRescheduleDialog(false)}
+            >
+              Cancel
+            </Button>
+            <Button
+              data-testid="confirm-reschedule-btn"
+              onClick={handleReschedule}
+              disabled={!rescheduleDate || !rescheduleTime}
+              className="bg-sky-600 hover:bg-sky-700"
+            >
+              Confirm Reschedule
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Cancel Confirmation Dialog */}
+      <Dialog open={cancelDialog} onOpenChange={setCancelDialog}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Cancel Booking</DialogTitle>
+            <DialogDescription>
+              Are you sure you want to cancel this booking? This action cannot be undone.
+            </DialogDescription>
+          </DialogHeader>
+          
+          {bookingToCancel && (
+            <div className="py-4">
+              <div className="bg-slate-50 rounded-xl p-4">
+                <p className="font-medium text-slate-900 capitalize">
+                  {bookingToCancel.service_type} Service ({bookingToCancel.tank_size})
+                </p>
+                <p className="text-sm text-slate-500 mt-1">
+                  {bookingToCancel.date} at {bookingToCancel.time_slot}
                 </p>
               </div>
-            </motion.div>
+            </div>
           )}
-        </AnimatePresence>
-
-        {/* Navigation Buttons */}
-        <div className="mt-8 flex gap-4">
-          {step < 3 ? (
+          
+          <DialogFooter>
             <Button
-              data-testid="next-step-btn"
-              onClick={() => setStep(step + 1)}
-              disabled={!canProceed()}
-              className="flex-1 h-12 bg-sky-600 hover:bg-sky-700 text-white rounded-full font-medium shadow-lg shadow-sky-600/30 hover:scale-[1.02] active:scale-[0.98] transition-all duration-200 disabled:opacity-50 disabled:hover:scale-100"
+              variant="outline"
+              onClick={() => setCancelDialog(false)}
             >
-              Continue
-              <ArrowRight className="w-4 h-4 ml-2" />
+              Keep Booking
             </Button>
-          ) : (
             <Button
-              data-testid="submit-booking-btn"
-              onClick={handleSubmit}
-              disabled={isSubmitting}
-              className="flex-1 h-12 bg-sky-600 hover:bg-sky-700 text-white rounded-full font-medium shadow-lg shadow-sky-600/30 hover:scale-[1.02] active:scale-[0.98] transition-all duration-200 disabled:opacity-50"
+              data-testid="confirm-cancel-btn"
+              variant="destructive"
+              onClick={handleCancel}
             >
-              {isSubmitting ? 'Submitting...' : 'Confirm Booking'}
+              Yes, Cancel Booking
             </Button>
-          )}
-        </div>
-      </div>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 };
