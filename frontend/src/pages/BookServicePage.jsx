@@ -459,6 +459,46 @@ const BookServicePage = () => {
                     </div>
                   </div>
 
+                  {/* Extra Charges */}
+                  {extraCharges.length > 0 && serviceType && tankSize && (
+                    <div>
+                      <h2 className="font-heading text-xl font-semibold text-slate-900 mb-4">
+                        Optional Add-ons
+                      </h2>
+                      <div className="space-y-2">
+                        {extraCharges.map((extra) => (
+                          <button
+                            key={extra.id}
+                            data-testid={`extra-${extra.id}-btn`}
+                            onClick={() => toggleExtra(extra.id)}
+                            className={`w-full text-left p-3 rounded-xl border-2 transition-all duration-200 ${
+                              selectedExtras.includes(extra.id)
+                                ? 'border-emerald-500 bg-emerald-50'
+                                : 'border-slate-200 bg-white hover:border-slate-300'
+                            }`}
+                          >
+                            <div className="flex items-center justify-between">
+                              <div>
+                                <h3 className="font-medium text-slate-900">{extra.name}</h3>
+                                <p className="text-xs text-slate-500">{extra.description}</p>
+                              </div>
+                              <div className="flex items-center gap-2">
+                                <span className={`font-semibold ${
+                                  selectedExtras.includes(extra.id) ? 'text-emerald-600' : 'text-slate-600'
+                                }`}>
+                                  +₹{extra.price.toLocaleString()}
+                                </span>
+                                {selectedExtras.includes(extra.id) && (
+                                  <Check className="w-5 h-5 text-emerald-600" />
+                                )}
+                              </div>
+                            </div>
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
                   {serviceType && tankSize && (
                     <motion.div
                       initial={{ opacity: 0, y: 10 }}
@@ -467,10 +507,15 @@ const BookServicePage = () => {
                     >
                       <p className="text-sm text-slate-600">Estimated Price Range</p>
                       <p className="font-heading font-semibold text-sky-700 text-lg">
-                        {getPriceRange()}
+                        {getEstimatedTotal()}
                       </p>
+                      {selectedExtras.length > 0 && (
+                        <p className="text-xs text-slate-500 mt-1">
+                          Includes {selectedExtras.length} add-on{selectedExtras.length > 1 ? 's' : ''} (+₹{getExtrasTotal().toLocaleString()})
+                        </p>
+                      )}
                       <p className="text-xs text-slate-500 mt-1">
-                        Payment is collected after service completion
+                        Final price confirmed by admin after service
                       </p>
                     </motion.div>
                   )}
