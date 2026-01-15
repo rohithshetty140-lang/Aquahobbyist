@@ -206,6 +206,67 @@ async def get_user_bookings(current_user: dict = Depends(get_current_user)):
     ).sort("created_at", -1).to_list(100)
     return [BookingResponse(**b) for b in bookings]
 
+class UserRescheduleRequest(BaseModel):
+    new_date: str
+    new_time: str
+
+@api_router.patch("/bookings/{booking_id}/reschedule", response_model=BookingResponse)
+async def user_reschedule_booking(
+    booking_id: str,
+    reschedule: UserRescheduleRequest,
+    current_user: dict = Depends(get_current_user)
+):
+    # Find booking and verify ownership
+    booking = await db.bookings.find_one({"id": booking_id}, {"_id": 0})
+    if not booking:
+        raise HTTPException(status_code=404, detail="Booking not found")
+    if booking["user_id"] != current_user["user_id"]:
+        raise HTTPException(status_code=403, detail="Not authorized to modify this booking")
+    if booking["status"] not in ["requested", "rescheduled"]:
+        raise HTTPException(status_code=400, detail="Cannot reschedule confirmed or completed bookings")
+    
+    update_data = {
+        "date": reschedule.new_date,
+        "time_slot": reschedule.new_time,
+        "status": "rescheduled",
+        "updated_at": datetime.now(timezone.utc).isoformat()
+    }
+    
+    result = await db.bookings.find_one_and_update(
+        {"id": booking_id},
+        {"$set": update_data},
+        return_document=True
+    )
+    result.pop("_id", None)
+    return BookingResponse(**result)
+
+@api_router.patch("/bookings/{booking_id}/cancel", response_model=BookingResponse)
+async def user_cancel_booking(
+    booking_id: str,
+    current_user: dict = Depends(get_current_user)
+):
+    # Find booking and verify ownership
+    booking = await db.bookings.find_one({"id": booking_id}, {"_id": 0})
+    if not booking:
+        raise HTTPException(status_code=404, detail="Booking not found")
+    if booking["user_id"] != current_user["user_id"]:
+        raise HTTPException(status_code=403, detail="Not authorized to modify this booking")
+    if booking["status"] not in ["requested", "rescheduled"]:
+        raise HTTPException(status_code=400, detail="Cannot cancel confirmed or completed bookings")
+    
+    update_data = {
+        "status": "cancelled",
+        "updated_at": datetime.now(timezone.utc).isoformat()
+    }
+    
+    result = await db.bookings.find_one_and_update(
+        {"id": booking_id},
+        {"$set": update_data},
+        return_document=True
+    )
+    result.pop("_id", None)
+    return BookingResponse(**result)
+
 @api_router.get("/admin/bookings", response_model=List[BookingResponse])
 async def get_all_bookings(current_user: dict = Depends(get_admin_user)):
     bookings = await db.bookings.find({}, {"_id": 0}).sort("created_at", -1).to_list(500)
