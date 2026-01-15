@@ -32,7 +32,8 @@ import {
   Clock,
   RefreshCw,
   CheckCircle,
-  XCircle
+  XCircle,
+  IndianRupee
 } from 'lucide-react';
 import { motion } from 'framer-motion';
 import axios from 'axios';
