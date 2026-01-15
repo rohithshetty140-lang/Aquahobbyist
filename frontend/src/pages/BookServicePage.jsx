@@ -35,7 +35,8 @@ import {
   Calendar as CalendarIcon,
   RefreshCw,
   X,
-  CheckCircle
+  CheckCircle,
+  Star
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import axios from 'axios';
