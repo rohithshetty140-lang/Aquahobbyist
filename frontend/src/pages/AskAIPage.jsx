@@ -52,8 +52,10 @@ const AskAIPage = () => {
     try {
       const response = await axios.get(`${API}/chat/faq`);
       setFaqList(response.data);
+      setFaqLoaded(true);
     } catch (error) {
       console.error('Error fetching FAQ:', error);
+      setFaqLoaded(true);
     }
   };
 
