@@ -613,6 +613,15 @@ async def get_my_reviews(current_user: dict = Depends(get_current_user)):
     ).sort("created_at", -1).to_list(50)
     return [ReviewResponse(**r) for r in reviews]
 
+@api_router.get("/reviews/my-reviewed-bookings")
+async def get_my_reviewed_bookings(current_user: dict = Depends(get_current_user)):
+    """Get list of booking IDs that the user has already reviewed"""
+    reviews = await db.reviews.find(
+        {"user_id": current_user["user_id"], "booking_id": {"$exists": True, "$ne": None}},
+        {"_id": 0, "booking_id": 1}
+    ).to_list(100)
+    return [r["booking_id"] for r in reviews if r.get("booking_id")]
+
 @api_router.get("/admin/reviews", response_model=List[ReviewResponse])
 async def get_all_reviews(current_user: dict = Depends(get_admin_user)):
     reviews = await db.reviews.find({}, {"_id": 0}).sort("created_at", -1).to_list(500)
