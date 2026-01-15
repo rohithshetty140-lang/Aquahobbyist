@@ -160,12 +160,14 @@ const BookServicePage = () => {
 
     setIsSubmitting(true);
     try {
-      await axios.post(`${API}/bookings`, {
+      const endpoint = selectedExtras.length > 0 ? `${API}/bookings/with-extras` : `${API}/bookings`;
+      await axios.post(endpoint, {
         service_type: serviceType,
         tank_size: tankSize,
         date: format(selectedDate, 'yyyy-MM-dd'),
         time_slot: timeSlot,
-        notes
+        notes,
+        extra_charges: selectedExtras
       }, {
         headers: getAuthHeaders()
       });
@@ -176,6 +178,7 @@ const BookServicePage = () => {
       setSelectedDate(null);
       setTimeSlot('');
       setNotes('');
+      setSelectedExtras([]);
       setStep(1);
       setActiveTab('bookings');
       fetchMyBookings();
