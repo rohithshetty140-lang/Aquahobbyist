@@ -1,3 +1,4 @@
+import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '@/context/AuthContext';
 import { Button } from '@/components/ui/button';
@@ -8,17 +9,55 @@ import {
   MapPin, 
   LogOut,
   Settings,
-  ChevronRight
+  ChevronRight,
+  MessageSquare,
+  Instagram
 } from 'lucide-react';
 import { motion } from 'framer-motion';
+import axios from 'axios';
+
+const API = `${process.env.REACT_APP_BACKEND_URL}/api`;
 
 const HomePage = () => {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
+  const [socialLinks, setSocialLinks] = useState({
+    whatsapp_active: false,
+    instagram_active: false,
+    whatsapp_link: null,
+    instagram_link: null
+  });
+
+  useEffect(() => {
+    fetchSocialLinks();
+  }, []);
+
+  const fetchSocialLinks = async () => {
+    try {
+      const response = await axios.get(`${API}/settings/social`);
+      setSocialLinks(response.data);
+    } catch (error) {
+      console.error('Error fetching social links:', error);
+    }
+  };
 
   const handleLogout = () => {
     logout();
     navigate('/login');
+  };
+
+  const handleWhatsApp = () => {
+    if (socialLinks.whatsapp_active && socialLinks.whatsapp_link) {
+      window.open(socialLinks.whatsapp_link, '_blank');
+    } else if (socialLinks.whatsapp_active && socialLinks.whatsapp_number) {
+      window.open(`https://wa.me/${socialLinks.whatsapp_number}`, '_blank');
+    }
+  };
+
+  const handleInstagram = () => {
+    if (socialLinks.instagram_active && socialLinks.instagram_link) {
+      window.open(socialLinks.instagram_link, '_blank');
+    }
   };
 
   const menuItems = [
@@ -147,11 +186,56 @@ const HomePage = () => {
           ))}
         </div>
 
+        {/* Social Connect Buttons */}
+        <motion.div
+          initial={{ opacity: 0, y: 20 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.4, delay: 0.6 }}
+          className="mt-6"
+        >
+          <p className="text-sm text-slate-500 mb-3 text-center">Connect with us</p>
+          <div className="flex gap-3 justify-center">
+            {/* WhatsApp Button */}
+            <button
+              data-testid="whatsapp-btn"
+              onClick={handleWhatsApp}
+              disabled={!socialLinks.whatsapp_active}
+              className={`flex items-center gap-2 px-4 py-3 rounded-xl border transition-all ${
+                socialLinks.whatsapp_active 
+                  ? 'bg-emerald-50 border-emerald-200 text-emerald-700 hover:bg-emerald-100 cursor-pointer' 
+                  : 'bg-slate-50 border-slate-200 text-slate-400 cursor-not-allowed'
+              }`}
+            >
+              <MessageSquare className="w-5 h-5" />
+              <span className="text-sm font-medium">
+                {socialLinks.whatsapp_active ? 'WhatsApp' : 'WhatsApp (Coming Soon)'}
+              </span>
+            </button>
+
+            {/* Instagram Button */}
+            <button
+              data-testid="instagram-btn"
+              onClick={handleInstagram}
+              disabled={!socialLinks.instagram_active}
+              className={`flex items-center gap-2 px-4 py-3 rounded-xl border transition-all ${
+                socialLinks.instagram_active 
+                  ? 'bg-purple-50 border-purple-200 text-purple-700 hover:bg-purple-100 cursor-pointer' 
+                  : 'bg-slate-50 border-slate-200 text-slate-400 cursor-not-allowed'
+              }`}
+            >
+              <Instagram className="w-5 h-5" />
+              <span className="text-sm font-medium">
+                {socialLinks.instagram_active ? 'Instagram' : 'Instagram (Coming Soon)'}
+              </span>
+            </button>
+          </div>
+        </motion.div>
+
         {/* Footer */}
         <motion.footer
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
-          transition={{ duration: 0.4, delay: 0.6 }}
+          transition={{ duration: 0.4, delay: 0.7 }}
           className="mt-12 text-center"
         >
           <p className="text-xs text-slate-400">
