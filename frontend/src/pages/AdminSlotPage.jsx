@@ -4,9 +4,9 @@ import { useAuth } from '@/context/AuthContext';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Switch } from '@/components/ui/switch';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Calendar } from '@/components/ui/calendar';
+import { Switch } from '@/components/ui/switch';
 import { toast } from 'sonner';
 import { format, addDays, isBefore, startOfDay } from 'date-fns';
 import { 
@@ -18,7 +18,8 @@ import {
   Save,
   MessageSquare,
   Instagram,
-  Ban
+  Ban,
+  Check
 } from 'lucide-react';
 import { motion } from 'framer-motion';
 import axios from 'axios';
@@ -35,9 +36,10 @@ const AdminSlotPage = () => {
   const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
   
-  // Slot settings
+  // Slot settings - day-wise
   const [workingDays, setWorkingDays] = useState([]);
-  const [timeSlots, setTimeSlots] = useState([]);
+  const [daySlots, setDaySlots] = useState({});
+  const [selectedDay, setSelectedDay] = useState('Monday');
   const [newSlot, setNewSlot] = useState('');
   const [disabledDates, setDisabledDates] = useState([]);
   const [selectedBlockDate, setSelectedBlockDate] = useState(null);
@@ -51,6 +53,14 @@ const AdminSlotPage = () => {
     fetchSettings();
   }, []);
 
+  const getDefaultDaySlots = () => {
+    const slots = {};
+    ALL_DAYS.forEach(day => {
+      slots[day] = [...DEFAULT_SLOTS];
+    });
+    return slots;
+  };
+
   const fetchSettings = async () => {
     setIsLoading(true);
     try {
@@ -60,7 +70,7 @@ const AdminSlotPage = () => {
       ]);
       
       setWorkingDays(slotsRes.data.working_days || []);
-      setTimeSlots(slotsRes.data.time_slots || DEFAULT_SLOTS);
+      setDaySlots(slotsRes.data.day_slots || getDefaultDaySlots());
       setDisabledDates(slotsRes.data.disabled_dates || []);
       
       setWhatsappNumber(socialRes.data.whatsapp_number || '');
@@ -68,9 +78,8 @@ const AdminSlotPage = () => {
       setInstagramLink(socialRes.data.instagram_link || '');
     } catch (error) {
       console.error('Error fetching settings:', error);
-      // Set defaults on error
       setWorkingDays(['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']);
-      setTimeSlots(DEFAULT_SLOTS);
+      setDaySlots(getDefaultDaySlots());
       setDisabledDates([]);
     }
     setIsLoading(false);
@@ -84,18 +93,59 @@ const AdminSlotPage = () => {
     );
   };
 
-  const addTimeSlot = () => {
-    if (!newSlot.trim()) return;
-    if (timeSlots.includes(newSlot.trim())) {
-      toast.error('This slot already exists');
-      return;
-    }
-    setTimeSlots(prev => [...prev, newSlot.trim()]);
-    setNewSlot('');
+  const toggleSlotForDay = (day, slot) => {
+    setDaySlots(prev => {
+      const currentSlots = prev[day] || [];
+      const newSlots = currentSlots.includes(slot)
+        ? currentSlots.filter(s => s !== slot)
+        : [...currentSlots, slot].sort((a, b) => {
+            // Sort by time
+            const timeA = new Date(`1970/01/01 ${a}`);
+            const timeB = new Date(`1970/01/01 ${b}`);
+            return timeA - timeB;
+          });
+      return { ...prev, [day]: newSlots };
+    });
   };
 
-  const removeTimeSlot = (slot) => {
-    setTimeSlots(prev => prev.filter(s => s !== slot));
+  const addCustomSlotToDay = (day) => {
+    if (!newSlot.trim()) return;
+    const slot = newSlot.trim();
+    
+    setDaySlots(prev => {
+      const currentSlots = prev[day] || [];
+      if (currentSlots.includes(slot)) {
+        toast.error('This slot already exists for ' + day);
+        return prev;
+      }
+      const newSlots = [...currentSlots, slot].sort((a, b) => {
+        const timeA = new Date(`1970/01/01 ${a}`);
+        const timeB = new Date(`1970/01/01 ${b}`);
+        return timeA - timeB;
+      });
+      return { ...prev, [day]: newSlots };
+    });
+    setNewSlot('');
+    toast.success(`Added ${slot} to ${day}`);
+  };
+
+  const removeSlotFromDay = (day, slot) => {
+    setDaySlots(prev => ({
+      ...prev,
+      [day]: (prev[day] || []).filter(s => s !== slot)
+    }));
+  };
+
+  const copyToAllDays = (sourceDay) => {
+    const sourceSlots = daySlots[sourceDay] || [];
+    setDaySlots(prev => {
+      const newDaySlots = { ...prev };
+      ALL_DAYS.forEach(day => {
+        newDaySlots[day] = [...sourceSlots];
+      });
+      return newDaySlots;
+    });
+    toast.success(`Copied ${sourceDay}'s slots to all days`);
   };
 
   const addBlockedDate = () => {
@@ -119,21 +169,25 @@ const AdminSlotPage = () => {
       toast.error('Please select at least one working day');
       return;
     }
-    if (timeSlots.length === 0) {
-      toast.error('Please add at least one time slot');
-      return;
+    
+    // Validate each working day has at least one slot
+    for (const day of workingDays) {
+      if (!daySlots[day] || daySlots[day].length === 0) {
+        toast.error(`Please add at least one slot for ${day}`);
+        return;
+      }
     }
 
     setIsSaving(true);
     try {
       await axios.put(`${API}/admin/slots`, {
         working_days: workingDays,
-        time_slots: timeSlots,
+        day_slots: daySlots,
         disabled_dates: disabledDates
       }, {
         headers: getAuthHeaders()
       });
-      toast.success('Slot settings saved successfully');
+      toast.success('Slot settings saved successfully!');
     } catch (error) {
       console.error('Error saving slots:', error);
       toast.error('Failed to save slot settings');
@@ -167,6 +221,8 @@ const AdminSlotPage = () => {
     );
   }
 
+  const currentDaySlots = daySlots[selectedDay] || [];
+
   return (
     <div className="min-h-screen bg-slate-50">
       {/* Header */}
@@ -194,7 +250,7 @@ const AdminSlotPage = () => {
         <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
           <TabsList className="grid w-full grid-cols-2 mb-6">
             <TabsTrigger value="slots" data-testid="tab-slots">
-              <Calendar className="w-4 h-4 mr-2" /> Slot Management
+              <CalendarIcon className="w-4 h-4 mr-2" /> Slot Management
             </TabsTrigger>
             <TabsTrigger value="social" data-testid="tab-social">
               <MessageSquare className="w-4 h-4 mr-2" /> Social Links
@@ -209,13 +265,13 @@ const AdminSlotPage = () => {
               animate={{ opacity: 1, y: 0 }}
               className="bg-white rounded-xl p-6 border border-slate-200"
             >
-              <h2 className="font-heading text-lg font-semibold text-slate-900 mb-4">
+              <h2 className="font-heading text-lg font-semibold text-slate-900 mb-2">
                 Working Days
               </h2>
               <p className="text-sm text-slate-500 mb-4">
                 Select the days you're available for service
               </p>
-              <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+              <div className="grid grid-cols-4 md:grid-cols-7 gap-2">
                 {ALL_DAYS.map((day) => (
                   <button
                     key={day}
@@ -224,66 +280,146 @@ const AdminSlotPage = () => {
                     className={`p-3 rounded-xl border-2 text-center transition-all ${
                       workingDays.includes(day)
                         ? 'border-sky-500 bg-sky-50 text-sky-700'
-                        : 'border-slate-200 bg-white text-slate-500 hover:border-slate-300'
+                        : 'border-slate-200 bg-white text-slate-400 hover:border-slate-300'
                     }`}
                   >
-                    <span className="font-medium">{day.slice(0, 3)}</span>
+                    <span className="font-medium text-sm">{day.slice(0, 3)}</span>
+                    <div className="text-xs mt-1">
+                      {daySlots[day]?.length || 0} slots
+                    </div>
                   </button>
                 ))}
               </div>
             </motion.div>
 
-            {/* Time Slots */}
+            {/* Day-wise Time Slots */}
             <motion.div
               initial={{ opacity: 0, y: 10 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ delay: 0.1 }}
               className="bg-white rounded-xl p-6 border border-slate-200"
             >
-              <h2 className="font-heading text-lg font-semibold text-slate-900 mb-4">
-                Available Time Slots
-              </h2>
-              <p className="text-sm text-slate-500 mb-4">
-                Configure your daily time slots
-              </p>
+              <div className="flex items-center justify-between mb-4">
+                <div>
+                  <h2 className="font-heading text-lg font-semibold text-slate-900">
+                    Day-wise Time Slots
+                  </h2>
+                  <p className="text-sm text-slate-500">
+                    Configure different slots for each day
+                  </p>
+                </div>
+              </div>
               
-              {/* Current Slots */}
-              <div className="flex flex-wrap gap-2 mb-4">
-                {timeSlots.map((slot) => (
-                  <div
-                    key={slot}
-                    className="flex items-center gap-2 px-3 py-2 bg-sky-50 text-sky-700 rounded-lg border border-sky-200"
+              {/* Day Selector Tabs */}
+              <div className="flex flex-wrap gap-2 mb-4 pb-4 border-b border-slate-100">
+                {ALL_DAYS.map((day) => (
+                  <button
+                    key={day}
+                    data-testid={`select-day-${day.toLowerCase()}-btn`}
+                    onClick={() => setSelectedDay(day)}
+                    className={`px-4 py-2 rounded-full text-sm font-medium transition-all ${
+                      selectedDay === day
+                        ? 'bg-sky-600 text-white shadow-lg shadow-sky-600/30'
+                        : workingDays.includes(day)
+                        ? 'bg-sky-50 text-sky-700 hover:bg-sky-100'
+                        : 'bg-slate-100 text-slate-400'
+                    }`}
                   >
-                    <Clock className="w-4 h-4" />
-                    <span className="text-sm font-medium">{slot}</span>
-                    <button
-                      data-testid={`remove-slot-${slot.replace(/[:\s]/g, '-')}-btn`}
-                      onClick={() => removeTimeSlot(slot)}
-                      className="text-sky-500 hover:text-red-500 transition-colors"
-                    >
-                      <X className="w-4 h-4" />
-                    </button>
-                  </div>
+                    {day}
+                    <span className="ml-1 text-xs opacity-75">({daySlots[day]?.length || 0})</span>
+                  </button>
                 ))}
               </div>
 
-              {/* Add New Slot */}
-              <div className="flex gap-2">
-                <Input
-                  data-testid="new-slot-input"
-                  placeholder="e.g., 06:00 PM"
-                  value={newSlot}
-                  onChange={(e) => setNewSlot(e.target.value)}
-                  className="flex-1"
-                />
-                <Button
-                  data-testid="add-slot-btn"
-                  onClick={addTimeSlot}
-                  variant="outline"
-                  className="rounded-lg"
-                >
-                  <Plus className="w-4 h-4 mr-1" /> Add Slot
-                </Button>
+              {/* Selected Day Configuration */}
+              <div className="space-y-4">
+                <div className="flex items-center justify-between">
+                  <h3 className="font-medium text-slate-800">
+                    {selectedDay} Slots
+                    {!workingDays.includes(selectedDay) && (
+                      <span className="ml-2 text-xs text-amber-600 bg-amber-50 px-2 py-1 rounded">
+                        (Day Off)
+                      </span>
+                    )}
+                  </h3>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => copyToAllDays(selectedDay)}
+                    className="text-xs"
+                  >
+                    Copy to All Days
+                  </Button>
+                </div>
+
+                {/* Default slots toggle grid */}
+                <div className="grid grid-cols-2 md:grid-cols-4 gap-2">
+                  {DEFAULT_SLOTS.map((slot) => {
+                    const isActive = currentDaySlots.includes(slot);
+                    return (
+                      <button
+                        key={slot}
+                        data-testid={`toggle-slot-${selectedDay.toLowerCase()}-${slot.replace(/[:\s]/g, '-')}`}
+                        onClick={() => toggleSlotForDay(selectedDay, slot)}
+                        className={`p-3 rounded-xl border-2 flex items-center justify-between transition-all ${
+                          isActive
+                            ? 'border-emerald-500 bg-emerald-50 text-emerald-700'
+                            : 'border-slate-200 bg-white text-slate-400 hover:border-slate-300'
+                        }`}
+                      >
+                        <div className="flex items-center gap-2">
+                          <Clock className="w-4 h-4" />
+                          <span className="text-sm font-medium">{slot}</span>
+                        </div>
+                        {isActive && <Check className="w-4 h-4" />}
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {/* Custom slots for this day */}
+                {currentDaySlots.filter(s => !DEFAULT_SLOTS.includes(s)).length > 0 && (
+                  <div className="mt-4">
+                    <p className="text-sm text-slate-500 mb-2">Custom slots:</p>
+                    <div className="flex flex-wrap gap-2">
+                      {currentDaySlots.filter(s => !DEFAULT_SLOTS.includes(s)).map((slot) => (
+                        <div
+                          key={slot}
+                          className="flex items-center gap-2 px-3 py-2 bg-purple-50 text-purple-700 rounded-lg border border-purple-200"
+                        >
+                          <Clock className="w-4 h-4" />
+                          <span className="text-sm font-medium">{slot}</span>
+                          <button
+                            onClick={() => removeSlotFromDay(selectedDay, slot)}
+                            className="text-purple-500 hover:text-red-500 transition-colors"
+                          >
+                            <X className="w-4 h-4" />
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {/* Add Custom Slot */}
+                <div className="flex gap-2 mt-4 pt-4 border-t border-slate-100">
+                  <Input
+                    data-testid="new-slot-input"
+                    placeholder="e.g., 06:00 PM"
+                    value={newSlot}
+                    onChange={(e) => setNewSlot(e.target.value)}
+                    className="flex-1"
+                    onKeyPress={(e) => e.key === 'Enter' && addCustomSlotToDay(selectedDay)}
+                  />
+                  <Button
+                    data-testid="add-slot-btn"
+                    onClick={() => addCustomSlotToDay(selectedDay)}
+                    variant="outline"
+                    className="rounded-lg"
+                  >
+                    <Plus className="w-4 h-4 mr-1" /> Add to {selectedDay}
+                  </Button>
+                </div>
               </div>
             </motion.div>
 
@@ -294,7 +430,7 @@ const AdminSlotPage = () => {
               transition={{ delay: 0.2 }}
               className="bg-white rounded-xl p-6 border border-slate-200"
             >
-              <h2 className="font-heading text-lg font-semibold text-slate-900 mb-4">
+              <h2 className="font-heading text-lg font-semibold text-slate-900 mb-2">
                 Block Specific Dates
               </h2>
               <p className="text-sm text-slate-500 mb-4">
