@@ -287,6 +287,80 @@ const AdminSlotPage = () => {
               </div>
             </motion.div>
 
+            {/* Blocked Dates */}
+            <motion.div
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ delay: 0.2 }}
+              className="bg-white rounded-xl p-6 border border-slate-200"
+            >
+              <h2 className="font-heading text-lg font-semibold text-slate-900 mb-4">
+                Block Specific Dates
+              </h2>
+              <p className="text-sm text-slate-500 mb-4">
+                Block specific dates (holidays, personal days off)
+              </p>
+              
+              <div className="grid md:grid-cols-2 gap-4">
+                {/* Calendar to select dates */}
+                <div className="bg-slate-50 rounded-xl p-4">
+                  <Calendar
+                    mode="single"
+                    selected={selectedBlockDate}
+                    onSelect={setSelectedBlockDate}
+                    disabled={(date) => isBefore(date, startOfDay(new Date()))}
+                    fromDate={new Date()}
+                    toDate={addDays(new Date(), 90)}
+                    className="mx-auto"
+                    data-testid="block-date-calendar"
+                  />
+                  <Button
+                    data-testid="add-blocked-date-btn"
+                    onClick={addBlockedDate}
+                    disabled={!selectedBlockDate}
+                    variant="outline"
+                    className="w-full mt-2 rounded-lg"
+                  >
+                    <Ban className="w-4 h-4 mr-1" /> Block Selected Date
+                  </Button>
+                </div>
+                
+                {/* List of blocked dates */}
+                <div>
+                  <Label className="text-slate-700 mb-2 block">Blocked Dates</Label>
+                  {disabledDates.length === 0 ? (
+                    <p className="text-sm text-slate-400 italic">No dates blocked yet</p>
+                  ) : (
+                    <div className="space-y-2 max-h-64 overflow-y-auto">
+                      {disabledDates.map((dateStr) => {
+                        const dateObj = new Date(dateStr + 'T00:00:00');
+                        return (
+                          <div
+                            key={dateStr}
+                            className="flex items-center justify-between px-3 py-2 bg-red-50 text-red-700 rounded-lg border border-red-200"
+                          >
+                            <div className="flex items-center gap-2">
+                              <Ban className="w-4 h-4" />
+                              <span className="text-sm font-medium">
+                                {format(dateObj, 'EEE, MMM d, yyyy')}
+                              </span>
+                            </div>
+                            <button
+                              data-testid={`remove-blocked-${dateStr}-btn`}
+                              onClick={() => removeBlockedDate(dateStr)}
+                              className="text-red-500 hover:text-red-700 transition-colors"
+                            >
+                              <X className="w-4 h-4" />
+                            </button>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+              </div>
+            </motion.div>
+
             {/* Save Button */}
             <Button
               data-testid="save-slots-btn"
