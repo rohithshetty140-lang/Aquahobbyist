@@ -214,10 +214,9 @@ const AdminDashboard = () => {
               data-testid="export-btn"
               onClick={handleExportBookings}
               disabled={isExporting}
-              variant="outline"
-              className="rounded-full"
+              className="rounded-full bg-emerald-600 hover:bg-emerald-700 text-white"
             >
-              <Download className="w-4 h-4 mr-2" /> {isExporting ? 'Exporting...' : 'Export'}
+              <Download className="w-4 h-4 mr-2" /> {isExporting ? 'Exporting...' : 'Export to Excel'}
             </Button>
             <Button
               data-testid="slots-btn"
