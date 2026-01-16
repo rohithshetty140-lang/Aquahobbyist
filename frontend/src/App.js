@@ -77,6 +77,11 @@ function AppRoutes() {
           <AdminPricingPage />
         </ProtectedRoute>
       } />
+      <Route path="/admin/slots" element={
+        <ProtectedRoute adminOnly>
+          <AdminSlotPage />
+        </ProtectedRoute>
+      } />
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
   );
