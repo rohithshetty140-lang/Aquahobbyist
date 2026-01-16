@@ -784,16 +784,29 @@ async def get_chat_history(current_user: dict = Depends(get_current_user)):
     return history
 
 # ============== AVAILABILITY ROUTES ==============
+# Default time slots for all days
+DEFAULT_TIME_SLOTS = ["09:00 AM", "10:00 AM", "11:00 AM", "12:00 PM", "02:00 PM", "03:00 PM", "04:00 PM", "05:00 PM"]
+ALL_DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
+
+def get_default_day_slots():
+    """Return default day-wise slot configuration"""
+    return {day: DEFAULT_TIME_SLOTS.copy() for day in ALL_DAYS}
+
 async def get_slot_settings():
     """Get slot settings or return defaults"""
     settings = await db.settings.find_one({"type": "slots"}, {"_id": 0})
     if not settings:
-        # Default settings
+        # Default settings with day-wise slots
         return {
             "working_days": ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"],
-            "time_slots": ["09:00 AM", "10:00 AM", "11:00 AM", "12:00 PM", "02:00 PM", "03:00 PM", "04:00 PM", "05:00 PM"],
+            "day_slots": get_default_day_slots(),
             "disabled_dates": []
         }
+    # Handle legacy format (time_slots as single array)
+    if "time_slots" in settings and "day_slots" not in settings:
+        settings["day_slots"] = {day: settings["time_slots"] for day in ALL_DAYS}
+    if "day_slots" not in settings:
+        settings["day_slots"] = get_default_day_slots()
     return settings
 
 @api_router.get("/availability")
@@ -815,7 +828,7 @@ async def get_availability(date: str):
         if date in slot_settings.get("disabled_dates", []):
             return {"date": date, "available_slots": [], "day_off": True, "reason": "blocked_date"}
     except:
-        pass
+        return {"date": date, "available_slots": [], "day_off": True, "reason": "invalid_date"}
     
     # Get booked slots for the date
     booked = await db.bookings.find(
@@ -825,14 +838,12 @@ async def get_availability(date: str):
     
     booked_slots = [b["time_slot"] for b in booked]
     
-    # Use configured time slots
-    all_slots = slot_settings.get("time_slots", [
-        "09:00 AM", "10:00 AM", "11:00 AM", "12:00 PM",
-        "02:00 PM", "03:00 PM", "04:00 PM", "05:00 PM"
-    ])
+    # Get day-specific time slots
+    day_slots = slot_settings.get("day_slots", {})
+    all_slots = day_slots.get(day_name, DEFAULT_TIME_SLOTS)
     
     available_slots = [slot for slot in all_slots if slot not in booked_slots]
-    return {"date": date, "available_slots": available_slots, "day_off": False}
+    return {"date": date, "available_slots": available_slots, "day_off": False, "day": day_name}
 
 @api_router.get("/slot-settings")
 async def get_slot_settings_public():
@@ -840,13 +851,14 @@ async def get_slot_settings_public():
     settings = await get_slot_settings()
     return {
         "working_days": settings.get("working_days", []),
-        "disabled_dates": settings.get("disabled_dates", [])
+        "disabled_dates": settings.get("disabled_dates", []),
+        "day_slots": settings.get("day_slots", get_default_day_slots())
     }
 
 # ============== SLOT MANAGEMENT ROUTES ==============
-class SlotSettingsUpdate(BaseModel):
+class DaySlotsUpdate(BaseModel):
     working_days: List[str]
-    time_slots: List[str]
+    day_slots: dict  # {day_name: [slot1, slot2, ...]}
     disabled_dates: Optional[List[str]] = []
 
 @api_router.get("/admin/slots")
@@ -856,12 +868,12 @@ async def get_slot_settings_admin(current_user: dict = Depends(get_admin_user)):
     return settings
 
 @api_router.put("/admin/slots")
-async def update_slot_settings(settings: SlotSettingsUpdate, current_user: dict = Depends(get_admin_user)):
-    """Update slot settings"""
+async def update_slot_settings(settings: DaySlotsUpdate, current_user: dict = Depends(get_admin_user)):
+    """Update slot settings with day-wise configuration"""
     settings_doc = {
         "type": "slots",
         "working_days": settings.working_days,
-        "time_slots": settings.time_slots,
+        "day_slots": settings.day_slots,
         "disabled_dates": settings.disabled_dates or [],
         "updated_at": datetime.now(timezone.utc).isoformat()
     }
