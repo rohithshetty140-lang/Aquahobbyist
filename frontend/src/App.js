@@ -8,6 +8,7 @@ import AskAIPage from "@/pages/AskAIPage";
 import AddressPage from "@/pages/AddressPage";
 import AdminDashboard from "@/pages/AdminDashboard";
 import AdminPricingPage from "@/pages/AdminPricingPage";
+import AdminSlotPage from "@/pages/AdminSlotPage";
 import "@/App.css";
 
 const ProtectedRoute = ({ children, adminOnly = false }) => {
