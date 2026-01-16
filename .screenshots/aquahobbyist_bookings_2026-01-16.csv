@@ -1,0 +1,17 @@
+Booking ID,Customer Name,Phone,Service Address,Service Type,Tank Size,Booking Date,Time Slot,Status,Price Range,Notes,Created At
+84f5e532-bf58-404a-b673-b18526940c3f,Rohit,8369748043,"c1/001 swastik azad, brahmand , Near near ganesh temple , Thane, 400607",Maintenance,Small,2026-01-28,09:00 AM,Completed,₹500 - ₹800,,2026-01-15
+e8417848-780b-4a0b-9641-2b8060f63603,rohit,8369748043,"c1/001 swastik azad, brahmand , Near near temple , Thane, 400607",Maintenance,Medium,2026-01-20,12:00 PM,Completed,"₹1,000 - ₹1,500",,2026-01-15
+e061fc8f-8f48-4f3a-b441-de86f7c51efe,Review Tester,7777777777,Thane,Setup,Large,2026-01-10,09:00 AM,Completed,"₹7,000 - ₹12,000",Review test,2026-01-15
+38685480-17a2-4337-9fb2-e0b8cc02f48d,rohit,8369748043,"c1/001 swastik azad, brahmand , Near near temple , Thane, 400607",Maintenance,Small,2026-01-23,09:00 AM,Completed,₹500 - ₹800,,2026-01-15
+a737a233-9124-4e91-a7f8-46eb94d5453d,Address Test,5555555555,"Flat 101, Sea View Tower, LBS Road, Mulund, Near Near DMart, Thane, 400080",Maintenance,Small,2026-01-20,10:00 AM,Completed,₹500 - ₹800,Test with address,2026-01-15
+a20a8c85-16c5-406c-b4c6-bbb35b566f47,Test User,9876543210,N/A,Setup,Large,2026-01-16,12:00 PM,Confirmed,"₹7,000 - ₹12,000",Test booking with extras,2026-01-15
+e66e3a8f-a210-4f6e-8adc-37128232f667,Test User,9876543210,N/A,Setup,Medium,2026-01-16,11:00 AM,Confirmed,"₹4,000 - ₹6,500",Test booking fix,2026-01-15
+91cf1cb2-7796-4cbb-9912-af2287e981a0,Test User,9876543210,N/A,Setup,Medium,2026-01-16,10:00 AM,Confirmed,"₹4,000 - ₹6,500",Test booking from API test,2026-01-15
+baa62ccd-324d-43d0-bcb8-e66618d88531,Test User,1234567890,N/A,Setup,Medium,2026-01-15,10:00 AM,Cancelled,"₹4,000 - ₹6,500",,2026-01-15
+cb5bb357-764f-4519-af48-adc6b41c02d0,Rohit shetty,8369748043,N/A,Setup,Large,2026-01-31,09:00 AM,Completed,"₹7,000 - ₹12,000",,2026-01-15
+d7655e58-38dd-426f-90b5-58e01ad44ce4,Test User,9876543210,N/A,Setup,Medium,2026-01-17,02:00 PM,Completed,"₹4,000 - ₹6,500",Test booking from API test,2026-01-15
+cb466601-fd21-42fd-9ba2-0ba79c040abc,Test User,1234567890,N/A,Setup,Medium,2026-01-16,10:00 AM,Rescheduled,"₹4,000 - ₹6,500",Test booking,2026-01-15
+97071c79-e3a8-424b-b834-250a6660e632,Rohit shetty,8369748043,N/A,Maintenance,Small,2026-01-30,02:00 PM,Cancelled,₹500 - ₹800,,2026-01-15
+6827facb-6d4b-410b-9e22-f072216d2d3a,Rohit shetty,8369748043,N/A,Maintenance,Large,2026-01-17,03:00 PM,Cancelled,"₹2,000 - ₹3,000",,2026-01-15
+74bc21d4-17c6-4ebf-a60c-2652ecee51ea,Test User Frontend,9876543210,N/A,Setup,Medium,2026-01-15,09:00 AM,Confirmed,"₹4,000 - ₹6,500",Test booking from frontend automation,2026-01-15
+8a180eb3-e8ac-4a64-ac1b-3a3ff251c2ec,Test User,9876543210,N/A,Setup,Medium,2026-01-16,09:00 AM,Confirmed,"₹4,000 - ₹6,500",Test booking from API test,2026-01-15
