@@ -809,11 +809,11 @@ async def get_availability(date: str):
         day_name = date_obj.strftime("%A")
         
         if day_name not in slot_settings.get("working_days", []):
-            return {"date": date, "available_slots": [], "day_off": True}
+            return {"date": date, "available_slots": [], "day_off": True, "reason": "non_working_day"}
         
         # Check if date is disabled
         if date in slot_settings.get("disabled_dates", []):
-            return {"date": date, "available_slots": [], "day_off": True}
+            return {"date": date, "available_slots": [], "day_off": True, "reason": "blocked_date"}
     except:
         pass
     
@@ -832,7 +832,16 @@ async def get_availability(date: str):
     ])
     
     available_slots = [slot for slot in all_slots if slot not in booked_slots]
-    return {"date": date, "available_slots": available_slots}
+    return {"date": date, "available_slots": available_slots, "day_off": False}
+
+@api_router.get("/slot-settings")
+async def get_slot_settings_public():
+    """Public endpoint to get slot settings for calendar display"""
+    settings = await get_slot_settings()
+    return {
+        "working_days": settings.get("working_days", []),
+        "disabled_dates": settings.get("disabled_dates", [])
+    }
 
 # ============== SLOT MANAGEMENT ROUTES ==============
 class SlotSettingsUpdate(BaseModel):
@@ -936,6 +945,64 @@ async def get_admin_stats(current_user: dict = Depends(get_admin_user)):
         },
         "users": total_users
     }
+
+# ============== EXPORT TO EXCEL ==============
+from fastapi.responses import StreamingResponse
+import io
+import csv
+
+@api_router.get("/admin/export/bookings")
+async def export_bookings_to_excel(current_user: dict = Depends(get_admin_user)):
+    """Export all bookings to CSV/Excel format"""
+    bookings = await db.bookings.find({}, {"_id": 0}).sort("created_at", -1).to_list(5000)
+    
+    # Create CSV in memory
+    output = io.StringIO()
+    writer = csv.writer(output)
+    
+    # Header row
+    writer.writerow([
+        "Booking ID",
+        "Customer Name",
+        "Phone",
+        "Service Address",
+        "Service Type",
+        "Tank Size",
+        "Booking Date",
+        "Time Slot",
+        "Status",
+        "Price Range",
+        "Notes",
+        "Created At"
+    ])
+    
+    # Data rows
+    for booking in bookings:
+        writer.writerow([
+            booking.get("id", ""),
+            booking.get("user_name", ""),
+            booking.get("user_phone", ""),
+            booking.get("service_address", "N/A"),
+            booking.get("service_type", "").capitalize(),
+            booking.get("tank_size", "").capitalize(),
+            booking.get("date", ""),
+            booking.get("time_slot", ""),
+            booking.get("status", "").capitalize(),
+            booking.get("price_range", ""),
+            booking.get("notes", ""),
+            booking.get("created_at", "")[:10] if booking.get("created_at") else ""
+        ])
+    
+    output.seek(0)
+    
+    # Return as downloadable CSV file
+    return StreamingResponse(
+        iter([output.getvalue()]),
+        media_type="text/csv",
+        headers={
+            "Content-Disposition": f"attachment; filename=aquahobbyist_bookings_{datetime.now(timezone.utc).strftime('%Y%m%d')}.csv"
+        }
+    )
 
 # ============== SERVICES & PRICING ROUTES ==============
 @api_router.get("/services")
