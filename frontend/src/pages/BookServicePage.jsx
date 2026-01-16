@@ -23,7 +23,7 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { toast } from 'sonner';
-import { format, addDays, isBefore, startOfDay, parseISO } from 'date-fns';
+import { format, addDays, isBefore, startOfDay, parseISO, getDay } from 'date-fns';
 import { 
   ArrowLeft, 
   ArrowRight, 
@@ -43,6 +43,17 @@ import axios from 'axios';
 
 const API = `${process.env.REACT_APP_BACKEND_URL}/api`;
 
+// Map day names to day numbers (0 = Sunday, 1 = Monday, etc.)
+const DAY_NAME_TO_NUMBER = {
+  'Sunday': 0,
+  'Monday': 1,
+  'Tuesday': 2,
+  'Wednesday': 3,
+  'Thursday': 4,
+  'Friday': 5,
+  'Saturday': 6
+};
+
 const BookServicePage = () => {
   const { getAuthHeaders } = useAuth();
   const navigate = useNavigate();
@@ -56,6 +67,13 @@ const BookServicePage = () => {
   const [availableSlots, setAvailableSlots] = useState([]);
   const [isLoading, setIsLoading] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isDayOff, setIsDayOff] = useState(false);
+  
+  // Slot settings for calendar
+  const [slotSettings, setSlotSettings] = useState({
+    working_days: ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'],
+    disabled_dates: []
+  });
   
   // My Bookings state
   const [myBookings, setMyBookings] = useState([]);
@@ -101,7 +119,40 @@ const BookServicePage = () => {
     fetchMyBookings();
     fetchServicesAndExtras();
     fetchMyReviews();
+    fetchSlotSettings();
   }, []);
+
+  const fetchSlotSettings = async () => {
+    try {
+      const response = await axios.get(`${API}/slot-settings`);
+      setSlotSettings(response.data);
+    } catch (error) {
+      console.error('Error fetching slot settings:', error);
+    }
+  };
+
+  // Check if a date is a working day
+  const isWorkingDay = (date) => {
+    const dayName = format(date, 'EEEE');
+    return slotSettings.working_days.includes(dayName);
+  };
+
+  // Check if a date is blocked
+  const isBlockedDate = (date) => {
+    const dateStr = format(date, 'yyyy-MM-dd');
+    return slotSettings.disabled_dates.includes(dateStr);
+  };
+
+  // Function to disable dates in calendar
+  const isDateDisabled = (date) => {
+    // Disable past dates
+    if (isBefore(date, startOfDay(new Date()))) return true;
+    // Disable non-working days
+    if (!isWorkingDay(date)) return true;
+    // Disable blocked dates
+    if (isBlockedDate(date)) return true;
+    return false;
+  };
 
   useEffect(() => {
     if (selectedDate) {
@@ -150,11 +201,13 @@ const BookServicePage = () => {
 
   const fetchAvailability = async (date) => {
     setIsLoading(true);
+    setIsDayOff(false);
     try {
       const response = await axios.get(`${API}/availability?date=${date}`, {
         headers: getAuthHeaders()
       });
       setAvailableSlots(response.data.available_slots);
+      setIsDayOff(response.data.day_off || false);
     } catch (error) {
       console.error('Error fetching availability:', error);
       setAvailableSlots([]);
@@ -601,13 +654,19 @@ const BookServicePage = () => {
                       <Calendar
                         mode="single"
                         selected={selectedDate}
-                        onSelect={setSelectedDate}
-                        disabled={(date) => isBefore(date, startOfDay(new Date()))}
+                        onSelect={(date) => {
+                          setSelectedDate(date);
+                          setTimeSlot(''); // Reset time slot when date changes
+                        }}
+                        disabled={isDateDisabled}
                         fromDate={new Date()}
                         toDate={addDays(new Date(), 30)}
                         className="mx-auto"
                         data-testid="booking-calendar"
                       />
+                      <p className="text-xs text-slate-500 text-center mt-2">
+                        Gray dates are unavailable (non-working days or blocked)
+                      </p>
                     </div>
                   </div>
 
@@ -623,9 +682,19 @@ const BookServicePage = () => {
                         <div className="text-center py-8 text-slate-500">
                           Loading available slots...
                         </div>
+                      ) : isDayOff ? (
+                        <div className="text-center py-8">
+                          <div className="bg-amber-50 rounded-xl p-4 border border-amber-200">
+                            <p className="text-amber-700 font-medium">This day is unavailable</p>
+                            <p className="text-amber-600 text-sm mt-1">Please select another date</p>
+                          </div>
+                        </div>
                       ) : availableSlots.length === 0 ? (
-                        <div className="text-center py-8 text-slate-500">
-                          No slots available for this date
+                        <div className="text-center py-8">
+                          <div className="bg-slate-100 rounded-xl p-4">
+                            <p className="text-slate-600">All slots are booked for this date</p>
+                            <p className="text-slate-500 text-sm mt-1">Please try another date</p>
+                          </div>
                         </div>
                       ) : (
                         <div className="grid grid-cols-2 gap-3">
