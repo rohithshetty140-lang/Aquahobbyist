@@ -181,14 +181,24 @@ const AdminDashboard = () => {
             <ArrowLeft className="w-5 h-5" />
           </Button>
           <h1 className="font-heading text-xl font-bold text-slate-900 flex-1">Admin Dashboard</h1>
-          <Button
-            data-testid="pricing-btn"
-            onClick={() => navigate('/admin/pricing')}
-            variant="outline"
-            className="rounded-full"
-          >
-            <IndianRupee className="w-4 h-4 mr-2" /> Services & Pricing
-          </Button>
+          <div className="flex gap-2">
+            <Button
+              data-testid="slots-btn"
+              onClick={() => navigate('/admin/slots')}
+              variant="outline"
+              className="rounded-full"
+            >
+              <Clock className="w-4 h-4 mr-2" /> Slots & Social
+            </Button>
+            <Button
+              data-testid="pricing-btn"
+              onClick={() => navigate('/admin/pricing')}
+              variant="outline"
+              className="rounded-full"
+            >
+              <IndianRupee className="w-4 h-4 mr-2" /> Services & Pricing
+            </Button>
+          </div>
         </div>
       </header>
 
