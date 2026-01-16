@@ -1,0 +1,178 @@
+<analysis>**original_problem_statement:**
+Build a very simple, clean, mobile-first application for an aquarium service business named AquaHobbyist in Thane.
+
+**PRODUCT REQUIREMENTS:**
+- **Roles**: User (Customer) and Admin (Business Owner).
+- **User Flow**:
+    - Simple login (Name, Phone, City).
+    - Home screen with three options: Book Service, Ask AI, and Set Address for Service.
+    - **Book Service**: Select service (Setup/Maintenance), choose an available date/time, see an estimated price, and submit. Includes a My Bookings section to view past/upcoming bookings, reschedule/cancel, and submit reviews for Completed services.
+    - **Ask AI**: A text-based AI assistant (Aqua Intelligence™) for fish care guidance, limited to 3 questions per user per day. Includes an FAQ section to reduce AI usage.
+    - **Set Address**: Users can add, save, and edit their service address, which is auto-applied to bookings.
+- **Admin Flow**:
+    - **Dashboard**: View all bookings with full customer details (including address), and manage booking status (Accept, Reject, Reschedule).
+    - **Review Management**: Approve or reject customer reviews before they are published.
+    - **Services & Pricing**: Define services, set dynamic prices based on tank size, and add optional extra charges.
+    - **Slot Management**: A dedicated page to manage daily/weekly availability (e.g., block holidays, set working hours).
+- **Key Restrictions**: No in-app payments, no product selling, no vendor dashboards.
+- **UI/UX**: Minimalist, mobile-first, with a calm aquatic color palette. The login page should have an attractive background, and the home page should include social media links.
+
+**User's preferred language**: English
+
+**what currently exists?**
+A full-stack application (FastAPI backend, React frontend, MongoDB) is in place. Most of the core features for both user and admin roles have been implemented. This includes JWT-based authentication, service booking with dynamic pricing, user address management, an AI chat with cost-control measures, and admin panels for managing bookings, reviews, and pricing. The most recent updates added a new login page design, social media links on the home page, and the basic UI and backend routes for an admin slot management feature.
+
+**Last working item**:
+- **Last item agent was working:** The agent was implementing three UI/UX enhancements requested by the user:
+    1.  An attractive login page with an underwater background image.
+    2.  Social media icons (WhatsApp, Instagram) on the user's home page.
+    3.  A new Slot Management section for the admin to control service availability.
+- **Status:** IN PROGRESS
+- **Agent Testing Done:** N
+- **Which testing method agent to use?** both
+- **User Testing Done:** N
+
+**All Pending/In progress Issue list**:
+- **Issue 1 (P0):** The Admin Slot Management feature is incomplete. The user's booking calendar does not yet use the availability set by the admin.
+
+**Issues Detail:**
+- **Issue 1:** Complete Admin Slot Management Feature
+    - **Attempted fixes:** The agent created the frontend page () and added backend endpoints (, ). However, the agent did not connect the user-facing booking calendar to these endpoints.
+    - **Next debug checklist:**
+        1.  In , implement the logic to fetch existing slots, and to add/remove blocked slots by calling the  endpoint.
+        2.  In , modify the  hook that fetches available time slots. It currently calls , which needs to be updated to respect the admin-defined blocked slots.
+        3.  The calendar component within  needs to be configured to disable dates and times returned as unavailable from the backend.
+    - **Why fix this issue and what will be achieved with the fix?** This will complete the feature requested by the user, allowing the admin to control their work schedule and preventing users from booking on unavailable days/times.
+    - **Status:** IN PROGRESS
+    - **Is recurring issue?** N
+    - **Should Test frontend/backend/both after fix?** both
+    - **Blocked on other issue:** None
+
+**In progress Task List**:
+- **Task 1:** Integrate Admin Slot Management with User Booking Flow
+    - **Where to resume:** .
+    - **What will be achieved with this?** The user booking calendar will accurately reflect the admin's availability, disabling dates and times that the admin has blocked off.
+    - **Status:** IN PROGRESS
+    - **Should Test frontend/backend/both after fix?** both
+    - **Blocked on something:** None
+
+**Upcoming and Future Tasks**
+- **Upcoming Tasks:**
+    - **Task 1 (P2):** Propose and Implement Data Retention Policies. The user previously asked about data storage. The agent should follow up and offer to implement policies like:
+        - Auto-deleting AI chat history after 30 days.
+        - Archiving completed bookings older than 6 months.
+        - Adding user data export/delete options for compliance.
+
+- **Future Tasks:**
+    - Add push notifications or email/SMS confirmations for booking status changes.
+    - Add a map/location pin integration for service addresses in the admin dashboard.
+    - Add validation to prevent users from making a booking if they haven't set a service address.
+
+**Completed work in this session**
+- Full application scaffolding (FastAPI, React, MongoDB).
+- **Features Implemented:**
+  - User/Admin authentication ().
+  - Dynamic Service & Pricing Management for Admin ().
+  - User Booking Flow with My Bookings section ().
+  - User Address Management ().
+  - Review system tied to completed bookings ().
+  - AI Chat with daily limits, FAQ, and caching ().
+  - Enhanced Login Page UI ().
+  - Social media links on Home Page ().
+- **Bug Fixes:**
+  - Resolved an issue where the review submission status was not persisting correctly after logout.
+
+**Earlier issues found/mentioned but not fixed**
+- None.
+
+**Known issue recurrence from previous fork**
+- N/A
+
+**Code Architecture**
+
+
+**Key Technical Concepts**
+- **Frontend:** React, React Router, Tailwind CSS, Shadcn UI, axios.
+- **Backend:** FastAPI, MongoDB (with ), Pydantic, JWT for authentication.
+- **Integrations:**  library for OpenAI API calls.
+- **Environment:** Containerized setup managed by .
+
+**key DB schema**
+- **users**: {phone, name, city, address, role}
+- **bookings**: {user_id, service_type, tank_size, extras, booking_date, time_slot, status, address}
+- **reviews**: {user_id, booking_id, rating, feedback, status}
+- **services**: {name, sizes: {price}}
+- **extras**: {name, price}
+- **blocked_slots**: {date, slots: [time_str]}
+- **settings**: {key, value} (for social links, etc.)
+- **ai_cache**: {question, response}
+- **ai_usage**: {user_id, date, count}
+
+**changes in tech stack**
+- No changes to the core tech stack.
+
+**All files of reference**
+- : Contains all backend logic, models, and API endpoints. It has been modified to include endpoints for slot management.
+- : A new, partially implemented page for admins to manage their availability.
+- : The user's booking page, which needs to be updated to consume the new availability slots from the backend.
+- : Updated to include a link to the new Slot Management page.
+- : Overwritten with a new design featuring a background image.
+- : Overwritten to include Coming Soon social media links.
+- : Updated with the new route for the admin slot management page.
+
+**Areas that need refactoring**:
+- The backend logic is contained entirely within . For better long-term maintainability, this file should be broken down into a more modular structure (e.g., separate files for models, routers, and services).
+
+**key api endpoints**
+- 
+-  (GET, POST)
+-  (GET)
+-  (GET, PUT)
+-  (GET, POST, PUT, DELETE)
+-  (POST)
+- **New:**  (GET, POST) - For managing blocked time slots.
+- **New:**  (GET) - For users to see open booking times.
+
+**Critical Info for New Agent**
+- The immediate priority is to finish the **Admin Slot Management** feature. The UI and backend endpoints exist but are not connected. The user booking calendar in  must be modified to fetch and disable unavailable time slots based on the data from the  endpoint.
+- The admin role is identified by the hardcoded phone number  in .
+- Social media links on the home page are currently placeholders.
+
+**documents and test reports created in this job**
+- 
+- 
+- 
+- 
+- 
+
+**Last 10 User Messages and any pending HUMAN messages**
+- **LATEST**: User requested UI/UX improvements: an attractive login page, social media icons, and admin slot management. (In Progress)
+- User asked about data storage duration and what data is saved. (Agent answered, follow-up needed)
+- User asked about the cost impact of the Ask AI feature. (Agent answered)
+- User requested AI cost-control measures (daily limits, FAQ, caching). (Completed)
+- User requested a specific persona and response style for the AI assistant. (Completed)
+- User reported a bug with the review submission status not persisting. (Completed)
+- User requested a major workflow change: add address management and move the review feature. (Completed)
+- User requested an admin feature for dynamic service pricing. (Completed)
+- User specified the admin's phone number. (Completed)
+- User requested a My Bookings section. (Completed)
+
+**Project Health Check:**
+- **Broken**: The admin slot management feature is non-functional as the user booking calendar does not respect the admin's availability settings.
+- **Mocked**: The social media links on the home page are placeholders and do not lead to actual profiles.
+
+**3rd Party Integrations**
+- **OpenAI GPT-5.2** — uses Emergent LLM Key via the  library for the Ask AI feature.
+
+**Testing status**
+- **Testing agent used after significant changes:** YES (but not for the latest slot management feature).
+- **Troubleshoot agent used after agent stuck in loop:** NO
+- **Test files created:** []
+- **Known regressions:** []
+
+**Credentials to test flow:**
+- **Admin Login**: Use any name and the phone number .
+- **User Login**: Use any name and any phone number other than the admin's (e.g., ).
+
+**What agent forgot to execute**
+The agent implemented the backend and frontend UI for the Admin Slot Management feature but forgot to connect them. The most crucial part of the request—making the user's booking calendar reflect the admin's set availability—was not implemented. The  component was not updated to fetch and disable unavailable slots.</analysis>

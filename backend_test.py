@@ -11,7 +11,7 @@ from datetime import datetime, timedelta
 from typing import Dict, Any, Optional
 
 class AquaHobbyistAPITester:
-    def __init__(self, base_url="https://splashy-serve.preview.emergentagent.com"):
+    def __init__(self, base_url="https://aquahobbyist.preview.emergentagent.com"):
         self.base_url = base_url
         self.api_url = f"{base_url}/api"
         self.user_token = None
