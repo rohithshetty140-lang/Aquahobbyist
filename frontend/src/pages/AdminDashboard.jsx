@@ -33,7 +33,8 @@ import {
   RefreshCw,
   CheckCircle,
   XCircle,
-  IndianRupee
+  IndianRupee,
+  Download
 } from 'lucide-react';
 import { motion } from 'framer-motion';
 import axios from 'axios';
@@ -55,6 +56,7 @@ const AdminDashboard = () => {
   const [rescheduleDate, setRescheduleDate] = useState(null);
   const [rescheduleTime, setRescheduleTime] = useState('');
   const [availableSlots, setAvailableSlots] = useState([]);
+  const [isExporting, setIsExporting] = useState(false);
 
   useEffect(() => {
     fetchData();
@@ -140,6 +142,32 @@ const AdminDashboard = () => {
     });
   };
 
+  const handleExportBookings = async () => {
+    setIsExporting(true);
+    try {
+      const response = await axios.get(`${API}/admin/export/bookings`, {
+        headers: getAuthHeaders(),
+        responseType: 'blob'
+      });
+      
+      // Create download link
+      const url = window.URL.createObjectURL(new Blob([response.data]));
+      const link = document.createElement('a');
+      link.href = url;
+      link.setAttribute('download', `aquahobbyist_bookings_${new Date().toISOString().slice(0,10)}.csv`);
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.URL.revokeObjectURL(url);
+      
+      toast.success('Bookings exported successfully!');
+    } catch (error) {
+      console.error('Export error:', error);
+      toast.error('Failed to export bookings');
+    }
+    setIsExporting(false);
+  };
+
   const getStatusBadge = (status) => {
     const styles = {
       requested: 'bg-amber-100 text-amber-700',
@@ -182,6 +210,15 @@ const AdminDashboard = () => {
           </Button>
           <h1 className="font-heading text-xl font-bold text-slate-900 flex-1">Admin Dashboard</h1>
           <div className="flex gap-2">
+            <Button
+              data-testid="export-btn"
+              onClick={handleExportBookings}
+              disabled={isExporting}
+              variant="outline"
+              className="rounded-full"
+            >
+              <Download className="w-4 h-4 mr-2" /> {isExporting ? 'Exporting...' : 'Export'}
+            </Button>
             <Button
               data-testid="slots-btn"
               onClick={() => navigate('/admin/slots')}

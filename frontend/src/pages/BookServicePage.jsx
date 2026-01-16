@@ -1007,13 +1007,17 @@ const BookServicePage = () => {
                 selected={rescheduleDate}
                 onSelect={(date) => {
                   setRescheduleDate(date);
+                  setRescheduleTime('');
                   if (date) fetchRescheduleSlots(date);
                 }}
-                disabled={(date) => isBefore(date, startOfDay(new Date()))}
+                disabled={isDateDisabled}
                 fromDate={new Date()}
                 toDate={addDays(new Date(), 30)}
                 className="mx-auto"
               />
+              <p className="text-xs text-slate-500 text-center mt-2">
+                Gray dates are unavailable
+              </p>
             </div>
             
             {rescheduleDate && rescheduleSlots.length > 0 && (
