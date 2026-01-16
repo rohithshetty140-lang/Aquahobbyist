@@ -6,16 +6,19 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { Calendar } from '@/components/ui/calendar';
 import { toast } from 'sonner';
+import { format, addDays, isBefore, startOfDay } from 'date-fns';
 import { 
   ArrowLeft, 
   Clock, 
-  Calendar,
+  Calendar as CalendarIcon,
   Plus,
   X,
   Save,
   MessageSquare,
-  Instagram
+  Instagram,
+  Ban
 } from 'lucide-react';
 import { motion } from 'framer-motion';
 import axios from 'axios';
@@ -36,6 +39,8 @@ const AdminSlotPage = () => {
   const [workingDays, setWorkingDays] = useState([]);
   const [timeSlots, setTimeSlots] = useState([]);
   const [newSlot, setNewSlot] = useState('');
+  const [disabledDates, setDisabledDates] = useState([]);
+  const [selectedBlockDate, setSelectedBlockDate] = useState(null);
   
   // Social settings
   const [whatsappNumber, setWhatsappNumber] = useState('');
@@ -56,6 +61,7 @@ const AdminSlotPage = () => {
       
       setWorkingDays(slotsRes.data.working_days || []);
       setTimeSlots(slotsRes.data.time_slots || DEFAULT_SLOTS);
+      setDisabledDates(slotsRes.data.disabled_dates || []);
       
       setWhatsappNumber(socialRes.data.whatsapp_number || '');
       setWhatsappLink(socialRes.data.whatsapp_link || '');
@@ -65,6 +71,7 @@ const AdminSlotPage = () => {
       // Set defaults on error
       setWorkingDays(['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']);
       setTimeSlots(DEFAULT_SLOTS);
+      setDisabledDates([]);
     }
     setIsLoading(false);
   };
@@ -91,6 +98,22 @@ const AdminSlotPage = () => {
     setTimeSlots(prev => prev.filter(s => s !== slot));
   };
 
+  const addBlockedDate = () => {
+    if (!selectedBlockDate) return;
+    const dateStr = format(selectedBlockDate, 'yyyy-MM-dd');
+    if (disabledDates.includes(dateStr)) {
+      toast.error('This date is already blocked');
+      return;
+    }
+    setDisabledDates(prev => [...prev, dateStr].sort());
+    setSelectedBlockDate(null);
+    toast.success(`Blocked ${format(selectedBlockDate, 'MMM d, yyyy')}`);
+  };
+
+  const removeBlockedDate = (dateStr) => {
+    setDisabledDates(prev => prev.filter(d => d !== dateStr));
+  };
+
   const saveSlotSettings = async () => {
     if (workingDays.length === 0) {
       toast.error('Please select at least one working day');
@@ -106,7 +129,7 @@ const AdminSlotPage = () => {
       await axios.put(`${API}/admin/slots`, {
         working_days: workingDays,
         time_slots: timeSlots,
-        disabled_dates: []
+        disabled_dates: disabledDates
       }, {
         headers: getAuthHeaders()
       });
