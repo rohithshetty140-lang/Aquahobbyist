@@ -784,8 +784,39 @@ async def get_chat_history(current_user: dict = Depends(get_current_user)):
     return history
 
 # ============== AVAILABILITY ROUTES ==============
+async def get_slot_settings():
+    """Get slot settings or return defaults"""
+    settings = await db.settings.find_one({"type": "slots"}, {"_id": 0})
+    if not settings:
+        # Default settings
+        return {
+            "working_days": ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"],
+            "time_slots": ["09:00 AM", "10:00 AM", "11:00 AM", "12:00 PM", "02:00 PM", "03:00 PM", "04:00 PM", "05:00 PM"],
+            "disabled_dates": []
+        }
+    return settings
+
 @api_router.get("/availability")
 async def get_availability(date: str):
+    from datetime import datetime as dt
+    
+    # Get slot settings
+    slot_settings = await get_slot_settings()
+    
+    # Check if date's day is a working day
+    try:
+        date_obj = dt.strptime(date, "%Y-%m-%d")
+        day_name = date_obj.strftime("%A")
+        
+        if day_name not in slot_settings.get("working_days", []):
+            return {"date": date, "available_slots": [], "day_off": True}
+        
+        # Check if date is disabled
+        if date in slot_settings.get("disabled_dates", []):
+            return {"date": date, "available_slots": [], "day_off": True}
+    except:
+        pass
+    
     # Get booked slots for the date
     booked = await db.bookings.find(
         {"date": date, "status": {"$in": ["requested", "confirmed"]}},
@@ -794,13 +825,88 @@ async def get_availability(date: str):
     
     booked_slots = [b["time_slot"] for b in booked]
     
-    all_slots = [
+    # Use configured time slots
+    all_slots = slot_settings.get("time_slots", [
         "09:00 AM", "10:00 AM", "11:00 AM", "12:00 PM",
         "02:00 PM", "03:00 PM", "04:00 PM", "05:00 PM"
-    ]
+    ])
     
     available_slots = [slot for slot in all_slots if slot not in booked_slots]
     return {"date": date, "available_slots": available_slots}
+
+# ============== SLOT MANAGEMENT ROUTES ==============
+class SlotSettingsUpdate(BaseModel):
+    working_days: List[str]
+    time_slots: List[str]
+    disabled_dates: Optional[List[str]] = []
+
+@api_router.get("/admin/slots")
+async def get_slot_settings_admin(current_user: dict = Depends(get_admin_user)):
+    """Get slot settings for admin"""
+    settings = await get_slot_settings()
+    return settings
+
+@api_router.put("/admin/slots")
+async def update_slot_settings(settings: SlotSettingsUpdate, current_user: dict = Depends(get_admin_user)):
+    """Update slot settings"""
+    settings_doc = {
+        "type": "slots",
+        "working_days": settings.working_days,
+        "time_slots": settings.time_slots,
+        "disabled_dates": settings.disabled_dates or [],
+        "updated_at": datetime.now(timezone.utc).isoformat()
+    }
+    await db.settings.update_one(
+        {"type": "slots"},
+        {"$set": settings_doc},
+        upsert=True
+    )
+    return settings_doc
+
+# ============== SOCIAL LINKS ROUTES ==============
+class SocialLinksUpdate(BaseModel):
+    whatsapp_number: Optional[str] = None
+    whatsapp_link: Optional[str] = None
+    instagram_link: Optional[str] = None
+
+@api_router.get("/settings/social")
+async def get_social_links():
+    """Get social links (public)"""
+    settings = await db.settings.find_one({"type": "social"}, {"_id": 0})
+    if not settings:
+        return {
+            "whatsapp_number": None,
+            "whatsapp_link": None,
+            "instagram_link": None,
+            "whatsapp_active": False,
+            "instagram_active": False
+        }
+    return {
+        **settings,
+        "whatsapp_active": bool(settings.get("whatsapp_number") or settings.get("whatsapp_link")),
+        "instagram_active": bool(settings.get("instagram_link"))
+    }
+
+@api_router.put("/admin/settings/social")
+async def update_social_links(links: SocialLinksUpdate, current_user: dict = Depends(get_admin_user)):
+    """Update social links"""
+    settings_doc = {
+        "type": "social",
+        "whatsapp_number": links.whatsapp_number,
+        "whatsapp_link": links.whatsapp_link,
+        "instagram_link": links.instagram_link,
+        "updated_at": datetime.now(timezone.utc).isoformat()
+    }
+    await db.settings.update_one(
+        {"type": "social"},
+        {"$set": settings_doc},
+        upsert=True
+    )
+    return {
+        **settings_doc,
+        "whatsapp_active": bool(links.whatsapp_number or links.whatsapp_link),
+        "instagram_active": bool(links.instagram_link)
+    }
 
 # ============== STATS ROUTES ==============
 @api_router.get("/admin/stats")
