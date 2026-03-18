@@ -272,14 +272,24 @@ const AdminDashboard = () => {
             <ArrowLeft className="w-5 h-5" />
           </Button>
           <h1 className="font-heading text-xl font-bold text-slate-900 flex-1">Admin Dashboard</h1>
-          <div className="flex gap-2">
+          <div className="flex gap-2 flex-wrap">
+            <Button
+              data-testid="refresh-btn"
+              onClick={handleManualRefresh}
+              disabled={isRefreshing}
+              variant="outline"
+              className="rounded-full"
+            >
+              <RefreshCw className={`w-4 h-4 mr-2 ${isRefreshing ? 'animate-spin' : ''}`} />
+              {isRefreshing ? '...' : 'Refresh'}
+            </Button>
             <Button
               data-testid="export-btn"
               onClick={handleExportBookings}
               disabled={isExporting}
               className="rounded-full bg-emerald-600 hover:bg-emerald-700 text-white"
             >
-              <Download className="w-4 h-4 mr-2" /> {isExporting ? 'Exporting...' : 'Export to Excel'}
+              <Download className="w-4 h-4 mr-2" /> {isExporting ? 'Exporting...' : 'Export'}
             </Button>
             <Button
               data-testid="slots-btn"
@@ -287,7 +297,7 @@ const AdminDashboard = () => {
               variant="outline"
               className="rounded-full"
             >
-              <Clock className="w-4 h-4 mr-2" /> Slots & Social
+              <Clock className="w-4 h-4 mr-2" /> Slots
             </Button>
             <Button
               data-testid="pricing-btn"
@@ -307,7 +317,7 @@ const AdminDashboard = () => {
             </Button>
             <Button
               data-testid="settings-btn"
-              onClick={() => navigate('/admin/settings')}
+              onClick={() => navigate('/admin/settings')}}
               variant="outline"
               className="rounded-full"
             >
