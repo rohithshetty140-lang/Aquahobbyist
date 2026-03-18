@@ -1,19 +1,24 @@
-from fastapi import FastAPI, APIRouter, HTTPException, Depends
+from fastapi import FastAPI, APIRouter, HTTPException, Depends, WebSocket, WebSocketDisconnect, UploadFile, File
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from dotenv import load_dotenv
 from starlette.middleware.cors import CORSMiddleware
 from motor.motor_asyncio import AsyncIOMotorClient
 import os
 import logging
+import base64
 from pathlib import Path
 from pydantic import BaseModel, Field
-from typing import List, Optional
+from typing import List, Optional, Dict, Set
 import uuid
+import json
+import asyncio
 from datetime import datetime, timezone, timedelta
 import jwt
 from emergentintegrations.llm.chat import LlmChat, UserMessage
 
 ROOT_DIR = Path(__file__).parent
+UPLOAD_DIR = ROOT_DIR / "uploads"
+UPLOAD_DIR.mkdir(exist_ok=True)
 load_dotenv(ROOT_DIR / '.env')
 
 # MongoDB connection
@@ -35,6 +40,41 @@ security = HTTPBearer()
 logging.basicConfig(level=logging.INFO, format='%(asctime)s - %(name)s - %(levelname)s - %(message)s')
 logger = logging.getLogger(__name__)
 
+# ============== WEBSOCKET CONNECTION MANAGER ==============
+class ConnectionManager:
+    def __init__(self):
+        self.active_connections: Dict[str, Set[WebSocket]] = {
+            "bookings": set(),
+            "products": set()
+        }
+    
+    async def connect(self, websocket: WebSocket, channel: str = "bookings"):
+        await websocket.accept()
+        if channel not in self.active_connections:
+            self.active_connections[channel] = set()
+        self.active_connections[channel].add(websocket)
+        logger.info(f"WebSocket connected to {channel}. Total: {len(self.active_connections[channel])}")
+    
+    def disconnect(self, websocket: WebSocket, channel: str = "bookings"):
+        if channel in self.active_connections:
+            self.active_connections[channel].discard(websocket)
+            logger.info(f"WebSocket disconnected from {channel}. Total: {len(self.active_connections[channel])}")
+    
+    async def broadcast(self, message: dict, channel: str = "bookings"):
+        if channel in self.active_connections:
+            dead_connections = set()
+            for connection in self.active_connections[channel]:
+                try:
+                    await connection.send_json(message)
+                except Exception as e:
+                    logger.error(f"WebSocket send error: {e}")
+                    dead_connections.add(connection)
+            # Clean up dead connections
+            for conn in dead_connections:
+                self.active_connections[channel].discard(conn)
+
+ws_manager = ConnectionManager()
+
 # ============== DYNAMIC CONFIG HELPERS ==============
 async def get_app_config():
     """Get app configuration from database"""
@@ -46,7 +86,8 @@ async def get_app_config():
             "ai_enabled": True,
             "ai_daily_limit": 3,
             "reschedule_restriction_enabled": False,
-            "reschedule_restriction_hours": 24
+            "reschedule_restriction_hours": 24,
+            "min_product_order_value": 500
         }
     return config
 
