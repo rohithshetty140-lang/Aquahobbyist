@@ -741,8 +741,6 @@ async def update_review_status(
     return ReviewResponse(**result)
 
 # ============== AI CHAT ROUTES ==============
-DAILY_AI_LIMIT = 3
-
 # FAQ cache for common questions
 FAQ_CACHE = {
     "feed": "Feed most fish once or twice daily, only what they finish in 30-60 seconds. Overfeeding causes dirty water.",
@@ -786,11 +784,17 @@ async def increment_daily_usage(user_id: str):
 @api_router.get("/chat/usage")
 async def get_chat_usage(current_user: dict = Depends(get_current_user)):
     """Get user's daily AI usage status"""
+    config = await get_app_config()
+    ai_enabled = config.get("ai_enabled", True)
+    ai_limit = config.get("ai_daily_limit", 3)
+    
     usage = await get_daily_usage(current_user["user_id"])
     return {
         "used": usage,
-        "limit": DAILY_AI_LIMIT,
-        "remaining": max(0, DAILY_AI_LIMIT - usage)
+        "limit": ai_limit,
+        "remaining": max(0, ai_limit - usage) if ai_limit > 0 else 999,
+        "ai_enabled": ai_enabled,
+        "unlimited": ai_limit == 0
     }
 
 @api_router.get("/chat/faq")
@@ -807,13 +811,26 @@ async def get_faq():
 
 @api_router.post("/chat", response_model=ChatResponse)
 async def chat_with_ai(message: ChatMessage, current_user: dict = Depends(get_current_user)):
-    # Check daily limit
-    usage = await get_daily_usage(current_user["user_id"])
-    if usage >= DAILY_AI_LIMIT:
+    # Get admin config
+    config = await get_app_config()
+    ai_enabled = config.get("ai_enabled", True)
+    ai_limit = config.get("ai_daily_limit", 3)
+    
+    # Check if AI is enabled
+    if not ai_enabled:
         raise HTTPException(
-            status_code=429, 
-            detail="Daily limit reached. You have 3 free AI questions per day. Premium coming soon!"
+            status_code=403, 
+            detail="AI assistant is currently disabled. Please check back later."
         )
+    
+    # Check daily limit (0 means unlimited)
+    if ai_limit > 0:
+        usage = await get_daily_usage(current_user["user_id"])
+        if usage >= ai_limit:
+            raise HTTPException(
+                status_code=429, 
+                detail=f"Daily limit reached. You have {ai_limit} free AI questions per day."
+            )
     
     # Check FAQ cache first
     cached_response = check_faq_cache(message.message)
