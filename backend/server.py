@@ -1039,6 +1039,150 @@ async def update_social_links(links: SocialLinksUpdate, current_user: dict = Dep
         "instagram_active": bool(links.instagram_link)
     }
 
+# ============== APP CONFIG ROUTES (Admin Control Center) ==============
+class AppConfigUpdate(BaseModel):
+    admin_phone: Optional[str] = None
+    ai_enabled: Optional[bool] = None
+    ai_daily_limit: Optional[int] = None
+    reschedule_restriction_enabled: Optional[bool] = None
+    reschedule_restriction_hours: Optional[int] = None
+
+@api_router.get("/admin/config")
+async def get_admin_config(current_user: dict = Depends(get_admin_user)):
+    """Get app configuration"""
+    config = await get_app_config()
+    return config
+
+@api_router.put("/admin/config")
+async def update_admin_config(config_update: AppConfigUpdate, current_user: dict = Depends(get_admin_user)):
+    """Update app configuration"""
+    current_config = await get_app_config()
+    
+    # Update only provided fields
+    update_doc = {"type": "app_config", "updated_at": datetime.now(timezone.utc).isoformat()}
+    
+    if config_update.admin_phone is not None:
+        update_doc["admin_phone"] = config_update.admin_phone
+    else:
+        update_doc["admin_phone"] = current_config.get("admin_phone", "9221802706")
+    
+    if config_update.ai_enabled is not None:
+        update_doc["ai_enabled"] = config_update.ai_enabled
+    else:
+        update_doc["ai_enabled"] = current_config.get("ai_enabled", True)
+    
+    if config_update.ai_daily_limit is not None:
+        update_doc["ai_daily_limit"] = config_update.ai_daily_limit
+    else:
+        update_doc["ai_daily_limit"] = current_config.get("ai_daily_limit", 3)
+    
+    if config_update.reschedule_restriction_enabled is not None:
+        update_doc["reschedule_restriction_enabled"] = config_update.reschedule_restriction_enabled
+    else:
+        update_doc["reschedule_restriction_enabled"] = current_config.get("reschedule_restriction_enabled", False)
+    
+    if config_update.reschedule_restriction_hours is not None:
+        update_doc["reschedule_restriction_hours"] = config_update.reschedule_restriction_hours
+    else:
+        update_doc["reschedule_restriction_hours"] = current_config.get("reschedule_restriction_hours", 24)
+    
+    await db.settings.update_one(
+        {"type": "app_config"},
+        {"$set": update_doc},
+        upsert=True
+    )
+    return update_doc
+
+# ============== PRODUCT STORE ROUTES ==============
+class ProductCreate(BaseModel):
+    name: str
+    description: str
+    price: float
+    category: str = "General"
+    image_url: Optional[str] = None
+    stock: int = 0
+    is_active: bool = True
+
+class ProductUpdate(BaseModel):
+    name: Optional[str] = None
+    description: Optional[str] = None
+    price: Optional[float] = None
+    category: Optional[str] = None
+    image_url: Optional[str] = None
+    stock: Optional[int] = None
+    is_active: Optional[bool] = None
+
+@api_router.get("/products")
+async def get_products(category: Optional[str] = None):
+    """Get all active products (public)"""
+    query = {"is_active": True}
+    if category:
+        query["category"] = category
+    products = await db.products.find(query, {"_id": 0}).sort("created_at", -1).to_list(100)
+    return products
+
+@api_router.get("/products/{product_id}")
+async def get_product(product_id: str):
+    """Get single product"""
+    product = await db.products.find_one({"id": product_id}, {"_id": 0})
+    if not product:
+        raise HTTPException(status_code=404, detail="Product not found")
+    return product
+
+@api_router.get("/admin/products")
+async def get_all_products(current_user: dict = Depends(get_admin_user)):
+    """Get all products including inactive (admin)"""
+    products = await db.products.find({}, {"_id": 0}).sort("created_at", -1).to_list(500)
+    return products
+
+@api_router.post("/admin/products")
+async def create_product(product: ProductCreate, current_user: dict = Depends(get_admin_user)):
+    """Create new product"""
+    now = datetime.now(timezone.utc).isoformat()
+    product_doc = {
+        "id": str(uuid.uuid4()),
+        **product.dict(),
+        "created_at": now,
+        "updated_at": now
+    }
+    await db.products.insert_one(product_doc)
+    product_doc.pop("_id", None)
+    return product_doc
+
+@api_router.put("/admin/products/{product_id}")
+async def update_product(product_id: str, product: ProductUpdate, current_user: dict = Depends(get_admin_user)):
+    """Update product"""
+    existing = await db.products.find_one({"id": product_id})
+    if not existing:
+        raise HTTPException(status_code=404, detail="Product not found")
+    
+    update_data = {"updated_at": datetime.now(timezone.utc).isoformat()}
+    for field, value in product.dict().items():
+        if value is not None:
+            update_data[field] = value
+    
+    result = await db.products.find_one_and_update(
+        {"id": product_id},
+        {"$set": update_data},
+        return_document=True
+    )
+    result.pop("_id", None)
+    return result
+
+@api_router.delete("/admin/products/{product_id}")
+async def delete_product(product_id: str, current_user: dict = Depends(get_admin_user)):
+    """Delete product"""
+    result = await db.products.delete_one({"id": product_id})
+    if result.deleted_count == 0:
+        raise HTTPException(status_code=404, detail="Product not found")
+    return {"message": "Product deleted"}
+
+@api_router.get("/products/categories/list")
+async def get_product_categories():
+    """Get unique product categories"""
+    categories = await db.products.distinct("category", {"is_active": True})
+    return categories or ["General"]
+
 # ============== STATS ROUTES ==============
 @api_router.get("/admin/stats")
 async def get_admin_stats(current_user: dict = Depends(get_admin_user)):
