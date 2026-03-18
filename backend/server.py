@@ -363,11 +363,35 @@ def format_service_address(user: dict) -> str:
     return ", ".join(parts) if parts else None
 
 # ============== BOOKING ROUTES ==============
+async def check_slot_available(date: str, time_slot: str, exclude_booking_id: str = None) -> bool:
+    """Check if a slot is available (not already booked)"""
+    query = {
+        "date": date, 
+        "time_slot": time_slot, 
+        "status": {"$in": ["requested", "confirmed", "rescheduled"]}
+    }
+    if exclude_booking_id:
+        query["id"] = {"$ne": exclude_booking_id}
+    existing = await db.bookings.find_one(query)
+    return existing is None
+
+async def validate_user_address(user: dict) -> bool:
+    """Check if user has set their service address"""
+    return bool(user.get("address_line1") and user.get("pincode"))
+
 @api_router.post("/bookings")
 async def create_booking(booking: BookingCreate, current_user: dict = Depends(get_current_user)):
     user = await db.users.find_one({"id": current_user["user_id"]}, {"_id": 0})
     if not user:
         raise HTTPException(status_code=404, detail="User not found")
+    
+    # Validate address is set
+    if not await validate_user_address(user):
+        raise HTTPException(status_code=400, detail="Please set your service address before booking.")
+    
+    # Check slot availability (prevent double booking)
+    if not await check_slot_available(booking.date, booking.time_slot):
+        raise HTTPException(status_code=400, detail="This slot is no longer available. Please select another time.")
     
     # Get dynamic price range
     price_range = await get_dynamic_price_range(booking.service_type, booking.tank_size)
@@ -405,6 +429,14 @@ async def create_booking_with_extras(booking: BookingCreateWithExtras, current_u
     user = await db.users.find_one({"id": current_user["user_id"]}, {"_id": 0})
     if not user:
         raise HTTPException(status_code=404, detail="User not found")
+    
+    # Validate address is set
+    if not await validate_user_address(user):
+        raise HTTPException(status_code=400, detail="Please set your service address before booking.")
+    
+    # Check slot availability (prevent double booking)
+    if not await check_slot_available(booking.date, booking.time_slot):
+        raise HTTPException(status_code=400, detail="This slot is no longer available. Please select another time.")
     
     # Get dynamic price range
     price_range = await get_dynamic_price_range(booking.service_type, booking.tank_size)
