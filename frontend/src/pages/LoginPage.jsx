@@ -78,7 +78,7 @@ const LoginPage = () => {
               transition={{ delay: 0.3 }}
               className="font-heading text-4xl font-bold text-slate-900 tracking-tight"
             >
-              AquaHobbyist
+              Aquaworld Nature Gallery
             </motion.h1>
             <motion.p
               initial={{ opacity: 0 }}

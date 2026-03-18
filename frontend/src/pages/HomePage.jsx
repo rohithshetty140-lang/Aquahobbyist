@@ -125,7 +125,7 @@ const HomePage = () => {
               <Droplets className="w-5 h-5 text-white" />
             </div>
             <div>
-              <h1 className="font-heading text-lg font-bold text-slate-900">AquaHobbyist</h1>
+              <h1 className="font-heading text-lg font-bold text-slate-900">Aquaworld Nature Gallery</h1>
               <p className="text-xs text-slate-500">Thane</p>
             </div>
           </div>
@@ -250,7 +250,7 @@ const HomePage = () => {
           className="mt-12 text-center"
         >
           <p className="text-xs text-slate-400">
-            AquaHobbyist • Professional Aquarium Services
+            Aquaworld Nature Gallery • Professional Aquarium Service — Hiranandani, Thane
           </p>
         </motion.footer>
       </div>

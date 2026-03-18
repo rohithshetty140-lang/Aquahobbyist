@@ -986,7 +986,7 @@ async def chat_with_ai(message: ChatMessage, current_user: dict = Depends(get_cu
         chat = LlmChat(
             api_key=EMERGENT_LLM_KEY,
             session_id=f"aqua_{current_user['user_id']}",
-            system_message="""You are Aqua Intelligence™ for AquaHobbyist in Thane.
+            system_message="""You are Aqua Intelligence™ for Aquaworld Nature Gallery in Hiranandani, Thane.
 
 CRITICAL: Keep all responses under 3 sentences unless user asks for more detail. Be brief.
 
@@ -1407,7 +1407,7 @@ async def export_bookings_to_excel(current_user: dict = Depends(get_admin_user))
         iter([output.getvalue()]),
         media_type="text/csv",
         headers={
-            "Content-Disposition": f"attachment; filename=aquahobbyist_bookings_{datetime.now(timezone.utc).strftime('%Y%m%d')}.csv"
+            "Content-Disposition": f"attachment; filename=aquaworld_bookings_{datetime.now(timezone.utc).strftime('%Y%m%d')}.csv"
         }
     )
 
