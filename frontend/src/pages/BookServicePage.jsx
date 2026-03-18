@@ -548,12 +548,15 @@ const BookServicePage = () => {
       <div className="max-w-lg mx-auto p-6">
         {/* Tabs */}
         <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
-          <TabsList className="grid w-full grid-cols-2 mb-6">
+          <TabsList className="grid w-full grid-cols-3 mb-6">
             <TabsTrigger value="book" data-testid="tab-book">
-              <Plus className="w-4 h-4 mr-2" /> New Booking
+              <Plus className="w-4 h-4 mr-2" /> Book
             </TabsTrigger>
             <TabsTrigger value="bookings" data-testid="tab-bookings">
-              <CalendarIcon className="w-4 h-4 mr-2" /> My Bookings ({myBookings.length})
+              <CalendarIcon className="w-4 h-4 mr-2" /> Bookings
+            </TabsTrigger>
+            <TabsTrigger value="amc" data-testid="tab-amc">
+              <Star className="w-4 h-4 mr-2" /> AMC
             </TabsTrigger>
           </TabsList>
 
