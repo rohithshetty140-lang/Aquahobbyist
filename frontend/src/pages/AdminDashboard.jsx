@@ -34,7 +34,9 @@ import {
   CheckCircle,
   XCircle,
   IndianRupee,
-  Download
+  Download,
+  Settings,
+  Package
 } from 'lucide-react';
 import { motion } from 'framer-motion';
 import axios from 'axios';
