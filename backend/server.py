@@ -503,6 +503,31 @@ class UserRescheduleRequest(BaseModel):
     new_date: str
     new_time: str
 
+async def check_reschedule_restriction(booking_date: str, booking_time: str) -> tuple:
+    """Check if reschedule is allowed based on admin config"""
+    config = await get_app_config()
+    if not config.get("reschedule_restriction_enabled", False):
+        return True, ""
+    
+    restriction_hours = config.get("reschedule_restriction_hours", 24)
+    
+    # Parse booking datetime
+    try:
+        from datetime import datetime as dt
+        booking_dt_str = f"{booking_date} {booking_time}"
+        # Handle AM/PM format
+        booking_dt = dt.strptime(booking_dt_str, "%Y-%m-%d %I:%M %p")
+        now = dt.now()
+        
+        hours_until_booking = (booking_dt - now).total_seconds() / 3600
+        
+        if hours_until_booking < restriction_hours:
+            return False, f"Cannot reschedule within {restriction_hours} hours of the booking time."
+    except Exception as e:
+        logger.error(f"Error checking reschedule restriction: {e}")
+    
+    return True, ""
+
 @api_router.patch("/bookings/{booking_id}/reschedule", response_model=BookingResponse)
 async def user_reschedule_booking(
     booking_id: str,
@@ -517,6 +542,20 @@ async def user_reschedule_booking(
         raise HTTPException(status_code=403, detail="Not authorized to modify this booking")
     if booking["status"] not in ["requested", "rescheduled"]:
         raise HTTPException(status_code=400, detail="Cannot reschedule confirmed or completed bookings")
+    
+    # Check user has address
+    user = await db.users.find_one({"id": current_user["user_id"]}, {"_id": 0})
+    if not await validate_user_address(user):
+        raise HTTPException(status_code=400, detail="Please set your service address before rescheduling.")
+    
+    # Check reschedule restriction
+    can_reschedule, restriction_msg = await check_reschedule_restriction(booking["date"], booking["time_slot"])
+    if not can_reschedule:
+        raise HTTPException(status_code=400, detail=restriction_msg)
+    
+    # Check new slot availability (exclude current booking)
+    if not await check_slot_available(reschedule.new_date, reschedule.new_time, booking_id):
+        raise HTTPException(status_code=400, detail="This slot is no longer available. Please select another time.")
     
     update_data = {
         "date": reschedule.new_date,
