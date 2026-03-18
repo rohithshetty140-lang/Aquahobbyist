@@ -904,6 +904,21 @@ const BookServicePage = () => {
 
           {/* My Bookings Tab */}
           <TabsContent value="bookings" className="space-y-6">
+            {/* Refresh Button */}
+            <div className="flex justify-end">
+              <Button
+                data-testid="refresh-bookings-btn"
+                variant="outline"
+                size="sm"
+                onClick={handleManualRefresh}
+                disabled={isRefreshing}
+                className="rounded-full"
+              >
+                <RefreshCw className={`w-4 h-4 mr-2 ${isRefreshing ? 'animate-spin' : ''}`} />
+                {isRefreshing ? 'Refreshing...' : 'Refresh'}
+              </Button>
+            </div>
+            
             {loadingBookings ? (
               <div className="text-center py-12 text-slate-500">
                 Loading your bookings...
