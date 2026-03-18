@@ -11,7 +11,8 @@ import {
   Settings,
   ChevronRight,
   MessageSquare,
-  Instagram
+  Instagram,
+  ShoppingBag
 } from 'lucide-react';
 import { motion } from 'framer-motion';
 import axios from 'axios';
