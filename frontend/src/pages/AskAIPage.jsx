@@ -43,7 +43,8 @@ const AskAIPage = () => {
         headers: getAuthHeaders()
       });
       setUsage(response.data);
-      setLimitReached(response.data.remaining <= 0);
+      setAiDisabled(!response.data.ai_enabled);
+      setLimitReached(!response.data.unlimited && response.data.remaining <= 0);
     } catch (error) {
       console.error('Error fetching usage:', error);
     }
