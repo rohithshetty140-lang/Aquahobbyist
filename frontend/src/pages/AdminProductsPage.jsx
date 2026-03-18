@@ -401,13 +401,67 @@ const AdminProductsPage = () => {
               />
             </div>
             
+            {/* Image Upload */}
             <div className="space-y-2">
-              <Label>Image URL (optional)</Label>
+              <Label>Product Image</Label>
+              
+              {/* Image Preview */}
+              {imagePreview && (
+                <div className="w-24 h-24 bg-slate-100 rounded-lg overflow-hidden mb-2">
+                  <img src={imagePreview} alt="Preview" className="w-full h-full object-cover" />
+                </div>
+              )}
+              
+              {/* Upload Buttons */}
+              <div className="flex gap-2">
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  accept="image/*"
+                  className="hidden"
+                  onChange={(e) => handleImageUpload(e.target.files?.[0])}
+                />
+                <input
+                  ref={cameraInputRef}
+                  type="file"
+                  accept="image/*"
+                  capture="environment"
+                  className="hidden"
+                  onChange={(e) => handleImageUpload(e.target.files?.[0])}
+                />
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => fileInputRef.current?.click()}
+                  disabled={isUploading}
+                  data-testid="upload-gallery-btn"
+                >
+                  <Upload className="w-4 h-4 mr-1" /> Gallery
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => cameraInputRef.current?.click()}
+                  disabled={isUploading}
+                  data-testid="upload-camera-btn"
+                >
+                  <Camera className="w-4 h-4 mr-1" /> Camera
+                </Button>
+              </div>
+              {isUploading && <p className="text-sm text-slate-500">Uploading...</p>}
+              
+              {/* Manual URL Input */}
               <Input
                 data-testid="product-image-input"
-                placeholder="https://example.com/image.jpg"
+                placeholder="Or paste image URL"
                 value={imageUrl}
-                onChange={(e) => setImageUrl(e.target.value)}
+                onChange={(e) => {
+                  setImageUrl(e.target.value);
+                  setImagePreview(e.target.value);
+                }}
+                className="mt-2"
               />
             </div>
             
