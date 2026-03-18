@@ -123,7 +123,70 @@ const BookServicePage = () => {
     fetchServicesAndExtras();
     fetchMyReviews();
     fetchSlotSettings();
+    
+    // Set up WebSocket connection for real-time updates
+    const connectWebSocket = () => {
+      if (WS_URL) {
+        try {
+          wsRef.current = new WebSocket(`${WS_URL}/ws/bookings`);
+          
+          wsRef.current.onopen = () => {
+            console.log('WebSocket connected');
+          };
+          
+          wsRef.current.onmessage = (event) => {
+            const data = JSON.parse(event.data);
+            if (data.type === 'booking_update') {
+              // Refresh bookings on any update
+              fetchMyBookings();
+              // Refresh availability if on booking tab
+              if (selectedDate) {
+                fetchAvailability(format(selectedDate, 'yyyy-MM-dd'));
+              }
+            }
+          };
+          
+          wsRef.current.onclose = () => {
+            console.log('WebSocket disconnected, reconnecting...');
+            setTimeout(connectWebSocket, 3000);
+          };
+          
+          wsRef.current.onerror = (error) => {
+            console.error('WebSocket error:', error);
+          };
+        } catch (e) {
+          console.error('WebSocket connection error:', e);
+        }
+      }
+    };
+    
+    connectWebSocket();
+    
+    // Auto-refresh every 10 seconds
+    const refreshInterval = setInterval(() => {
+      fetchMyBookings();
+    }, 10000);
+    
+    return () => {
+      clearInterval(refreshInterval);
+      if (wsRef.current) {
+        wsRef.current.close();
+      }
+    };
   }, []);
+
+  const handleManualRefresh = async () => {
+    setIsRefreshing(true);
+    await Promise.all([
+      fetchMyBookings(),
+      fetchSlotSettings()
+    ]);
+    if (selectedDate) {
+      await fetchAvailability(format(selectedDate, 'yyyy-MM-dd'));
+    }
+    setIsRefreshing(false);
+    toast.success('Refreshed!');
+  };
 
   const fetchSlotSettings = async () => {
     try {
