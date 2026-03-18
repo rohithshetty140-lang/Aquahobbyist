@@ -12,7 +12,8 @@ import {
   Bot,
   Clock,
   User,
-  Save
+  Save,
+  ShoppingBag
 } from 'lucide-react';
 import { motion } from 'framer-motion';
 import axios from 'axios';
@@ -31,6 +32,7 @@ const AdminSettingsPage = () => {
   const [aiDailyLimit, setAiDailyLimit] = useState(3);
   const [rescheduleRestrictionEnabled, setRescheduleRestrictionEnabled] = useState(false);
   const [rescheduleRestrictionHours, setRescheduleRestrictionHours] = useState(24);
+  const [minProductOrderValue, setMinProductOrderValue] = useState(500);
 
   useEffect(() => {
     fetchConfig();
@@ -47,6 +49,7 @@ const AdminSettingsPage = () => {
       setAiDailyLimit(response.data.ai_daily_limit ?? 3);
       setRescheduleRestrictionEnabled(response.data.reschedule_restriction_enabled || false);
       setRescheduleRestrictionHours(response.data.reschedule_restriction_hours || 24);
+      setMinProductOrderValue(response.data.min_product_order_value ?? 500);
     } catch (error) {
       console.error('Error fetching config:', error);
       toast.error('Failed to load settings');
