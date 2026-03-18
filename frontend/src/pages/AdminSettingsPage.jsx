@@ -70,7 +70,8 @@ const AdminSettingsPage = () => {
         ai_enabled: aiEnabled,
         ai_daily_limit: aiDailyLimit,
         reschedule_restriction_enabled: rescheduleRestrictionEnabled,
-        reschedule_restriction_hours: rescheduleRestrictionHours
+        reschedule_restriction_hours: rescheduleRestrictionHours,
+        min_product_order_value: minProductOrderValue
       }, {
         headers: getAuthHeaders()
       });
