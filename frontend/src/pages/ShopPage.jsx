@@ -2,29 +2,50 @@ import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '@/context/AuthContext';
 import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Badge } from '@/components/ui/badge';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
 import { toast } from 'sonner';
 import { 
   ArrowLeft, 
   ShoppingBag,
+  ShoppingCart,
   Image,
-  MessageSquare
+  Plus,
+  Minus,
+  Trash2,
+  Check
 } from 'lucide-react';
-import { motion } from 'framer-motion';
+import { motion, AnimatePresence } from 'framer-motion';
 import axios from 'axios';
 
 const API = `${process.env.REACT_APP_BACKEND_URL}/api`;
 
 const ShopPage = () => {
   const navigate = useNavigate();
+  const { getAuthHeaders, user } = useAuth();
   const [isLoading, setIsLoading] = useState(true);
   const [products, setProducts] = useState([]);
   const [categories, setCategories] = useState([]);
   const [selectedCategory, setSelectedCategory] = useState('All');
-  const [socialLinks, setSocialLinks] = useState({});
+  const [minOrderValue, setMinOrderValue] = useState(500);
+  
+  // Cart state
+  const [cart, setCart] = useState({});
+  const [cartOpen, setCartOpen] = useState(false);
+  const [isOrdering, setIsOrdering] = useState(false);
+  const [orderSuccess, setOrderSuccess] = useState(false);
 
   useEffect(() => {
     fetchProducts();
-    fetchSocialLinks();
+    fetchConfig();
   }, []);
 
   const fetchProducts = async () => {
@@ -42,12 +63,12 @@ const ShopPage = () => {
     setIsLoading(false);
   };
 
-  const fetchSocialLinks = async () => {
+  const fetchConfig = async () => {
     try {
-      const response = await axios.get(`${API}/settings/social`);
-      setSocialLinks(response.data);
+      const response = await axios.get(`${API}/config/public`);
+      setMinOrderValue(response.data.min_product_order_value || 500);
     } catch (error) {
-      console.error('Error fetching social links:', error);
+      console.error('Error fetching config:', error);
     }
   };
 
@@ -55,16 +76,87 @@ const ShopPage = () => {
     ? products 
     : products.filter(p => p.category === selectedCategory);
 
-  const handleBuyNow = (product) => {
-    // Open WhatsApp with product inquiry
-    if (socialLinks.whatsapp_number) {
-      const message = encodeURIComponent(`Hi! I'm interested in buying:\n\n*${product.name}*\nPrice: ₹${product.price}\n\nPlease let me know the availability.`);
-      window.open(`https://wa.me/${socialLinks.whatsapp_number}?text=${message}`, '_blank');
-    } else if (socialLinks.whatsapp_link) {
-      window.open(socialLinks.whatsapp_link, '_blank');
-    } else {
-      toast.info('Contact info not available. Please try again later.');
+  const addToCart = (product) => {
+    if (product.stock <= 0) {
+      toast.error('Product out of stock');
+      return;
     }
+    setCart(prev => {
+      const currentQty = prev[product.id]?.quantity || 0;
+      if (currentQty >= product.stock) {
+        toast.error('Maximum stock reached');
+        return prev;
+      }
+      return {
+        ...prev,
+        [product.id]: {
+          product,
+          quantity: currentQty + 1
+        }
+      };
+    });
+    toast.success(`${product.name} added to cart`);
+  };
+
+  const updateQuantity = (productId, delta) => {
+    setCart(prev => {
+      const item = prev[productId];
+      if (!item) return prev;
+      
+      const newQty = item.quantity + delta;
+      if (newQty <= 0) {
+        const { [productId]: _, ...rest } = prev;
+        return rest;
+      }
+      if (newQty > item.product.stock) {
+        toast.error('Maximum stock reached');
+        return prev;
+      }
+      return {
+        ...prev,
+        [productId]: { ...item, quantity: newQty }
+      };
+    });
+  };
+
+  const removeFromCart = (productId) => {
+    setCart(prev => {
+      const { [productId]: _, ...rest } = prev;
+      return rest;
+    });
+  };
+
+  const cartItems = Object.values(cart);
+  const cartTotal = cartItems.reduce((sum, item) => sum + (item.product.price * item.quantity), 0);
+  const cartCount = cartItems.reduce((sum, item) => sum + item.quantity, 0);
+  const canCheckout = minOrderValue === 0 || cartTotal >= minOrderValue;
+
+  const handleCheckout = async () => {
+    if (!canCheckout) {
+      toast.error(`Minimum order value is ₹${minOrderValue}`);
+      return;
+    }
+
+    setIsOrdering(true);
+    try {
+      await axios.post(`${API}/orders`, {
+        items: cartItems.map(item => ({
+          product_id: item.product.id,
+          quantity: item.quantity
+        })),
+        with_booking: false,
+        notes: ''
+      }, {
+        headers: getAuthHeaders()
+      });
+      
+      setCart({});
+      setOrderSuccess(true);
+    } catch (error) {
+      console.error('Order error:', error);
+      toast.error(error.response?.data?.detail || 'Failed to place order');
+    }
+    setIsOrdering(false);
   };
 
   if (isLoading) {
@@ -95,6 +187,20 @@ const ShopPage = () => {
             </div>
             <h1 className="font-heading text-xl font-bold text-slate-900">Shop</h1>
           </div>
+          {/* Cart Button */}
+          <Button
+            data-testid="cart-btn"
+            onClick={() => setCartOpen(true)}
+            variant="outline"
+            className="relative rounded-full"
+          >
+            <ShoppingCart className="w-5 h-5" />
+            {cartCount > 0 && (
+              <span className="absolute -top-2 -right-2 bg-emerald-600 text-white text-xs w-5 h-5 rounded-full flex items-center justify-center">
+                {cartCount}
+              </span>
+            )}
+          </Button>
         </div>
       </header>
 
@@ -139,7 +245,7 @@ const ShopPage = () => {
                 <div className="aspect-square bg-slate-100 flex items-center justify-center overflow-hidden">
                   {product.image_url ? (
                     <img 
-                      src={product.image_url} 
+                      src={product.image_url.startsWith('/api') ? `${process.env.REACT_APP_BACKEND_URL}${product.image_url}` : product.image_url} 
                       alt={product.name}
                       className="w-full h-full object-cover"
                     />
@@ -156,34 +262,182 @@ const ShopPage = () => {
                   <div className="flex items-center justify-between mt-3">
                     <p className="font-bold text-emerald-600 text-lg">₹{product.price}</p>
                     {product.stock > 0 ? (
-                      <span className="text-xs text-emerald-600">In Stock</span>
+                      <span className="text-xs text-emerald-600">In Stock ({product.stock})</span>
                     ) : (
                       <span className="text-xs text-red-500">Out of Stock</span>
                     )}
                   </div>
                   
-                  <Button
-                    data-testid={`buy-${product.id}-btn`}
-                    onClick={() => handleBuyNow(product)}
-                    disabled={product.stock === 0}
-                    className="w-full mt-3 bg-emerald-600 hover:bg-emerald-700 rounded-lg"
-                    size="sm"
-                  >
-                    <MessageSquare className="w-4 h-4 mr-2" /> Buy via WhatsApp
-                  </Button>
+                  {cart[product.id] ? (
+                    <div className="flex items-center justify-between mt-3 bg-emerald-50 rounded-lg p-2">
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => updateQuantity(product.id, -1)}
+                        className="h-8 w-8 p-0"
+                      >
+                        <Minus className="w-4 h-4" />
+                      </Button>
+                      <span className="font-medium text-emerald-700">{cart[product.id].quantity}</span>
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => updateQuantity(product.id, 1)}
+                        className="h-8 w-8 p-0"
+                      >
+                        <Plus className="w-4 h-4" />
+                      </Button>
+                    </div>
+                  ) : (
+                    <Button
+                      data-testid={`add-${product.id}-btn`}
+                      onClick={() => addToCart(product)}
+                      disabled={product.stock === 0}
+                      className="w-full mt-3 bg-emerald-600 hover:bg-emerald-700 rounded-lg"
+                      size="sm"
+                    >
+                      <Plus className="w-4 h-4 mr-2" /> Add to Cart
+                    </Button>
+                  )}
                 </div>
               </motion.div>
             ))}
           </div>
         )}
 
-        {/* Info Note */}
-        <div className="mt-8 p-4 bg-sky-50 rounded-xl border border-sky-100">
-          <p className="text-sm text-sky-700 text-center">
-            💬 All purchases are made via WhatsApp. Click "Buy" to send a message directly to us!
-          </p>
-        </div>
+        {/* Min Order Note */}
+        {minOrderValue > 0 && (
+          <div className="mt-8 p-4 bg-amber-50 rounded-xl border border-amber-100">
+            <p className="text-sm text-amber-700 text-center">
+              ⚠️ Minimum order value for product-only orders: <strong>₹{minOrderValue}</strong>
+            </p>
+          </div>
+        )}
       </div>
+
+      {/* Cart Dialog */}
+      <Dialog open={cartOpen} onOpenChange={setCartOpen}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Your Cart</DialogTitle>
+            <DialogDescription>
+              {cartItems.length === 0 ? 'Your cart is empty' : `${cartCount} item(s) in cart`}
+            </DialogDescription>
+          </DialogHeader>
+          
+          {cartItems.length > 0 ? (
+            <div className="space-y-4 py-4 max-h-64 overflow-y-auto">
+              {cartItems.map((item) => (
+                <div key={item.product.id} className="flex items-center gap-3 p-3 bg-slate-50 rounded-lg">
+                  <div className="w-12 h-12 bg-slate-200 rounded-lg flex items-center justify-center overflow-hidden flex-shrink-0">
+                    {item.product.image_url ? (
+                      <img 
+                        src={item.product.image_url.startsWith('/api') ? `${process.env.REACT_APP_BACKEND_URL}${item.product.image_url}` : item.product.image_url}
+                        alt={item.product.name}
+                        className="w-full h-full object-cover"
+                      />
+                    ) : (
+                      <Image className="w-6 h-6 text-slate-400" />
+                    )}
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <p className="font-medium text-slate-900 text-sm truncate">{item.product.name}</p>
+                    <p className="text-emerald-600 font-medium">₹{item.product.price} × {item.quantity}</p>
+                  </div>
+                  <div className="flex items-center gap-1">
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => updateQuantity(item.product.id, -1)}
+                      className="h-7 w-7 p-0"
+                    >
+                      <Minus className="w-3 h-3" />
+                    </Button>
+                    <span className="w-6 text-center text-sm">{item.quantity}</span>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => updateQuantity(item.product.id, 1)}
+                      className="h-7 w-7 p-0"
+                    >
+                      <Plus className="w-3 h-3" />
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => removeFromCart(item.product.id)}
+                      className="h-7 w-7 p-0 text-red-500"
+                    >
+                      <Trash2 className="w-3 h-3" />
+                    </Button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          ) : (
+            <div className="py-8 text-center text-slate-500">
+              <ShoppingCart className="w-12 h-12 mx-auto text-slate-300 mb-2" />
+              <p>Add some products to get started</p>
+            </div>
+          )}
+          
+          {cartItems.length > 0 && (
+            <>
+              <div className="border-t border-slate-200 pt-4">
+                <div className="flex justify-between items-center mb-2">
+                  <span className="font-medium text-slate-700">Subtotal</span>
+                  <span className="font-bold text-lg">₹{cartTotal}</span>
+                </div>
+                {!canCheckout && (
+                  <p className="text-sm text-red-500 mb-2">
+                    Add ₹{minOrderValue - cartTotal} more to meet minimum order value
+                  </p>
+                )}
+              </div>
+              
+              <DialogFooter>
+                <Button variant="outline" onClick={() => setCartOpen(false)}>
+                  Continue Shopping
+                </Button>
+                <Button
+                  data-testid="checkout-btn"
+                  onClick={handleCheckout}
+                  disabled={isOrdering || !canCheckout}
+                  className="bg-emerald-600 hover:bg-emerald-700"
+                >
+                  {isOrdering ? 'Placing Order...' : 'Place Order'}
+                </Button>
+              </DialogFooter>
+            </>
+          )}
+        </DialogContent>
+      </Dialog>
+
+      {/* Order Success Dialog */}
+      <Dialog open={orderSuccess} onOpenChange={setOrderSuccess}>
+        <DialogContent className="sm:max-w-md">
+          <div className="text-center py-8">
+            <div className="w-16 h-16 bg-emerald-100 rounded-full flex items-center justify-center mx-auto mb-4">
+              <Check className="w-8 h-8 text-emerald-600" />
+            </div>
+            <h2 className="text-xl font-semibold text-slate-900 mb-2">Order Placed!</h2>
+            <p className="text-slate-500">
+              Your order has been placed successfully. We'll notify you when it's ready.
+            </p>
+          </div>
+          <DialogFooter>
+            <Button
+              onClick={() => {
+                setOrderSuccess(false);
+                setCartOpen(false);
+              }}
+              className="w-full bg-emerald-600 hover:bg-emerald-700"
+            >
+              Continue Shopping
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 };
