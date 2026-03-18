@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '@/context/AuthContext';
 import { Button } from '@/components/ui/button';
@@ -42,6 +42,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import axios from 'axios';
 
 const API = `${process.env.REACT_APP_BACKEND_URL}/api`;
+const WS_URL = process.env.REACT_APP_BACKEND_URL?.replace('https://', 'wss://').replace('http://', 'ws://');
 
 // Map day names to day numbers (0 = Sunday, 1 = Monday, etc.)
 const DAY_NAME_TO_NUMBER = {
@@ -58,6 +59,8 @@ const BookServicePage = () => {
   const { getAuthHeaders } = useAuth();
   const navigate = useNavigate();
   const [activeTab, setActiveTab] = useState('book');
+  const wsRef = useRef(null);
+  const [isRefreshing, setIsRefreshing] = useState(false);
   const [step, setStep] = useState(1);
   const [serviceType, setServiceType] = useState('');
   const [tankSize, setTankSize] = useState('');
