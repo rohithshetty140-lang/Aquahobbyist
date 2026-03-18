@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '@/context/AuthContext';
 import { Button } from '@/components/ui/button';
@@ -22,7 +22,9 @@ import {
   Edit,
   Trash2,
   Save,
-  Image
+  Image,
+  Upload,
+  Camera
 } from 'lucide-react';
 import { motion } from 'framer-motion';
 import axios from 'axios';
@@ -34,11 +36,14 @@ const AdminProductsPage = () => {
   const navigate = useNavigate();
   const [isLoading, setIsLoading] = useState(true);
   const [products, setProducts] = useState([]);
+  const fileInputRef = useRef(null);
+  const cameraInputRef = useRef(null);
   
   // Dialog state
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editingProduct, setEditingProduct] = useState(null);
   const [isSaving, setIsSaving] = useState(false);
+  const [isUploading, setIsUploading] = useState(false);
   
   // Form state
   const [name, setName] = useState('');
@@ -46,6 +51,7 @@ const AdminProductsPage = () => {
   const [price, setPrice] = useState('');
   const [category, setCategory] = useState('General');
   const [imageUrl, setImageUrl] = useState('');
+  const [imagePreview, setImagePreview] = useState('');
   const [stock, setStock] = useState('');
   const [isActive, setIsActive] = useState(true);
   
