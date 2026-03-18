@@ -9,7 +9,7 @@ from pathlib import Path
 from pydantic import BaseModel, Field
 from typing import List, Optional
 import uuid
-from datetime import datetime, timezone
+from datetime import datetime, timezone, timedelta
 import jwt
 from emergentintegrations.llm.chat import LlmChat, UserMessage
 
@@ -24,7 +24,6 @@ db = client[os.environ['DB_NAME']]
 # JWT config
 JWT_SECRET = os.environ.get('JWT_SECRET', 'aquahobbyist_secret')
 JWT_ALGORITHM = "HS256"
-ADMIN_PHONE = os.environ.get('ADMIN_PHONE', '9999999999')
 EMERGENT_LLM_KEY = os.environ.get('EMERGENT_LLM_KEY', '')
 
 # Create the main app
@@ -35,6 +34,26 @@ security = HTTPBearer()
 # Logging
 logging.basicConfig(level=logging.INFO, format='%(asctime)s - %(name)s - %(levelname)s - %(message)s')
 logger = logging.getLogger(__name__)
+
+# ============== DYNAMIC CONFIG HELPERS ==============
+async def get_app_config():
+    """Get app configuration from database"""
+    config = await db.settings.find_one({"type": "app_config"}, {"_id": 0})
+    if not config:
+        # Default config
+        return {
+            "admin_phone": "9221802706",
+            "ai_enabled": True,
+            "ai_daily_limit": 3,
+            "reschedule_restriction_enabled": False,
+            "reschedule_restriction_hours": 24
+        }
+    return config
+
+async def is_admin_phone(phone: str) -> bool:
+    """Check if phone is admin phone (from database config)"""
+    config = await get_app_config()
+    return phone == config.get("admin_phone", "9221802706")
 
 # ============== MODELS ==============
 class UserCreate(BaseModel):
