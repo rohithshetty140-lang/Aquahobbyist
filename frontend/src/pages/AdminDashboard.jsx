@@ -317,7 +317,7 @@ const AdminDashboard = () => {
             </Button>
             <Button
               data-testid="settings-btn"
-              onClick={() => navigate('/admin/settings')}}
+              onClick={() => navigate('/admin/settings')}
               variant="outline"
               className="rounded-full"
             >
