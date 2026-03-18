@@ -73,6 +73,16 @@ const HomePage = () => {
       featured: true
     },
     {
+      id: 'shop',
+      title: 'Shop',
+      description: 'Browse aquarium products',
+      icon: ShoppingBag,
+      color: 'bg-purple-600',
+      shadowColor: 'shadow-purple-600/30',
+      path: '/shop',
+      featured: false
+    },
+    {
       id: 'ai',
       title: 'Ask AI',
       description: 'Get fish care guidance',
@@ -90,16 +100,6 @@ const HomePage = () => {
       color: 'bg-amber-500',
       shadowColor: 'shadow-amber-500/30',
       path: '/address',
-      featured: false
-    },
-    {
-      id: 'shop',
-      title: 'Shop',
-      description: 'Browse aquarium products',
-      icon: ShoppingBag,
-      color: 'bg-purple-600',
-      shadowColor: 'shadow-purple-600/30',
-      path: '/shop',
       featured: false
     }
   ];
