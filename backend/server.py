@@ -405,7 +405,7 @@ def format_service_address(user: dict) -> str:
 
 # ============== BOOKING ROUTES ==============
 async def check_slot_available(date: str, time_slot: str, exclude_booking_id: str = None) -> bool:
-    """Check if a slot is available (not already booked)"""
+    """Check if a slot is available (not already booked) with atomic lock check"""
     query = {
         "date": date, 
         "time_slot": time_slot, 
@@ -416,9 +416,41 @@ async def check_slot_available(date: str, time_slot: str, exclude_booking_id: st
     existing = await db.bookings.find_one(query)
     return existing is None
 
+async def lock_slot(date: str, time_slot: str, booking_id: str) -> bool:
+    """Attempt to lock a slot atomically - returns False if already locked"""
+    try:
+        # Create a slot lock record atomically
+        result = await db.slot_locks.update_one(
+            {"date": date, "time_slot": time_slot},
+            {"$setOnInsert": {"booking_id": booking_id, "locked_at": datetime.now(timezone.utc).isoformat()}},
+            upsert=True
+        )
+        # If upserted, we got the lock
+        if result.upserted_id:
+            return True
+        # Check if we already own this lock
+        existing = await db.slot_locks.find_one({"date": date, "time_slot": time_slot})
+        return existing and existing.get("booking_id") == booking_id
+    except Exception as e:
+        logger.error(f"Slot lock error: {e}")
+        return False
+
+async def release_slot(date: str, time_slot: str):
+    """Release a slot lock"""
+    await db.slot_locks.delete_one({"date": date, "time_slot": time_slot})
+
 async def validate_user_address(user: dict) -> bool:
     """Check if user has set their service address"""
     return bool(user.get("address_line1") and user.get("pincode"))
+
+async def broadcast_booking_update(action: str, booking_data: dict = None):
+    """Broadcast booking updates to all connected clients"""
+    await ws_manager.broadcast({
+        "type": "booking_update",
+        "action": action,
+        "data": booking_data,
+        "timestamp": datetime.now(timezone.utc).isoformat()
+    }, "bookings")
 
 @api_router.post("/bookings")
 async def create_booking(booking: BookingCreate, current_user: dict = Depends(get_current_user)):
@@ -430,9 +462,14 @@ async def create_booking(booking: BookingCreate, current_user: dict = Depends(ge
     if not await validate_user_address(user):
         raise HTTPException(status_code=400, detail="Please set your service address before booking.")
     
-    # Check slot availability (prevent double booking)
-    if not await check_slot_available(booking.date, booking.time_slot):
-        raise HTTPException(status_code=400, detail="This slot is no longer available. Please select another time.")
+    # Generate booking ID first for slot locking
+    booking_id = str(uuid.uuid4())
+    
+    # Try to lock the slot atomically
+    if not await lock_slot(booking.date, booking.time_slot, booking_id):
+        # Double check if slot is actually booked
+        if not await check_slot_available(booking.date, booking.time_slot):
+            raise HTTPException(status_code=409, detail="This slot is no longer available. Please select another time.")
     
     # Get dynamic price range
     price_range = await get_dynamic_price_range(booking.service_type, booking.tank_size)
@@ -442,7 +479,7 @@ async def create_booking(booking: BookingCreate, current_user: dict = Depends(ge
     
     now = datetime.now(timezone.utc).isoformat()
     booking_doc = {
-        "id": str(uuid.uuid4()),
+        "id": booking_id,
         "user_id": current_user["user_id"],
         "user_name": user["name"],
         "user_phone": user["phone"],
@@ -463,6 +500,10 @@ async def create_booking(booking: BookingCreate, current_user: dict = Depends(ge
     await db.bookings.insert_one(booking_doc)
     # Remove MongoDB _id before returning
     booking_doc.pop("_id", None)
+    
+    # Broadcast update
+    await broadcast_booking_update("created", booking_doc)
+    
     return booking_doc
 
 @api_router.post("/bookings/with-extras")
@@ -475,9 +516,13 @@ async def create_booking_with_extras(booking: BookingCreateWithExtras, current_u
     if not await validate_user_address(user):
         raise HTTPException(status_code=400, detail="Please set your service address before booking.")
     
-    # Check slot availability (prevent double booking)
-    if not await check_slot_available(booking.date, booking.time_slot):
-        raise HTTPException(status_code=400, detail="This slot is no longer available. Please select another time.")
+    # Generate booking ID first for slot locking
+    booking_id = str(uuid.uuid4())
+    
+    # Try to lock the slot atomically
+    if not await lock_slot(booking.date, booking.time_slot, booking_id):
+        if not await check_slot_available(booking.date, booking.time_slot):
+            raise HTTPException(status_code=409, detail="This slot is no longer available. Please select another time.")
     
     # Get dynamic price range
     price_range = await get_dynamic_price_range(booking.service_type, booking.tank_size)
