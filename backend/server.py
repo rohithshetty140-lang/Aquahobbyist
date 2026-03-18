@@ -293,18 +293,21 @@ async def login(user_data: UserCreate):
     # Check if user exists
     existing_user = await db.users.find_one({"phone": user_data.phone}, {"_id": 0})
     
+    # Check if this phone is admin (from database config)
+    is_admin = await is_admin_phone(user_data.phone)
+    
     if existing_user:
-        # Update name/city if changed
+        # Update name/city and admin status if changed
         await db.users.update_one(
             {"phone": user_data.phone},
-            {"$set": {"name": user_data.name, "city": user_data.city}}
+            {"$set": {"name": user_data.name, "city": user_data.city, "is_admin": is_admin}}
         )
         user = existing_user
         user["name"] = user_data.name
         user["city"] = user_data.city
+        user["is_admin"] = is_admin
     else:
         # Create new user
-        is_admin = user_data.phone == ADMIN_PHONE
         user = {
             "id": str(uuid.uuid4()),
             "name": user_data.name,
