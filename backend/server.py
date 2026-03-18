@@ -1527,6 +1527,183 @@ async def set_final_price(booking_id: str, price_update: FinalPriceUpdate, curre
     result.pop("_id", None)
     return result
 
+# ============== WEBSOCKET ENDPOINTS ==============
+@app.websocket("/ws/bookings")
+async def websocket_bookings(websocket: WebSocket):
+    await ws_manager.connect(websocket, "bookings")
+    try:
+        while True:
+            # Keep connection alive, listen for pings
+            data = await websocket.receive_text()
+            if data == "ping":
+                await websocket.send_text("pong")
+    except WebSocketDisconnect:
+        ws_manager.disconnect(websocket, "bookings")
+    except Exception as e:
+        logger.error(f"WebSocket error: {e}")
+        ws_manager.disconnect(websocket, "bookings")
+
+# ============== IMAGE UPLOAD ==============
+@api_router.post("/upload/image")
+async def upload_image(file: UploadFile = File(...), current_user: dict = Depends(get_admin_user)):
+    """Upload an image and return its URL"""
+    if not file.content_type.startswith("image/"):
+        raise HTTPException(status_code=400, detail="File must be an image")
+    
+    # Generate unique filename
+    ext = file.filename.split(".")[-1] if "." in file.filename else "jpg"
+    filename = f"{uuid.uuid4()}.{ext}"
+    filepath = UPLOAD_DIR / filename
+    
+    # Save file
+    content = await file.read()
+    with open(filepath, "wb") as f:
+        f.write(content)
+    
+    # Return relative URL
+    return {"url": f"/api/uploads/{filename}", "filename": filename}
+
+@api_router.get("/uploads/{filename}")
+async def get_uploaded_file(filename: str):
+    """Serve uploaded files"""
+    from fastapi.responses import FileResponse
+    filepath = UPLOAD_DIR / filename
+    if not filepath.exists():
+        raise HTTPException(status_code=404, detail="File not found")
+    return FileResponse(filepath)
+
+# ============== PRODUCT ORDERS ==============
+class CartItem(BaseModel):
+    product_id: str
+    quantity: int = 1
+
+class ProductOrderCreate(BaseModel):
+    items: List[CartItem]
+    with_booking: bool = False
+    booking_id: Optional[str] = None
+    delivery_address: Optional[str] = None
+    notes: Optional[str] = ""
+
+@api_router.post("/orders")
+async def create_product_order(order: ProductOrderCreate, current_user: dict = Depends(get_current_user)):
+    """Create a product order"""
+    user = await db.users.find_one({"id": current_user["user_id"]}, {"_id": 0})
+    if not user:
+        raise HTTPException(status_code=404, detail="User not found")
+    
+    # Get products and calculate total
+    items_with_details = []
+    total = 0
+    
+    for item in order.items:
+        product = await db.products.find_one({"id": item.product_id, "is_active": True}, {"_id": 0})
+        if not product:
+            raise HTTPException(status_code=404, detail=f"Product not found: {item.product_id}")
+        if product.get("stock", 0) < item.quantity:
+            raise HTTPException(status_code=400, detail=f"Insufficient stock for {product['name']}")
+        
+        item_total = product["price"] * item.quantity
+        total += item_total
+        items_with_details.append({
+            "product_id": item.product_id,
+            "name": product["name"],
+            "price": product["price"],
+            "quantity": item.quantity,
+            "subtotal": item_total
+        })
+    
+    # Check minimum order value for product-only orders
+    if not order.with_booking and not order.booking_id:
+        config = await get_app_config()
+        min_order = config.get("min_product_order_value", 500)
+        if total < min_order:
+            raise HTTPException(
+                status_code=400, 
+                detail=f"Minimum order value is ₹{min_order} for product-only orders. Your cart: ₹{total}"
+            )
+    
+    # Get delivery address
+    delivery_address = order.delivery_address or format_service_address(user)
+    if not delivery_address:
+        raise HTTPException(status_code=400, detail="Please set your delivery address")
+    
+    now = datetime.now(timezone.utc).isoformat()
+    order_doc = {
+        "id": str(uuid.uuid4()),
+        "user_id": current_user["user_id"],
+        "user_name": user["name"],
+        "user_phone": user["phone"],
+        "items": items_with_details,
+        "total": total,
+        "delivery_address": delivery_address,
+        "with_booking": order.with_booking,
+        "booking_id": order.booking_id,
+        "notes": order.notes or "",
+        "status": "pending",
+        "created_at": now,
+        "updated_at": now
+    }
+    
+    await db.product_orders.insert_one(order_doc)
+    
+    # Update product stock
+    for item in order.items:
+        await db.products.update_one(
+            {"id": item.product_id},
+            {"$inc": {"stock": -item.quantity}}
+        )
+    
+    order_doc.pop("_id", None)
+    return order_doc
+
+@api_router.get("/orders")
+async def get_my_orders(current_user: dict = Depends(get_current_user)):
+    """Get user's product orders"""
+    orders = await db.product_orders.find(
+        {"user_id": current_user["user_id"]},
+        {"_id": 0}
+    ).sort("created_at", -1).to_list(100)
+    return orders
+
+@api_router.get("/admin/orders")
+async def get_all_orders(current_user: dict = Depends(get_admin_user)):
+    """Get all product orders (admin)"""
+    orders = await db.product_orders.find({}, {"_id": 0}).sort("created_at", -1).to_list(500)
+    return orders
+
+@api_router.patch("/admin/orders/{order_id}")
+async def update_order_status(order_id: str, status: str, current_user: dict = Depends(get_admin_user)):
+    """Update product order status"""
+    if status not in ["pending", "confirmed", "shipped", "delivered", "cancelled"]:
+        raise HTTPException(status_code=400, detail="Invalid status")
+    
+    result = await db.product_orders.find_one_and_update(
+        {"id": order_id},
+        {"$set": {"status": status, "updated_at": datetime.now(timezone.utc).isoformat()}},
+        return_document=True
+    )
+    if not result:
+        raise HTTPException(status_code=404, detail="Order not found")
+    
+    # If cancelled, restore stock
+    if status == "cancelled":
+        for item in result.get("items", []):
+            await db.products.update_one(
+                {"id": item["product_id"]},
+                {"$inc": {"stock": item["quantity"]}}
+            )
+    
+    result.pop("_id", None)
+    return result
+
+@api_router.get("/config/public")
+async def get_public_config():
+    """Get public app configuration"""
+    config = await get_app_config()
+    return {
+        "min_product_order_value": config.get("min_product_order_value", 500)
+    }
+
 # Include router and middleware
 app.include_router(api_router)
 
