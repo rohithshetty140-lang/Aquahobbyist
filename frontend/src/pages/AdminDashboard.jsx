@@ -67,19 +67,75 @@ const AdminDashboard = () => {
 
   useEffect(() => {
     fetchData();
+    
+    // Set up WebSocket connection for real-time updates
+    const connectWebSocket = () => {
+      if (WS_URL) {
+        try {
+          wsRef.current = new WebSocket(`${WS_URL}/ws/bookings`);
+          
+          wsRef.current.onopen = () => {
+            console.log('Admin WebSocket connected');
+          };
+          
+          wsRef.current.onmessage = (event) => {
+            const data = JSON.parse(event.data);
+            if (data.type === 'booking_update') {
+              // Refresh data on any update
+              fetchData();
+              toast.info('Bookings updated');
+            }
+          };
+          
+          wsRef.current.onclose = () => {
+            console.log('Admin WebSocket disconnected, reconnecting...');
+            setTimeout(connectWebSocket, 3000);
+          };
+          
+          wsRef.current.onerror = (error) => {
+            console.error('Admin WebSocket error:', error);
+          };
+        } catch (e) {
+          console.error('Admin WebSocket connection error:', e);
+        }
+      }
+    };
+    
+    connectWebSocket();
+    
+    // Auto-refresh every 10 seconds
+    const refreshInterval = setInterval(() => {
+      fetchData();
+    }, 10000);
+    
+    return () => {
+      clearInterval(refreshInterval);
+      if (wsRef.current) {
+        wsRef.current.close();
+      }
+    };
   }, []);
+
+  const handleManualRefresh = async () => {
+    setIsRefreshing(true);
+    await fetchData();
+    setIsRefreshing(false);
+    toast.success('Data refreshed!');
+  };
 
   const fetchData = async () => {
     setIsLoading(true);
     try {
-      const [statsRes, bookingsRes, reviewsRes] = await Promise.all([
+      const [statsRes, bookingsRes, reviewsRes, ordersRes] = await Promise.all([
         axios.get(`${API}/admin/stats`, { headers: getAuthHeaders() }),
         axios.get(`${API}/admin/bookings`, { headers: getAuthHeaders() }),
-        axios.get(`${API}/admin/reviews`, { headers: getAuthHeaders() })
+        axios.get(`${API}/admin/reviews`, { headers: getAuthHeaders() }),
+        axios.get(`${API}/admin/orders`, { headers: getAuthHeaders() }).catch(() => ({ data: [] }))
       ]);
       setStats(statsRes.data);
       setBookings(bookingsRes.data);
       setReviews(reviewsRes.data);
+      setProductOrders(ordersRes.data);
     } catch (error) {
       console.error('Error fetching admin data:', error);
       toast.error('Failed to load admin data');
