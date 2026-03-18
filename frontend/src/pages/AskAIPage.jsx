@@ -167,10 +167,18 @@ const AskAIPage = () => {
           </div>
           {/* Usage Counter */}
           <div className="text-right">
-            <p className="text-xs text-slate-500">Questions today</p>
-            <p className={`text-sm font-semibold ${usage.remaining > 0 ? 'text-emerald-600' : 'text-amber-600'}`}>
-              {usage.remaining}/{usage.limit} left
-            </p>
+            {aiDisabled ? (
+              <p className="text-sm font-semibold text-red-500">AI Disabled</p>
+            ) : usage.unlimited ? (
+              <p className="text-sm font-semibold text-emerald-600">Unlimited</p>
+            ) : (
+              <>
+                <p className="text-xs text-slate-500">Questions today</p>
+                <p className={`text-sm font-semibold ${usage.remaining > 0 ? 'text-emerald-600' : 'text-amber-600'}`}>
+                  {usage.remaining}/{usage.limit} left
+                </p>
+              </>
+            )}
           </div>
         </div>
       </header>
