@@ -132,6 +132,7 @@ const BookServicePage = () => {
     fetchServicesAndExtras();
     fetchMyReviews();
     fetchSlotSettings();
+    fetchAmcPlans();
     
     // Set up WebSocket connection for real-time updates
     const connectWebSocket = () => {
@@ -148,6 +149,7 @@ const BookServicePage = () => {
             if (data.type === 'booking_update') {
               // Refresh bookings on any update
               fetchMyBookings();
+              fetchAmcPlans();
               // Refresh availability if on booking tab
               if (selectedDate) {
                 fetchAvailability(format(selectedDate, 'yyyy-MM-dd'));
@@ -174,6 +176,7 @@ const BookServicePage = () => {
     // Auto-refresh every 10 seconds
     const refreshInterval = setInterval(() => {
       fetchMyBookings();
+      fetchAmcPlans();
     }, 10000);
     
     return () => {
@@ -188,13 +191,52 @@ const BookServicePage = () => {
     setIsRefreshing(true);
     await Promise.all([
       fetchMyBookings(),
-      fetchSlotSettings()
+      fetchSlotSettings(),
+      fetchAmcPlans()
     ]);
     if (selectedDate) {
       await fetchAvailability(format(selectedDate, 'yyyy-MM-dd'));
     }
     setIsRefreshing(false);
     toast.success('Refreshed!');
+  };
+
+  const fetchAmcPlans = async () => {
+    setLoadingAmc(true);
+    try {
+      const response = await axios.get(`${API}/my-amc`, { headers: getAuthHeaders() });
+      setAmcPlans(response.data);
+    } catch (error) {
+      console.error('Error fetching AMC:', error);
+    }
+    setLoadingAmc(false);
+  };
+
+  const fetchAmcRescheduleSlots = async (date) => {
+    try {
+      const response = await axios.get(`${API}/availability?date=${date}`, { headers: getAuthHeaders() });
+      setAmcRescheduleSlots(response.data.available_slots || []);
+    } catch (error) {
+      setAmcRescheduleSlots([]);
+    }
+  };
+
+  const handleAmcReschedule = async () => {
+    if (!selectedAmcVisit || !amcRescheduleDate || !amcRescheduleTime) {
+      toast.error('Please select date and time');
+      return;
+    }
+    try {
+      await axios.patch(`${API}/amc-visits/${selectedAmcVisit.id}/reschedule`, {
+        new_date: format(amcRescheduleDate, 'yyyy-MM-dd'),
+        new_time: amcRescheduleTime
+      }, { headers: getAuthHeaders() });
+      toast.success('AMC visit rescheduled!');
+      setAmcRescheduleDialog(false);
+      fetchAmcPlans();
+    } catch (error) {
+      toast.error(error.response?.data?.detail || 'Failed to reschedule');
+    }
   };
 
   const fetchSlotSettings = async () => {
