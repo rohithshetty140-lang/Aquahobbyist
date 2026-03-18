@@ -91,6 +91,16 @@ const HomePage = () => {
       shadowColor: 'shadow-amber-500/30',
       path: '/address',
       featured: false
+    },
+    {
+      id: 'shop',
+      title: 'Shop',
+      description: 'Browse aquarium products',
+      icon: ShoppingBag,
+      color: 'bg-purple-600',
+      shadowColor: 'shadow-purple-600/30',
+      path: '/shop',
+      featured: false
     }
   ];
 
