@@ -555,7 +555,7 @@ async def create_booking_with_extras(booking: BookingCreateWithExtras, current_u
     
     now = datetime.now(timezone.utc).isoformat()
     booking_doc = {
-        "id": str(uuid.uuid4()),
+        "id": booking_id,
         "user_id": current_user["user_id"],
         "user_name": user["name"],
         "user_phone": user["phone"],
@@ -576,6 +576,10 @@ async def create_booking_with_extras(booking: BookingCreateWithExtras, current_u
     await db.bookings.insert_one(booking_doc)
     # Remove MongoDB _id before returning
     booking_doc.pop("_id", None)
+    
+    # Broadcast update
+    await broadcast_booking_update("created", booking_doc)
+    
     return booking_doc
 
 @api_router.get("/bookings", response_model=List[BookingResponse])
