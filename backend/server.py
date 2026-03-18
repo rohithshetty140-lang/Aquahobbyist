@@ -719,24 +719,50 @@ async def update_booking_status(
     update: BookingStatusUpdate, 
     current_user: dict = Depends(get_admin_user)
 ):
+    # Get the current booking
+    booking = await db.bookings.find_one({"id": booking_id}, {"_id": 0})
+    if not booking:
+        raise HTTPException(status_code=404, detail="Booking not found")
+    
     update_data = {
         "status": update.status,
         "updated_at": datetime.now(timezone.utc).isoformat()
     }
-    if update.reschedule_date:
+    
+    # Handle reschedule by admin
+    if update.reschedule_date and update.reschedule_time:
+        old_date = booking["date"]
+        old_time_slot = booking["time_slot"]
+        
+        # Lock new slot
+        if not await lock_slot(update.reschedule_date, update.reschedule_time, booking_id):
+            if not await check_slot_available(update.reschedule_date, update.reschedule_time, booking_id):
+                raise HTTPException(status_code=409, detail="This slot is no longer available.")
+        
+        # Release old slot
+        await release_slot(old_date, old_time_slot)
+        
         update_data["date"] = update.reschedule_date
-    if update.reschedule_time:
         update_data["time_slot"] = update.reschedule_time
+    
+    # Handle cancellation - release slot
+    if update.status in ["cancelled", "rejected"]:
+        await release_slot(booking["date"], booking["time_slot"])
+    
+    # Handle completion - release slot lock but keep booking
+    if update.status == "completed":
+        await release_slot(booking["date"], booking["time_slot"])
     
     result = await db.bookings.find_one_and_update(
         {"id": booking_id},
         {"$set": update_data},
         return_document=True
     )
-    if not result:
-        raise HTTPException(status_code=404, detail="Booking not found")
-    
     result.pop("_id", None)
+    
+    # Broadcast update
+    await broadcast_booking_update("status_changed", result)
+    
     return BookingResponse(**result)
 
 # ============== REVIEW ROUTES ==============
