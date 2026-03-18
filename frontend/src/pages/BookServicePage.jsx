@@ -956,6 +956,111 @@ const BookServicePage = () => {
             </div>
           </TabsContent>
 
+          {/* AMC Tab */}
+          <TabsContent value="amc" className="space-y-6">
+            {loadingAmc ? (
+              <div className="text-center py-12 text-slate-500">Loading AMC plans...</div>
+            ) : amcPlans.length === 0 ? (
+              <div className="text-center py-12">
+                <Star className="w-12 h-12 text-slate-300 mx-auto mb-4" />
+                <p className="text-slate-500 mb-2">No AMC Plans</p>
+                <p className="text-sm text-slate-400">Annual Maintenance Contract plans will appear here once assigned by the admin.</p>
+              </div>
+            ) : (
+              amcPlans.map((plan) => (
+                <motion.div
+                  key={plan.id}
+                  initial={{ opacity: 0, y: 10 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  data-testid={`amc-plan-${plan.id}`}
+                  className="bg-white/80 backdrop-blur-md border border-white/20 rounded-2xl p-5 shadow-sm"
+                >
+                  <div className="flex items-start justify-between gap-3 mb-3">
+                    <div>
+                      <h3 className="font-heading font-semibold text-slate-900 capitalize">{plan.plan_name} Plan</h3>
+                      <p className="text-sm text-slate-500">{plan.service_type} • {plan.tank_size} tank</p>
+                    </div>
+                    <Badge className={`${plan.status === 'active' ? 'bg-emerald-100 text-emerald-700' : plan.status === 'completed' ? 'bg-sky-100 text-sky-700' : 'bg-red-100 text-red-700'} capitalize`}>
+                      {plan.status}
+                    </Badge>
+                  </div>
+
+                  <div className="grid grid-cols-3 gap-3 mb-4">
+                    <div className="bg-slate-50 rounded-xl p-3 text-center">
+                      <p className="text-lg font-bold text-slate-900">{plan.total_visits}</p>
+                      <p className="text-xs text-slate-500">Total Visits</p>
+                    </div>
+                    <div className="bg-emerald-50 rounded-xl p-3 text-center">
+                      <p className="text-lg font-bold text-emerald-700">{plan.completed_visits || 0}</p>
+                      <p className="text-xs text-slate-500">Completed</p>
+                    </div>
+                    <div className="bg-sky-50 rounded-xl p-3 text-center">
+                      <p className="text-lg font-bold text-sky-700">{plan.total_visits - (plan.completed_visits || 0)}</p>
+                      <p className="text-xs text-slate-500">Remaining</p>
+                    </div>
+                  </div>
+
+                  {plan.next_visit && (
+                    <div className="bg-sky-50 rounded-xl p-3 border border-sky-100 mb-3">
+                      <p className="text-xs text-sky-600 font-medium mb-1">Next Visit</p>
+                      <div className="flex items-center justify-between">
+                        <div className="flex items-center gap-2 text-sm text-slate-700">
+                          <CalendarIcon className="w-4 h-4 text-sky-600" />
+                          <span className="font-medium">{plan.next_visit.date}</span>
+                          <span>at</span>
+                          <span className="font-medium">{plan.next_visit.time_slot}</span>
+                        </div>
+                        {getStatusBadge(plan.next_visit.status)}
+                      </div>
+                    </div>
+                  )}
+
+                  {/* All visits */}
+                  {plan.visits && plan.visits.length > 0 && (
+                    <div>
+                      <p className="text-sm font-medium text-slate-700 mb-2">All Visits</p>
+                      <div className="space-y-2 max-h-60 overflow-y-auto">
+                        {plan.visits.map((visit, idx) => (
+                          <div key={visit.id} className="flex items-center justify-between p-2 bg-slate-50 rounded-lg text-sm">
+                            <div className="flex items-center gap-2">
+                              {getStatusIcon(visit.status)}
+                              <span className="text-slate-600">Visit {visit.amc_visit_number || idx + 1}</span>
+                              <span className="text-slate-500">{visit.date} • {visit.time_slot}</span>
+                            </div>
+                            <div className="flex items-center gap-2">
+                              {getStatusBadge(visit.status)}
+                              {['confirmed', 'rescheduled'].includes(visit.status) && (
+                                <Button
+                                  size="sm"
+                                  variant="outline"
+                                  data-testid={`reschedule-amc-${visit.id}-btn`}
+                                  onClick={() => {
+                                    setSelectedAmcVisit(visit);
+                                    setAmcRescheduleDate(null);
+                                    setAmcRescheduleTime('');
+                                    setAmcRescheduleSlots([]);
+                                    setAmcRescheduleDialog(true);
+                                  }}
+                                  className="rounded-full h-7 text-xs"
+                                >
+                                  <RefreshCw className="w-3 h-3 mr-1" /> Reschedule
+                                </Button>
+                              )}
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  {plan.notes && (
+                    <p className="text-sm text-slate-500 mt-3 italic">Note: {plan.notes}</p>
+                  )}
+                </motion.div>
+              ))
+            )}
+          </TabsContent>
+
           {/* My Bookings Tab */}
           <TabsContent value="bookings" className="space-y-6">
             {/* Refresh Button */}
@@ -1312,6 +1417,70 @@ const BookServicePage = () => {
               className="bg-amber-500 hover:bg-amber-600"
             >
               {submittingReview ? 'Submitting...' : 'Submit Review'}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* AMC Reschedule Dialog */}
+      <Dialog open={amcRescheduleDialog} onOpenChange={setAmcRescheduleDialog}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Reschedule AMC Visit</DialogTitle>
+            <DialogDescription>
+              Select a new date and time for this AMC visit.
+            </DialogDescription>
+          </DialogHeader>
+          
+          <div className="space-y-4 py-4">
+            <div className="bg-slate-50 rounded-xl p-4">
+              <Calendar
+                mode="single"
+                selected={amcRescheduleDate}
+                onSelect={(date) => {
+                  setAmcRescheduleDate(date);
+                  setAmcRescheduleTime('');
+                  if (date) fetchAmcRescheduleSlots(format(date, 'yyyy-MM-dd'));
+                }}
+                disabled={isDateDisabled}
+                fromDate={new Date()}
+                toDate={addDays(new Date(), 60)}
+                className="mx-auto"
+              />
+            </div>
+            
+            {amcRescheduleDate && amcRescheduleSlots.length > 0 && (
+              <div>
+                <label className="text-sm font-medium text-slate-700 mb-2 block">
+                  Available Time Slots
+                </label>
+                <Select value={amcRescheduleTime} onValueChange={setAmcRescheduleTime}>
+                  <SelectTrigger data-testid="amc-reschedule-time-select">
+                    <SelectValue placeholder="Select time" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {amcRescheduleSlots.map((slot) => (
+                      <SelectItem key={slot} value={slot}>{slot}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            )}
+            
+            {amcRescheduleDate && amcRescheduleSlots.length === 0 && (
+              <p className="text-sm text-red-500 text-center">No slots available for this date</p>
+            )}
+          </div>
+          
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setAmcRescheduleDialog(false)}>Cancel</Button>
+            <Button
+              data-testid="confirm-amc-reschedule-btn"
+              onClick={handleAmcReschedule}
+              disabled={!amcRescheduleDate || !amcRescheduleTime}
+              className="bg-sky-600 hover:bg-sky-700"
+            >
+              Confirm Reschedule
             </Button>
           </DialogFooter>
         </DialogContent>

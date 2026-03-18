@@ -1,89 +1,98 @@
 <analysis>**original_problem_statement:**
-Build a very simple, clean, mobile-first application for an aquarium service business named AquaHobbyist in Thane.
+Build a simple, clean, mobile-first application for an aquarium service business, AquaHobbyist.
 
 **PRODUCT REQUIREMENTS:**
+The user has provided a comprehensive list of features and fixes in their recent messages, which have superseded the initial requirements. The key objectives are:
 - **Roles**: User (Customer) and Admin (Business Owner).
-- **User Flow**:
-    - Simple login (Name, Phone, City).
-    - Home screen with three options: Book Service, Ask AI, and Set Address for Service.
-    - **Book Service**: Select service (Setup/Maintenance), choose an available date/time, see an estimated price, and submit. Includes a My Bookings section to view past/upcoming bookings, reschedule/cancel, and submit reviews for Completed services.
-    - **Ask AI**: A text-based AI assistant (Aqua Intelligence™) for fish care guidance, limited to 3 questions per user per day. Includes an FAQ section to reduce AI usage.
-    - **Set Address**: Users can add, save, and edit their service address, which is auto-applied to bookings.
-- **Admin Flow**:
-    - **Dashboard**: View all bookings with full customer details (including address), and manage booking status (Accept, Reject, Reschedule).
-    - **Review Management**: Approve or reject customer reviews before they are published.
-    - **Services & Pricing**: Define services, set dynamic prices based on tank size, and add optional extra charges.
-    - **Slot Management**: A dedicated page to manage daily/weekly availability (e.g., block holidays, set working hours).
-- **Key Restrictions**: No in-app payments, no product selling, no vendor dashboards.
-- **UI/UX**: Minimalist, mobile-first, with a calm aquatic color palette. The login page should have an attractive background, and the home page should include social media links.
+- **Core Features**:
+    1.  **Homepage**: Reorder items to: Book Service, Shop, Ask AI, Set Address.
+    2.  **AMC System**: Allow admins to create Annual Maintenance Contracts (AMCs) and customers to view and manage their plans. AMC visits should integrate seamlessly into the main booking system.
+    3.  **Booking System**: Implement real-time updates using WebSockets to eliminate page reloads. Fix logic to ensure admins can manage rescheduled bookings correctly.
+    4.  **Slot Locking**: A critical backend mechanism to prevent double bookings by locking a slot atomically when a booking is created or rescheduled.
+    5.  **Upgraded Shop System**:
+        -   Admin: Add products with images (from camera/gallery), set stock, and define a minimum order value for product-only orders.
+        -   Customer: A modern UI with a product detail bottom sheet, a floating cart, and a direct in-app checkout flow, removing the previous WhatsApp dependency.
+    6.  **Combined Order Flow**: Support various checkout combinations (e.g., booking + products, AMC + products, products only).
+    7.  **UPI Payment System**: Allow the admin to upload a QR code and UPI ID. Customers can confirm payment manually, and the admin verifies it.
+    8.  **Order Visibility**: Customers must be able to see their service bookings, AMC plans, and product orders with their current status. Admins need a dashboard to view and manage product orders.
+- **Key UI/UX Goals**:
+    -   A flicker-free, premium-feeling UI with no full-page reloads.
+    -   Use of lazy loading for images and skeleton loaders for a faster perceived performance.
+    -   A sticky Save button in admin forms for better usability.
 
 **User's preferred language**: English
 
 **what currently exists?**
-A full-stack application (FastAPI backend, React frontend, MongoDB) is in place. Most of the core features for both user and admin roles have been implemented. This includes JWT-based authentication, service booking with dynamic pricing, user address management, an AI chat with cost-control measures, and admin panels for managing bookings, reviews, and pricing. The most recent updates added a new login page design, social media links on the home page, and the basic UI and backend routes for an admin slot management feature.
+A full-stack application with a FastAPI backend, React frontend, and MongoDB database. The application supports user/admin roles, JWT authentication, service booking, and an AI chat feature.
+
+In this session, the agent implemented several key features:
+1.  **Slot Management**: A full-featured system for admins to set working days and day-specific time slots, which is reflected in the customer's booking calendar. The double-booking issue was addressed by adding a  collection.
+2.  **Admin-Controlled Settings**: Admin can now configure the admin phone number, AI usage limits, and reschedule restrictions from a new Settings page.
+3.  **Product Store**: A basic product store was created, allowing admins to add products and customers to browse them.
+4.  **Real-Time Sync**: WebSockets were added to the backend and integrated into the Admin Dashboard and Customer Booking page for live updates.
+5.  **Shop Upgrade**: The backend was significantly enhanced to support a full shopping cart, checkout flow, and product image uploads. The frontend  was completely rewritten to support a modern UI with a bottom sheet modal for product details.
+6.  **AMC & UPI Backend**: The backend  was updated to include endpoints and data models for the AMC system and UPI payments.
+
+The application is currently in a transitional state, with major backend changes implemented but the corresponding frontend work is still in progress.
 
 **Last working item**:
-- **Last item agent was working:** The agent was implementing three UI/UX enhancements requested by the user:
-    1.  An attractive login page with an underwater background image.
-    2.  Social media icons (WhatsApp, Instagram) on the user's home page.
-    3.  A new Slot Management section for the admin to control service availability.
+- **Last item agent was working:** The agent was in the middle of a comprehensive upgrade, specifically integrating the new **AMC (Annual Maintenance Contract) system** into the user-facing . The agent had added the AMC Plan tab and was in the process of adding the state and data fetching logic.
 - **Status:** IN PROGRESS
 - **Agent Testing Done:** N
 - **Which testing method agent to use?** both
 - **User Testing Done:** N
 
 **All Pending/In progress Issue list**:
-- **Issue 1 (P0):** The Admin Slot Management feature is incomplete. The user's booking calendar does not yet use the availability set by the admin.
+- **Issue 1 (P0):** The **Shop/Orders UI is incomplete**. While the backend supports creating product orders, there is no interface for the admin to view/manage these orders or for the customer to see their order history.
+- **Issue 2 (P1):** The **AMC frontend is incomplete**. The agent started adding the AMC tab to the  but has not created the admin-side AMC management page or fully integrated the customer view.
+- **Issue 3 (P1):** The **UPI Payment frontend is missing**. The backend has endpoints, but there is no UI for the admin to upload QR details or for the customer to see the payment screen at checkout.
+- **Issue 4 (P2):** Frontend performance and UX improvements like **lazy loading and skeleton loaders** have been requested but not yet implemented across the app.
 
 **Issues Detail:**
-- **Issue 1:** Complete Admin Slot Management Feature
-    - **Attempted fixes:** The agent created the frontend page () and added backend endpoints (, ). However, the agent did not connect the user-facing booking calendar to these endpoints.
+- **Issue 1:** Product Order Visibility
+    - **Attempted fixes:** The agent created the backend  collection and API endpoints. The user pointed out that the orders were not visible anywhere. The agent acknowledged this but was interrupted by the larger feature request before a fix could be implemented.
     - **Next debug checklist:**
-        1.  In , implement the logic to fetch existing slots, and to add/remove blocked slots by calling the  endpoint.
-        2.  In , modify the  hook that fetches available time slots. It currently calls , which needs to be updated to respect the admin-defined blocked slots.
-        3.  The calendar component within  needs to be configured to disable dates and times returned as unavailable from the backend.
-    - **Why fix this issue and what will be achieved with the fix?** This will complete the feature requested by the user, allowing the admin to control their work schedule and preventing users from booking on unavailable days/times.
-    - **Status:** IN PROGRESS
+        1.  Create a new Product Orders section/page in .
+        2.  Fetch data from the  endpoint.
+        3.  Display orders and allow the admin to update their status (e.g., Pending -> Confirmed -> Shipped).
+        4.  Create a My Orders section in  or a new page for customers to view their order history.
+    - **Why fix this issue and what will be achieved with the fix?** This is critical for the shop to be functional. Admins need to be able to see and process incoming orders.
+    - **Status:** NOT STARTED
     - **Is recurring issue?** N
     - **Should Test frontend/backend/both after fix?** both
-    - **Blocked on other issue:** None
 
 **In progress Task List**:
-- **Task 1:** Integrate Admin Slot Management with User Booking Flow
-    - **Where to resume:** .
-    - **What will be achieved with this?** The user booking calendar will accurately reflect the admin's availability, disabling dates and times that the admin has blocked off.
+- **Task 1:** Complete the Comprehensive System Upgrade
+    - **Where to resume:** Continue implementing the frontend for the major features requested by the user. The immediate next step is to finish the AMC integration in  and then create the corresponding admin management page.
+    - **What will be achieved with this?** This will complete the large set of features requested by the user, including the AMC system, the full-featured shop with UPI payments, and real-time updates.
     - **Status:** IN PROGRESS
     - **Should Test frontend/backend/both after fix?** both
     - **Blocked on something:** None
 
 **Upcoming and Future Tasks**
 - **Upcoming Tasks:**
-    - **Task 1 (P2):** Propose and Implement Data Retention Policies. The user previously asked about data storage. The agent should follow up and offer to implement policies like:
-        - Auto-deleting AI chat history after 30 days.
-        - Archiving completed bookings older than 6 months.
-        - Adding user data export/delete options for compliance.
-
+    - **P0:** Create Admin page for AMC Management.
+    - **P0:** Create UI for the UPI Payment flow (admin setup and customer checkout).
+    - **P1:** Implement lazy loading for images and skeleton loaders to improve UX.
+    - **P1:** Make the Admin UI fully responsive and fix the Save button to be sticky.
 - **Future Tasks:**
     - Add push notifications or email/SMS confirmations for booking status changes.
     - Add a map/location pin integration for service addresses in the admin dashboard.
-    - Add validation to prevent users from making a booking if they haven't set a service address.
+    - Implement data retention policies (e.g., auto-deleting old chat history).
 
 **Completed work in this session**
-- Full application scaffolding (FastAPI, React, MongoDB).
 - **Features Implemented:**
-  - User/Admin authentication ().
-  - Dynamic Service & Pricing Management for Admin ().
-  - User Booking Flow with My Bookings section ().
-  - User Address Management ().
-  - Review system tied to completed bookings ().
-  - AI Chat with daily limits, FAQ, and caching ().
-  - Enhanced Login Page UI ().
-  - Social media links on Home Page ().
-- **Bug Fixes:**
-  - Resolved an issue where the review submission status was not persisting correctly after logout.
+  - **Day-wise Slot Management:** Admins can set different working hours for each day of the week.
+  - **Export to Excel:** Admin can download booking data as a CSV file.
+  - **Admin-Controlled Settings:** A new settings page allows the admin to configure the AI assistant, reschedule restrictions, and minimum product order value.
+  - **Mandatory Address Validation:** Backend now prevents booking/rescheduling if a user's address is not set.
+  - **Real-time Booking Sync (Backend):** Implemented WebSockets to broadcast booking updates.
+  - **Upgraded Shop (Backend + Partial Frontend):** The backend now supports a full cart, checkout, and image uploads. The frontend  has been redesigned with a bottom sheet modal.
+  - **AMC & UPI System (Backend):** The backend now has data models and API endpoints to support AMCs and UPI payments.
+  - **Homepage UI Order:** The order of buttons on the homepage was updated as requested.
 
 **Earlier issues found/mentioned but not fixed**
-- None.
+- **Issue 1:** The social media links on the home page are still placeholders and do not link to any real profiles. This was part of the initial handoff and has not been addressed.
 
 **Known issue recurrence from previous fork**
 - N/A
@@ -93,86 +102,82 @@ A full-stack application (FastAPI backend, React frontend, MongoDB) is in place.
 
 **Key Technical Concepts**
 - **Frontend:** React, React Router, Tailwind CSS, Shadcn UI, axios.
-- **Backend:** FastAPI, MongoDB (with ), Pydantic, JWT for authentication.
+- **Backend:** FastAPI, MongoDB (with ), Pydantic, JWT for authentication, **WebSockets**.
 - **Integrations:**  library for OpenAI API calls.
-- **Environment:** Containerized setup managed by .
 
 **key DB schema**
 - **users**: {phone, name, city, address, role}
-- **bookings**: {user_id, service_type, tank_size, extras, booking_date, time_slot, status, address}
+- **bookings**: {user_id, service_type, date, time_slot, status, is_amc_booking}
 - **reviews**: {user_id, booking_id, rating, feedback, status}
 - **services**: {name, sizes: {price}}
-- **extras**: {name, price}
-- **blocked_slots**: {date, slots: [time_str]}
-- **settings**: {key, value} (for social links, etc.)
-- **ai_cache**: {question, response}
-- **ai_usage**: {user_id, date, count}
+- **blocked_slots**: {date, time_slot, booking_id}
+- **settings**: {type, admin_phone, ai_enabled, reschedule_restriction_hours, min_product_order_value, upi_qr_url, upi_id}
+- **products**: {name, price, description, image_url, stock}
+- **product_orders**: {user_id, items, total, status, delivery_address}
+- **amc_plans**: {user_id, plan_name, total_visits, start_date}
+- **amc_visits**: {plan_id, visit_date, status} (linked to bookings collection)
 
 **changes in tech stack**
-- No changes to the core tech stack.
+-  and  were implicitly added to support WebSockets within the FastAPI backend.
 
 **All files of reference**
-- : Contains all backend logic, models, and API endpoints. It has been modified to include endpoints for slot management.
-- : A new, partially implemented page for admins to manage their availability.
-- : The user's booking page, which needs to be updated to consume the new availability slots from the backend.
-- : Updated to include a link to the new Slot Management page.
-- : Overwritten with a new design featuring a background image.
-- : Overwritten to include Coming Soon social media links.
-- : Updated with the new route for the admin slot management page.
+- : Heavily modified to include logic for WebSockets, slot locking, AMC plans, product orders, and UPI payments. It is now extremely large.
+- : Completely rewritten to support a modern shopping experience with a cart, bottom sheet modal, and checkout flow.
+- : Modified to add WebSocket listeners, a refresh button, and an incomplete AMC Plan tab.
+- : Modified to add WebSocket listeners and new navigation buttons.
+- : Updated to support product image uploads.
+- : Created to manage application-wide settings.
+- : Updated with routes for the new pages.
+- : Updated button order and added a Shop button.
 
 **Areas that need refactoring**:
-- The backend logic is contained entirely within . For better long-term maintainability, this file should be broken down into a more modular structure (e.g., separate files for models, routers, and services).
+- **CRITICAL**: The  file has grown to over 2000 lines and contains all models, routes, and business logic. It is now unmanageable and must be broken down into a modular structure (e.g., , , ). This is the highest priority refactoring task.
 
 **key api endpoints**
-- 
--  (GET, POST)
--  (GET)
--  (GET, PUT)
--  (GET, POST, PUT, DELETE)
--  (POST)
-- **New:**  (GET, POST) - For managing blocked time slots.
-- **New:**  (GET) - For users to see open booking times.
+- : WebSocket endpoint for real-time booking updates.
+- : GET/POST for all application settings.
+- : CRUD for products.
+- : CRUD for AMC plans.
+- : POST to create a product order.
+- : GET to fetch the customer's AMC plan.
+- : POST to upload product images and UPI QR code.
 
 **Critical Info for New Agent**
-- The immediate priority is to finish the **Admin Slot Management** feature. The UI and backend endpoints exist but are not connected. The user booking calendar in  must be modified to fetch and disable unavailable time slots based on the data from the  endpoint.
-- The admin role is identified by the hardcoded phone number  in .
-- Social media links on the home page are currently placeholders.
+- You are resuming a very large, multi-feature implementation. The backend has most of the necessary logic, but the frontend is incomplete and the app may be in a broken state.
+- **Priority 1:** Complete the user-facing features in this order: AMC system, Shop checkout with UPI payment, and Product Order visibility for both admin and customer.
+- **Priority 2:** Address the UI/UX polish requests (lazy loading, skeleton loaders, sticky buttons).
+- **Refactoring:** The  file is critically oversized. After completing the functional requirements, you should propose a refactoring plan to break it down.
 
 **documents and test reports created in this job**
 - 
 - 
-- 
-- 
-- 
 
 **Last 10 User Messages and any pending HUMAN messages**
-- **LATEST**: User requested UI/UX improvements: an attractive login page, social media icons, and admin slot management. (In Progress)
-- User asked about data storage duration and what data is saved. (Agent answered, follow-up needed)
-- User asked about the cost impact of the Ask AI feature. (Agent answered)
-- User requested AI cost-control measures (daily limits, FAQ, caching). (Completed)
-- User requested a specific persona and response style for the AI assistant. (Completed)
-- User reported a bug with the review submission status not persisting. (Completed)
-- User requested a major workflow change: add address management and move the review feature. (Completed)
-- User requested an admin feature for dynamic service pricing. (Completed)
-- User specified the admin's phone number. (Completed)
-- User requested a My Bookings section. (Completed)
+1.  **LATEST**: User provided a massive list of requirements for a comprehensive upgrade: AMC system, upgraded shop with image uploads and in-app checkout, UPI payments, real-time booking sync without page reloads, and several UI/UX improvements.
+2.  User asked for a detailed architecture diagram and explanation of the application flow.
+3.  User pointed out that product orders were being saved to the database but were not visible in either the admin or customer UI.
+4.  User requested day-wise slot management for admins. (Completed)
+5.  User asked for a breakdown of where platform credits are consumed. (Answered)
+6.  User provided a list of 6 critical features/fixes: fix double booking, mandatory address validation, admin-controlled AI, product store, reschedule restrictions, and a fix for cancelling rescheduled orders. (Mostly completed)
 
 **Project Health Check:**
-- **Broken**: The admin slot management feature is non-functional as the user booking calendar does not respect the admin's availability settings.
-- **Mocked**: The social media links on the home page are placeholders and do not lead to actual profiles.
+- **Broken**: The application is in a highly unstable, mid-development state. Major new features (AMC, Shop Checkout, UPI) have been partially implemented. The frontend is likely to have errors or incomplete pages due to the ongoing work.
+- **Mocked**: The social media links on the homepage are still placeholders.
 
 **3rd Party Integrations**
 - **OpenAI GPT-5.2** — uses Emergent LLM Key via the  library for the Ask AI feature.
 
 **Testing status**
-- **Testing agent used after significant changes:** YES (but not for the latest slot management feature).
+- **Testing agent used after significant changes:** YES, but only for the initial slot management feature. The latest massive upgrade is **untested**.
 - **Troubleshoot agent used after agent stuck in loop:** NO
 - **Test files created:** []
-- **Known regressions:** []
+- **Known regressions:** The entire app's stability is a potential regression due to the scale of recent changes.
 
 **Credentials to test flow:**
 - **Admin Login**: Use any name and the phone number .
 - **User Login**: Use any name and any phone number other than the admin's (e.g., ).
 
 **What agent forgot to execute**
-The agent implemented the backend and frontend UI for the Admin Slot Management feature but forgot to connect them. The most crucial part of the request—making the user's booking calendar reflect the admin's set availability—was not implemented. The  component was not updated to fetch and disable unavailable slots.</analysis>
+- The agent did not complete the full implementation loop for the latest large feature request. The backend was heavily modified, but the frontend implementation was left half-done, leading to a broken state.
+- The issue of product orders not being visible was acknowledged but not resolved before moving to the next large task.
+- The placeholder social media links from the initial handoff were never updated.</analysis>

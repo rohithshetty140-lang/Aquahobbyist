@@ -13,7 +13,9 @@ import {
   Clock,
   User,
   Save,
-  ShoppingBag
+  ShoppingBag,
+  QrCode,
+  Upload
 } from 'lucide-react';
 import { motion } from 'framer-motion';
 import axios from 'axios';
@@ -33,9 +35,17 @@ const AdminSettingsPage = () => {
   const [rescheduleRestrictionEnabled, setRescheduleRestrictionEnabled] = useState(false);
   const [rescheduleRestrictionHours, setRescheduleRestrictionHours] = useState(24);
   const [minProductOrderValue, setMinProductOrderValue] = useState(500);
+  
+  // UPI state
+  const [upiEnabled, setUpiEnabled] = useState(false);
+  const [upiId, setUpiId] = useState('');
+  const [upiNumber, setUpiNumber] = useState('');
+  const [upiQrUrl, setUpiQrUrl] = useState('');
+  const [isUploadingQr, setIsUploadingQr] = useState(false);
 
   useEffect(() => {
     fetchConfig();
+    fetchUpiSettings();
   }, []);
 
   const fetchConfig = async () => {
@@ -57,6 +67,36 @@ const AdminSettingsPage = () => {
     setIsLoading(false);
   };
 
+  const fetchUpiSettings = async () => {
+    try {
+      const response = await axios.get(`${API}/admin/upi-settings`, { headers: getAuthHeaders() });
+      setUpiEnabled(response.data.upi_enabled || false);
+      setUpiId(response.data.upi_id || '');
+      setUpiNumber(response.data.upi_number || '');
+      setUpiQrUrl(response.data.upi_qr_url || '');
+    } catch (error) {
+      console.error('Error fetching UPI settings:', error);
+    }
+  };
+
+  const handleQrUpload = async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setIsUploadingQr(true);
+    try {
+      const formData = new FormData();
+      formData.append('file', file);
+      const response = await axios.post(`${API}/upload/image`, formData, {
+        headers: { ...getAuthHeaders(), 'Content-Type': 'multipart/form-data' }
+      });
+      setUpiQrUrl(response.data.url);
+      toast.success('QR code uploaded!');
+    } catch (error) {
+      toast.error('Failed to upload QR code');
+    }
+    setIsUploadingQr(false);
+  };
+
   const saveConfig = async () => {
     if (!adminPhone || adminPhone.length !== 10) {
       toast.error('Please enter a valid 10-digit admin phone number');
@@ -75,6 +115,17 @@ const AdminSettingsPage = () => {
       }, {
         headers: getAuthHeaders()
       });
+      
+      // Save UPI settings separately
+      await axios.put(`${API}/admin/upi-settings`, {
+        upi_enabled: upiEnabled,
+        upi_id: upiId,
+        upi_number: upiNumber,
+        upi_qr_url: upiQrUrl
+      }, {
+        headers: getAuthHeaders()
+      });
+      
       toast.success('Settings saved successfully!');
     } catch (error) {
       console.error('Error saving config:', error);
@@ -292,6 +343,91 @@ const AdminSettingsPage = () => {
               <p className="text-xs text-slate-400">
                 Set to 0 to disable minimum order requirement. Customers ordering only products (no service) must meet this value.
               </p>
+            </div>
+          </div>
+        </motion.div>
+
+        {/* UPI Payment Settings */}
+        <motion.div
+          initial={{ opacity: 0, y: 10 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ delay: 0.4 }}
+          className="bg-white rounded-xl p-6 border border-slate-200"
+        >
+          <div className="flex items-center gap-3 mb-4">
+            <div className="w-10 h-10 bg-purple-100 rounded-xl flex items-center justify-center">
+              <QrCode className="w-5 h-5 text-purple-600" />
+            </div>
+            <div>
+              <h2 className="font-heading text-lg font-semibold text-slate-900">UPI Payment Settings</h2>
+              <p className="text-sm text-slate-500">Configure payment collection via UPI</p>
+            </div>
+          </div>
+          
+          <div className="space-y-6">
+            <div className="flex items-center justify-between py-3 border-b border-slate-100">
+              <div>
+                <p className="font-medium text-slate-800">Enable UPI Payments</p>
+                <p className="text-sm text-slate-500">Show UPI payment option at checkout</p>
+              </div>
+              <Switch
+                data-testid="upi-enabled-switch"
+                checked={upiEnabled}
+                onCheckedChange={setUpiEnabled}
+              />
+            </div>
+
+            <div className="space-y-2">
+              <Label>UPI ID</Label>
+              <Input
+                data-testid="upi-id-input"
+                placeholder="yourname@upi"
+                value={upiId}
+                onChange={(e) => setUpiId(e.target.value)}
+                disabled={!upiEnabled}
+              />
+            </div>
+
+            <div className="space-y-2">
+              <Label>UPI Number (Phone)</Label>
+              <Input
+                data-testid="upi-number-input"
+                placeholder="10-digit phone"
+                value={upiNumber}
+                onChange={(e) => setUpiNumber(e.target.value.replace(/\D/g, '').slice(0, 10))}
+                maxLength={10}
+                disabled={!upiEnabled}
+              />
+            </div>
+
+            <div className="space-y-2">
+              <Label>QR Code Image</Label>
+              {upiQrUrl && (
+                <div className="mb-2">
+                  <img 
+                    src={upiQrUrl.startsWith('/api') ? `${process.env.REACT_APP_BACKEND_URL}${upiQrUrl}` : upiQrUrl}
+                    alt="UPI QR Code" 
+                    className="w-32 h-32 object-contain bg-white border rounded-lg mx-auto"
+                  />
+                </div>
+              )}
+              <div className="flex items-center gap-2">
+                <label className={`flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium cursor-pointer transition-all ${
+                  upiEnabled ? 'bg-purple-50 text-purple-700 hover:bg-purple-100 border border-purple-200' : 'bg-slate-50 text-slate-400 cursor-not-allowed border border-slate-200'
+                }`}>
+                  <Upload className="w-4 h-4" />
+                  {isUploadingQr ? 'Uploading...' : 'Upload QR Code'}
+                  <input
+                    type="file"
+                    accept="image/*"
+                    onChange={handleQrUpload}
+                    disabled={!upiEnabled || isUploadingQr}
+                    className="hidden"
+                    data-testid="upi-qr-upload"
+                  />
+                </label>
+              </div>
+              <p className="text-xs text-slate-400">Upload your UPI QR code image for customers to scan and pay</p>
             </div>
           </div>
         </motion.div>

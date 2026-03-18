@@ -231,6 +231,32 @@ const AdminDashboard = () => {
     setIsExporting(false);
   };
 
+  const updateOrderStatus = async (orderId, status) => {
+    try {
+      await axios.patch(`${API}/admin/orders/${orderId}/status?status=${status}`, {}, {
+        headers: getAuthHeaders()
+      });
+      toast.success(`Order ${status}`);
+      fetchData();
+    } catch (error) {
+      console.error('Error updating order:', error);
+      toast.error('Failed to update order');
+    }
+  };
+
+  const verifyPayment = async (orderId, verified) => {
+    try {
+      await axios.patch(`${API}/admin/orders/${orderId}/verify-payment?verified=${verified}`, {}, {
+        headers: getAuthHeaders()
+      });
+      toast.success(verified ? 'Payment verified!' : 'Payment rejected');
+      fetchData();
+    } catch (error) {
+      console.error('Error verifying payment:', error);
+      toast.error('Failed to verify payment');
+    }
+  };
+
   const getStatusBadge = (status) => {
     const styles = {
       requested: 'bg-amber-100 text-amber-700',
@@ -314,6 +340,14 @@ const AdminDashboard = () => {
               className="rounded-full"
             >
               <Package className="w-4 h-4 mr-2" /> Products
+            </Button>
+            <Button
+              data-testid="amc-btn"
+              onClick={() => navigate('/admin/amc')}
+              variant="outline"
+              className="rounded-full"
+            >
+              <Star className="w-4 h-4 mr-2" /> AMC
             </Button>
             <Button
               data-testid="settings-btn"
@@ -402,9 +436,12 @@ const AdminDashboard = () => {
 
         {/* Tabs */}
         <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
-          <TabsList className="grid w-full grid-cols-2 mb-6">
+          <TabsList className="grid w-full grid-cols-3 mb-6">
             <TabsTrigger value="bookings" data-testid="tab-bookings">
               Bookings ({bookings.length})
+            </TabsTrigger>
+            <TabsTrigger value="orders" data-testid="tab-orders">
+              Orders ({productOrders.length})
             </TabsTrigger>
             <TabsTrigger value="reviews" data-testid="tab-reviews">
               Reviews ({reviews.length})
@@ -497,6 +534,131 @@ const AdminDashboard = () => {
                   {booking.notes && (
                     <p className="mt-2 text-sm text-slate-500 italic">Note: {booking.notes}</p>
                   )}
+                </motion.div>
+              ))
+            )}
+          </TabsContent>
+
+          {/* Product Orders Tab */}
+          <TabsContent value="orders" className="space-y-4">
+            {productOrders.length === 0 ? (
+              <div className="text-center py-12 text-slate-500">
+                No product orders yet
+              </div>
+            ) : (
+              productOrders.map((order) => (
+                <motion.div
+                  key={order.id}
+                  initial={{ opacity: 0, y: 10 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  data-testid={`order-item-${order.id}`}
+                  className="bg-white rounded-xl p-4 border border-slate-200"
+                >
+                  <div className="flex flex-wrap items-start justify-between gap-4">
+                    <div className="space-y-1">
+                      <div className="flex items-center gap-2">
+                        <h3 className="font-semibold text-slate-900">{order.user_name}</h3>
+                        {getStatusBadge(order.status)}
+                        {order.payment_status && (
+                          <Badge className={`capitalize ${
+                            order.payment_status === 'paid' ? 'bg-emerald-100 text-emerald-700' :
+                            order.payment_status === 'pending_verification' ? 'bg-amber-100 text-amber-700' :
+                            'bg-slate-100 text-slate-700'
+                          }`}>
+                            {order.payment_status === 'pending_verification' ? 'Payment Pending' : order.payment_status}
+                          </Badge>
+                        )}
+                      </div>
+                      <p className="text-sm text-slate-500">{order.user_phone}</p>
+                      {order.delivery_address && (
+                        <p className="text-xs text-slate-500">Deliver to: {order.delivery_address}</p>
+                      )}
+                    </div>
+                    <div className="text-right">
+                      <p className="text-xl font-bold text-purple-600">₹{order.total}</p>
+                      <p className="text-xs text-slate-400">
+                        {new Date(order.created_at).toLocaleDateString()}
+                      </p>
+                    </div>
+                  </div>
+                  
+                  <div className="mt-3 space-y-1 bg-slate-50 rounded-lg p-3">
+                    {order.items?.map((item, idx) => (
+                      <div key={idx} className="flex items-center justify-between text-sm">
+                        <span className="text-slate-700">{item.name} x{item.quantity}</span>
+                        <span className="text-slate-600">₹{item.subtotal}</span>
+                      </div>
+                    ))}
+                  </div>
+                  
+                  {order.notes && (
+                    <p className="mt-2 text-sm text-slate-500 italic">Note: {order.notes}</p>
+                  )}
+                  
+                  <div className="mt-3 pt-3 border-t border-slate-100 flex flex-wrap gap-2">
+                    {order.payment_status === 'pending_verification' && (
+                      <>
+                        <Button
+                          size="sm"
+                          data-testid={`verify-payment-${order.id}-btn`}
+                          onClick={() => verifyPayment(order.id, true)}
+                          className="bg-emerald-600 hover:bg-emerald-700 text-white rounded-full"
+                        >
+                          <Check className="w-4 h-4 mr-1" /> Verify Payment
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          data-testid={`reject-payment-${order.id}-btn`}
+                          onClick={() => verifyPayment(order.id, false)}
+                          className="rounded-full text-red-600"
+                        >
+                          <X className="w-4 h-4 mr-1" /> Reject
+                        </Button>
+                      </>
+                    )}
+                    {order.status === 'pending' && order.payment_status !== 'pending_verification' && (
+                      <Button
+                        size="sm"
+                        data-testid={`confirm-order-${order.id}-btn`}
+                        onClick={() => updateOrderStatus(order.id, 'confirmed')}
+                        className="bg-emerald-600 hover:bg-emerald-700 text-white rounded-full"
+                      >
+                        <Check className="w-4 h-4 mr-1" /> Confirm
+                      </Button>
+                    )}
+                    {order.status === 'confirmed' && (
+                      <Button
+                        size="sm"
+                        data-testid={`ship-order-${order.id}-btn`}
+                        onClick={() => updateOrderStatus(order.id, 'shipped')}
+                        className="bg-sky-600 hover:bg-sky-700 text-white rounded-full"
+                      >
+                        <Package className="w-4 h-4 mr-1" /> Mark Shipped
+                      </Button>
+                    )}
+                    {order.status === 'shipped' && (
+                      <Button
+                        size="sm"
+                        data-testid={`deliver-order-${order.id}-btn`}
+                        onClick={() => updateOrderStatus(order.id, 'delivered')}
+                        className="bg-emerald-600 hover:bg-emerald-700 text-white rounded-full"
+                      >
+                        <CheckCircle className="w-4 h-4 mr-1" /> Delivered
+                      </Button>
+                    )}
+                    {['pending', 'confirmed'].includes(order.status) && (
+                      <Button
+                        size="sm"
+                        variant="destructive"
+                        data-testid={`cancel-order-${order.id}-btn`}
+                        onClick={() => updateOrderStatus(order.id, 'cancelled')}
+                        className="rounded-full"
+                      >
+                        <X className="w-4 h-4 mr-1" /> Cancel
+                      </Button>
+                    )}
+                  </div>
                 </motion.div>
               ))
             )}
