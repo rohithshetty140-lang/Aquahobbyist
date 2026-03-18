@@ -75,6 +75,11 @@ const AskAIPage = () => {
     const message = input.trim();
     if (!message || isLoading) return;
 
+    if (aiDisabled) {
+      toast.error('AI assistant is currently disabled.');
+      return;
+    }
+
     if (limitReached) {
       toast.error('Daily limit reached. Try again tomorrow!');
       return;
