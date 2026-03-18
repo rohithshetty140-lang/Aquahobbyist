@@ -234,7 +234,23 @@ const AdminDashboard = () => {
               variant="outline"
               className="rounded-full"
             >
-              <IndianRupee className="w-4 h-4 mr-2" /> Services & Pricing
+              <IndianRupee className="w-4 h-4 mr-2" /> Pricing
+            </Button>
+            <Button
+              data-testid="products-btn"
+              onClick={() => navigate('/admin/products')}
+              variant="outline"
+              className="rounded-full"
+            >
+              <Package className="w-4 h-4 mr-2" /> Products
+            </Button>
+            <Button
+              data-testid="settings-btn"
+              onClick={() => navigate('/admin/settings')}
+              variant="outline"
+              className="rounded-full"
+            >
+              <Settings className="w-4 h-4 mr-2" /> Settings
             </Button>
           </div>
         </div>
