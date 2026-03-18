@@ -1,0 +1,281 @@
+import { useState, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { useAuth } from '@/context/AuthContext';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Switch } from '@/components/ui/switch';
+import { toast } from 'sonner';
+import { 
+  ArrowLeft, 
+  Settings,
+  Bot,
+  Clock,
+  User,
+  Save
+} from 'lucide-react';
+import { motion } from 'framer-motion';
+import axios from 'axios';
+
+const API = `${process.env.REACT_APP_BACKEND_URL}/api`;
+
+const AdminSettingsPage = () => {
+  const { getAuthHeaders } = useAuth();
+  const navigate = useNavigate();
+  const [isLoading, setIsLoading] = useState(true);
+  const [isSaving, setIsSaving] = useState(false);
+  
+  // Config state
+  const [adminPhone, setAdminPhone] = useState('');
+  const [aiEnabled, setAiEnabled] = useState(true);
+  const [aiDailyLimit, setAiDailyLimit] = useState(3);
+  const [rescheduleRestrictionEnabled, setRescheduleRestrictionEnabled] = useState(false);
+  const [rescheduleRestrictionHours, setRescheduleRestrictionHours] = useState(24);
+
+  useEffect(() => {
+    fetchConfig();
+  }, []);
+
+  const fetchConfig = async () => {
+    setIsLoading(true);
+    try {
+      const response = await axios.get(`${API}/admin/config`, {
+        headers: getAuthHeaders()
+      });
+      setAdminPhone(response.data.admin_phone || '');
+      setAiEnabled(response.data.ai_enabled !== false);
+      setAiDailyLimit(response.data.ai_daily_limit ?? 3);
+      setRescheduleRestrictionEnabled(response.data.reschedule_restriction_enabled || false);
+      setRescheduleRestrictionHours(response.data.reschedule_restriction_hours || 24);
+    } catch (error) {
+      console.error('Error fetching config:', error);
+      toast.error('Failed to load settings');
+    }
+    setIsLoading(false);
+  };
+
+  const saveConfig = async () => {
+    if (!adminPhone || adminPhone.length !== 10) {
+      toast.error('Please enter a valid 10-digit admin phone number');
+      return;
+    }
+
+    setIsSaving(true);
+    try {
+      await axios.put(`${API}/admin/config`, {
+        admin_phone: adminPhone,
+        ai_enabled: aiEnabled,
+        ai_daily_limit: aiDailyLimit,
+        reschedule_restriction_enabled: rescheduleRestrictionEnabled,
+        reschedule_restriction_hours: rescheduleRestrictionHours
+      }, {
+        headers: getAuthHeaders()
+      });
+      toast.success('Settings saved successfully!');
+    } catch (error) {
+      console.error('Error saving config:', error);
+      toast.error('Failed to save settings');
+    }
+    setIsSaving(false);
+  };
+
+  if (isLoading) {
+    return (
+      <div className="min-h-screen bg-slate-50 flex items-center justify-center">
+        <div className="animate-pulse text-sky-600">Loading...</div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="min-h-screen bg-slate-50">
+      {/* Header */}
+      <header className="sticky top-0 bg-white/90 backdrop-blur-lg border-b border-slate-100 z-20">
+        <div className="max-w-4xl mx-auto px-6 py-4 flex items-center gap-4">
+          <Button
+            variant="ghost"
+            size="icon"
+            data-testid="back-btn"
+            onClick={() => navigate('/admin')}
+            className="text-slate-600"
+          >
+            <ArrowLeft className="w-5 h-5" />
+          </Button>
+          <div className="flex items-center gap-3 flex-1">
+            <div className="w-10 h-10 bg-slate-800 rounded-xl flex items-center justify-center shadow-lg shadow-slate-800/30">
+              <Settings className="w-5 h-5 text-white" />
+            </div>
+            <h1 className="font-heading text-xl font-bold text-slate-900">App Settings</h1>
+          </div>
+        </div>
+      </header>
+
+      <div className="max-w-4xl mx-auto p-6 space-y-6">
+        {/* Admin Access */}
+        <motion.div
+          initial={{ opacity: 0, y: 10 }}
+          animate={{ opacity: 1, y: 0 }}
+          className="bg-white rounded-xl p-6 border border-slate-200"
+        >
+          <div className="flex items-center gap-3 mb-4">
+            <div className="w-10 h-10 bg-blue-100 rounded-xl flex items-center justify-center">
+              <User className="w-5 h-5 text-blue-600" />
+            </div>
+            <div>
+              <h2 className="font-heading text-lg font-semibold text-slate-900">Admin Access</h2>
+              <p className="text-sm text-slate-500">Configure who has admin privileges</p>
+            </div>
+          </div>
+          
+          <div className="space-y-2">
+            <Label>Admin Phone Number</Label>
+            <Input
+              data-testid="admin-phone-input"
+              placeholder="10-digit phone number"
+              value={adminPhone}
+              onChange={(e) => setAdminPhone(e.target.value.replace(/\D/g, '').slice(0, 10))}
+              maxLength={10}
+            />
+            <p className="text-xs text-slate-400">
+              This phone number will have admin access to the dashboard
+            </p>
+          </div>
+        </motion.div>
+
+        {/* AI Settings */}
+        <motion.div
+          initial={{ opacity: 0, y: 10 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ delay: 0.1 }}
+          className="bg-white rounded-xl p-6 border border-slate-200"
+        >
+          <div className="flex items-center gap-3 mb-4">
+            <div className="w-10 h-10 bg-purple-100 rounded-xl flex items-center justify-center">
+              <Bot className="w-5 h-5 text-purple-600" />
+            </div>
+            <div>
+              <h2 className="font-heading text-lg font-semibold text-slate-900">AI Assistant Settings</h2>
+              <p className="text-sm text-slate-500">Control the "Ask AI" feature</p>
+            </div>
+          </div>
+          
+          <div className="space-y-6">
+            {/* Enable/Disable AI */}
+            <div className="flex items-center justify-between py-3 border-b border-slate-100">
+              <div>
+                <p className="font-medium text-slate-800">Enable AI Assistant</p>
+                <p className="text-sm text-slate-500">Allow customers to use "Ask AI" feature</p>
+              </div>
+              <Switch
+                data-testid="ai-enabled-switch"
+                checked={aiEnabled}
+                onCheckedChange={setAiEnabled}
+              />
+            </div>
+
+            {/* Daily Limit */}
+            <div className="space-y-2">
+              <Label>Daily AI Question Limit per User</Label>
+              <div className="flex items-center gap-4">
+                <Input
+                  data-testid="ai-limit-input"
+                  type="number"
+                  min="0"
+                  max="100"
+                  value={aiDailyLimit}
+                  onChange={(e) => setAiDailyLimit(parseInt(e.target.value) || 0)}
+                  className="w-24"
+                  disabled={!aiEnabled}
+                />
+                <span className="text-sm text-slate-500">
+                  {aiDailyLimit === 0 ? 'Unlimited' : `${aiDailyLimit} questions/day`}
+                </span>
+              </div>
+              <p className="text-xs text-slate-400">
+                Set to 0 for unlimited. Each AI query uses credits from your Emergent LLM Key.
+              </p>
+            </div>
+          </div>
+        </motion.div>
+
+        {/* Reschedule Restriction */}
+        <motion.div
+          initial={{ opacity: 0, y: 10 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ delay: 0.2 }}
+          className="bg-white rounded-xl p-6 border border-slate-200"
+        >
+          <div className="flex items-center gap-3 mb-4">
+            <div className="w-10 h-10 bg-amber-100 rounded-xl flex items-center justify-center">
+              <Clock className="w-5 h-5 text-amber-600" />
+            </div>
+            <div>
+              <h2 className="font-heading text-lg font-semibold text-slate-900">Reschedule Restriction</h2>
+              <p className="text-sm text-slate-500">Prevent last-minute rescheduling</p>
+            </div>
+          </div>
+          
+          <div className="space-y-6">
+            {/* Enable/Disable Restriction */}
+            <div className="flex items-center justify-between py-3 border-b border-slate-100">
+              <div>
+                <p className="font-medium text-slate-800">Enable Reschedule Restriction</p>
+                <p className="text-sm text-slate-500">Block rescheduling close to booking time</p>
+              </div>
+              <Switch
+                data-testid="reschedule-restriction-switch"
+                checked={rescheduleRestrictionEnabled}
+                onCheckedChange={setRescheduleRestrictionEnabled}
+              />
+            </div>
+
+            {/* Restriction Hours */}
+            <div className="space-y-2">
+              <Label>Minimum Hours Before Booking</Label>
+              <div className="flex items-center gap-2">
+                {[12, 24, 48, 72].map((hours) => (
+                  <button
+                    key={hours}
+                    data-testid={`restriction-${hours}h-btn`}
+                    onClick={() => setRescheduleRestrictionHours(hours)}
+                    disabled={!rescheduleRestrictionEnabled}
+                    className={`px-4 py-2 rounded-lg text-sm font-medium transition-all ${
+                      rescheduleRestrictionHours === hours
+                        ? 'bg-amber-600 text-white'
+                        : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                    } ${!rescheduleRestrictionEnabled ? 'opacity-50 cursor-not-allowed' : ''}`}
+                  >
+                    {hours}h
+                  </button>
+                ))}
+              </div>
+              <p className="text-xs text-slate-400">
+                Users won't be able to reschedule within {rescheduleRestrictionHours} hours of their booking
+              </p>
+            </div>
+          </div>
+        </motion.div>
+
+        {/* Save Button */}
+        <Button
+          data-testid="save-settings-btn"
+          onClick={saveConfig}
+          disabled={isSaving}
+          className="w-full h-12 bg-slate-800 hover:bg-slate-900 text-white rounded-full font-medium"
+        >
+          {isSaving ? 'Saving...' : (
+            <>
+              <Save className="w-4 h-4 mr-2" /> Save All Settings
+            </>
+          )}
+        </Button>
+
+        <p className="text-sm text-slate-500 text-center">
+          Changes take effect immediately
+        </p>
+      </div>
+    </div>
+  );
+};
+
+export default AdminSettingsPage;
