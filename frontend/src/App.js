@@ -6,9 +6,12 @@ import HomePage from "@/pages/HomePage";
 import BookServicePage from "@/pages/BookServicePage";
 import AskAIPage from "@/pages/AskAIPage";
 import AddressPage from "@/pages/AddressPage";
+import ShopPage from "@/pages/ShopPage";
 import AdminDashboard from "@/pages/AdminDashboard";
 import AdminPricingPage from "@/pages/AdminPricingPage";
 import AdminSlotPage from "@/pages/AdminSlotPage";
+import AdminSettingsPage from "@/pages/AdminSettingsPage";
+import AdminProductsPage from "@/pages/AdminProductsPage";
 import "@/App.css";
 
 const ProtectedRoute = ({ children, adminOnly = false }) => {
