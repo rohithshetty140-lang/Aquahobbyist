@@ -260,6 +260,42 @@ const AdminSettingsPage = () => {
           </div>
         </motion.div>
 
+        {/* Minimum Order Value */}
+        <motion.div
+          initial={{ opacity: 0, y: 10 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ delay: 0.3 }}
+          className="bg-white rounded-xl p-6 border border-slate-200"
+        >
+          <div className="flex items-center gap-3 mb-4">
+            <div className="w-10 h-10 bg-emerald-100 rounded-xl flex items-center justify-center">
+              <ShoppingBag className="w-5 h-5 text-emerald-600" />
+            </div>
+            <div>
+              <h2 className="font-heading text-lg font-semibold text-slate-900">Shop Settings</h2>
+              <p className="text-sm text-slate-500">Configure product ordering rules</p>
+            </div>
+          </div>
+          
+          <div className="space-y-4">
+            <div className="space-y-2">
+              <Label>Minimum Order Value for Product-Only Orders (₹)</Label>
+              <Input
+                data-testid="min-order-input"
+                type="number"
+                min="0"
+                step="50"
+                value={minProductOrderValue}
+                onChange={(e) => setMinProductOrderValue(parseInt(e.target.value) || 0)}
+                className="w-40"
+              />
+              <p className="text-xs text-slate-400">
+                Set to 0 to disable minimum order requirement. Customers ordering only products (no service) must meet this value.
+              </p>
+            </div>
+          </div>
+        </motion.div>
+
         {/* Save Button */}
         <Button
           data-testid="save-settings-btn"
