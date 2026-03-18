@@ -1706,8 +1706,381 @@ async def update_order_status(order_id: str, status: str, current_user: dict = D
 async def get_public_config():
     """Get public app configuration"""
     config = await get_app_config()
+    upi_settings = await db.settings.find_one({"type": "upi"}, {"_id": 0}) or {}
     return {
-        "min_product_order_value": config.get("min_product_order_value", 500)
+        "min_product_order_value": config.get("min_product_order_value", 500),
+        "upi_enabled": upi_settings.get("upi_enabled", False),
+        "upi_id": upi_settings.get("upi_id", ""),
+        "upi_number": upi_settings.get("upi_number", ""),
+        "upi_qr_url": upi_settings.get("upi_qr_url", "")
+    }
+
+# ============== UPI PAYMENT SETTINGS ==============
+class UpiSettings(BaseModel):
+    upi_enabled: bool = False
+    upi_id: Optional[str] = None
+    upi_number: Optional[str] = None
+    upi_qr_url: Optional[str] = None
+
+@api_router.get("/admin/upi-settings")
+async def get_upi_settings(current_user: dict = Depends(get_admin_user)):
+    """Get UPI settings"""
+    settings = await db.settings.find_one({"type": "upi"}, {"_id": 0})
+    return settings or {"upi_enabled": False, "upi_id": "", "upi_number": "", "upi_qr_url": ""}
+
+@api_router.put("/admin/upi-settings")
+async def update_upi_settings(settings: UpiSettings, current_user: dict = Depends(get_admin_user)):
+    """Update UPI settings"""
+    settings_doc = {
+        "type": "upi",
+        **settings.dict(),
+        "updated_at": datetime.now(timezone.utc).isoformat()
+    }
+    await db.settings.update_one(
+        {"type": "upi"},
+        {"$set": settings_doc},
+        upsert=True
+    )
+    return settings_doc
+
+# ============== AMC (ANNUAL MAINTENANCE CONTRACT) SYSTEM ==============
+class AmcPlanCreate(BaseModel):
+    customer_phone: str
+    plan_name: str  # monthly/quarterly/half-yearly/yearly/custom
+    total_visits: int
+    service_type: str = "maintenance"
+    tank_size: str = "medium"
+    start_date: str  # YYYY-MM-DD
+    visit_interval_days: int = 30  # Days between visits
+    notes: Optional[str] = ""
+
+class AmcVisitReschedule(BaseModel):
+    new_date: str
+    new_time: str
+
+@api_router.post("/admin/amc")
+async def create_amc_plan(amc: AmcPlanCreate, current_user: dict = Depends(get_admin_user)):
+    """Create AMC plan and auto-generate visits"""
+    # Find customer by phone
+    customer = await db.users.find_one({"phone": amc.customer_phone}, {"_id": 0})
+    if not customer:
+        raise HTTPException(status_code=404, detail="Customer not found with this phone number")
+    
+    # Get price range
+    price_range = await get_dynamic_price_range(amc.service_type, amc.tank_size)
+    service_address = format_service_address(customer)
+    
+    now = datetime.now(timezone.utc).isoformat()
+    amc_id = str(uuid.uuid4())
+    
+    # Create AMC plan
+    amc_doc = {
+        "id": amc_id,
+        "customer_id": customer["id"],
+        "customer_name": customer["name"],
+        "customer_phone": amc.customer_phone,
+        "plan_name": amc.plan_name,
+        "total_visits": amc.total_visits,
+        "completed_visits": 0,
+        "service_type": amc.service_type,
+        "tank_size": amc.tank_size,
+        "start_date": amc.start_date,
+        "visit_interval_days": amc.visit_interval_days,
+        "status": "active",  # active/completed/cancelled
+        "notes": amc.notes or "",
+        "created_at": now,
+        "updated_at": now
+    }
+    await db.amc_plans.insert_one(amc_doc)
+    
+    # Auto-generate all visits as bookings
+    from datetime import datetime as dt
+    start = dt.strptime(amc.start_date, "%Y-%m-%d")
+    default_time = "10:00 AM"
+    
+    visits_created = []
+    for i in range(amc.total_visits):
+        visit_date = start + timedelta(days=i * amc.visit_interval_days)
+        visit_date_str = visit_date.strftime("%Y-%m-%d")
+        
+        # Create booking for this visit
+        booking_doc = {
+            "id": str(uuid.uuid4()),
+            "user_id": customer["id"],
+            "user_name": customer["name"],
+            "user_phone": amc.customer_phone,
+            "service_address": service_address,
+            "service_type": amc.service_type,
+            "tank_size": amc.tank_size,
+            "date": visit_date_str,
+            "time_slot": default_time,
+            "notes": f"AMC Visit {i+1}/{amc.total_visits} - {amc.plan_name}",
+            "status": "confirmed",
+            "price_range": price_range,
+            "extra_charges": [],
+            "estimated_total": price_range,
+            "final_price": None,
+            "is_amc": True,
+            "amc_id": amc_id,
+            "amc_visit_number": i + 1,
+            "created_at": now,
+            "updated_at": now
+        }
+        await db.bookings.insert_one(booking_doc)
+        
+        # Lock the slot
+        await lock_slot(visit_date_str, default_time, booking_doc["id"])
+        
+        visits_created.append({
+            "visit_number": i + 1,
+            "date": visit_date_str,
+            "booking_id": booking_doc["id"]
+        })
+    
+    amc_doc.pop("_id", None)
+    return {"amc": amc_doc, "visits": visits_created}
+
+@api_router.get("/admin/amc")
+async def get_all_amc_plans(current_user: dict = Depends(get_admin_user)):
+    """Get all AMC plans"""
+    plans = await db.amc_plans.find({}, {"_id": 0}).sort("created_at", -1).to_list(500)
+    return plans
+
+@api_router.get("/my-amc")
+async def get_my_amc(current_user: dict = Depends(get_current_user)):
+    """Get customer's AMC plans with visits"""
+    user = await db.users.find_one({"id": current_user["user_id"]}, {"_id": 0})
+    if not user:
+        raise HTTPException(status_code=404, detail="User not found")
+    
+    # Get AMC plans
+    plans = await db.amc_plans.find(
+        {"customer_phone": user["phone"]},
+        {"_id": 0}
+    ).sort("created_at", -1).to_list(50)
+    
+    # For each plan, get remaining visits
+    for plan in plans:
+        visits = await db.bookings.find(
+            {"amc_id": plan["id"], "status": {"$ne": "cancelled"}},
+            {"_id": 0}
+        ).sort("date", 1).to_list(100)
+        
+        plan["visits"] = visits
+        plan["next_visit"] = next((v for v in visits if v["status"] in ["confirmed", "rescheduled"]), None)
+        plan["completed_visits"] = len([v for v in visits if v["status"] == "completed"])
+    
+    return plans
+
+@api_router.patch("/amc-visits/{booking_id}/reschedule")
+async def reschedule_amc_visit(
+    booking_id: str,
+    reschedule: AmcVisitReschedule,
+    current_user: dict = Depends(get_current_user)
+):
+    """Reschedule an AMC visit"""
+    # Find booking
+    booking = await db.bookings.find_one({"id": booking_id, "is_amc": True}, {"_id": 0})
+    if not booking:
+        raise HTTPException(status_code=404, detail="AMC visit not found")
+    if booking["user_id"] != current_user["user_id"]:
+        raise HTTPException(status_code=403, detail="Not authorized")
+    if booking["status"] not in ["confirmed", "rescheduled"]:
+        raise HTTPException(status_code=400, detail="Cannot reschedule this visit")
+    
+    # Store old slot
+    old_date = booking["date"]
+    old_time = booking["time_slot"]
+    
+    # Lock new slot
+    if not await lock_slot(reschedule.new_date, reschedule.new_time, booking_id):
+        if not await check_slot_available(reschedule.new_date, reschedule.new_time, booking_id):
+            raise HTTPException(status_code=409, detail="Slot not available")
+    
+    # Release old slot
+    await release_slot(old_date, old_time)
+    
+    # Update booking
+    result = await db.bookings.find_one_and_update(
+        {"id": booking_id},
+        {"$set": {
+            "date": reschedule.new_date,
+            "time_slot": reschedule.new_time,
+            "status": "rescheduled",
+            "updated_at": datetime.now(timezone.utc).isoformat()
+        }},
+        return_document=True
+    )
+    result.pop("_id", None)
+    
+    await broadcast_booking_update("rescheduled", result)
+    return result
+
+# ============== COMBINED ORDER SYSTEM ==============
+class CombinedOrderCreate(BaseModel):
+    booking_id: Optional[str] = None  # Existing booking to attach products
+    product_items: Optional[List[CartItem]] = []
+    payment_method: str = "upi"  # upi/cod
+    notes: Optional[str] = ""
+
+@api_router.post("/combined-order")
+async def create_combined_order(order: CombinedOrderCreate, current_user: dict = Depends(get_current_user)):
+    """Create combined order (booking + products)"""
+    user = await db.users.find_one({"id": current_user["user_id"]}, {"_id": 0})
+    if not user:
+        raise HTTPException(status_code=404, detail="User not found")
+    
+    total = 0
+    items_details = []
+    
+    # Process products if any
+    if order.product_items:
+        for item in order.product_items:
+            product = await db.products.find_one({"id": item.product_id, "is_active": True}, {"_id": 0})
+            if not product:
+                raise HTTPException(status_code=404, detail=f"Product not found: {item.product_id}")
+            if product.get("stock", 0) < item.quantity:
+                raise HTTPException(status_code=400, detail=f"Insufficient stock for {product['name']}")
+            
+            item_total = product["price"] * item.quantity
+            total += item_total
+            items_details.append({
+                "product_id": item.product_id,
+                "name": product["name"],
+                "price": product["price"],
+                "quantity": item.quantity,
+                "subtotal": item_total
+            })
+    
+    # Check minimum order if no booking attached
+    if not order.booking_id and items_details:
+        config = await get_app_config()
+        min_order = config.get("min_product_order_value", 500)
+        if total < min_order:
+            raise HTTPException(status_code=400, detail=f"Minimum order: ₹{min_order}. Your cart: ₹{total}")
+    
+    now = datetime.now(timezone.utc).isoformat()
+    order_doc = {
+        "id": str(uuid.uuid4()),
+        "user_id": current_user["user_id"],
+        "user_name": user["name"],
+        "user_phone": user["phone"],
+        "booking_id": order.booking_id,
+        "items": items_details,
+        "total": total,
+        "delivery_address": format_service_address(user),
+        "payment_method": order.payment_method,
+        "payment_status": "pending",  # pending/paid/failed
+        "status": "pending",
+        "notes": order.notes or "",
+        "created_at": now,
+        "updated_at": now
+    }
+    
+    await db.product_orders.insert_one(order_doc)
+    
+    # Update stock
+    for item in order.product_items or []:
+        await db.products.update_one(
+            {"id": item.product_id},
+            {"$inc": {"stock": -item.quantity}}
+        )
+    
+    order_doc.pop("_id", None)
+    return order_doc
+
+@api_router.patch("/orders/{order_id}/mark-paid")
+async def customer_mark_paid(order_id: str, current_user: dict = Depends(get_current_user)):
+    """Customer marks order as paid (pending verification)"""
+    result = await db.product_orders.find_one_and_update(
+        {"id": order_id, "user_id": current_user["user_id"]},
+        {"$set": {"payment_status": "pending_verification", "updated_at": datetime.now(timezone.utc).isoformat()}},
+        return_document=True
+    )
+    if not result:
+        raise HTTPException(status_code=404, detail="Order not found")
+    result.pop("_id", None)
+    return result
+
+@api_router.patch("/admin/orders/{order_id}/verify-payment")
+async def admin_verify_payment(order_id: str, verified: bool, current_user: dict = Depends(get_admin_user)):
+    """Admin verifies payment"""
+    status = "paid" if verified else "payment_failed"
+    order_status = "confirmed" if verified else "pending"
+    
+    result = await db.product_orders.find_one_and_update(
+        {"id": order_id},
+        {"$set": {
+            "payment_status": status,
+            "status": order_status,
+            "updated_at": datetime.now(timezone.utc).isoformat()
+        }},
+        return_document=True
+    )
+    if not result:
+        raise HTTPException(status_code=404, detail="Order not found")
+    result.pop("_id", None)
+    return result
+
+@api_router.patch("/admin/orders/{order_id}/status")
+async def update_order_status_new(order_id: str, status: str, current_user: dict = Depends(get_admin_user)):
+    """Update product order status"""
+    valid_statuses = ["pending", "confirmed", "processing", "shipped", "delivered", "cancelled"]
+    if status not in valid_statuses:
+        raise HTTPException(status_code=400, detail="Invalid status")
+    
+    result = await db.product_orders.find_one_and_update(
+        {"id": order_id},
+        {"$set": {"status": status, "updated_at": datetime.now(timezone.utc).isoformat()}},
+        return_document=True
+    )
+    if not result:
+        raise HTTPException(status_code=404, detail="Order not found")
+    
+    if status == "cancelled":
+        for item in result.get("items", []):
+            await db.products.update_one(
+                {"id": item["product_id"]},
+                {"$inc": {"stock": item["quantity"]}}
+            )
+    
+    result.pop("_id", None)
+    return result
+
+# ============== CUSTOMER DASHBOARD ==============
+@api_router.get("/my-dashboard")
+async def get_customer_dashboard(current_user: dict = Depends(get_current_user)):
+    """Get all customer data in one call"""
+    user_id = current_user["user_id"]
+    
+    # Get bookings
+    bookings = await db.bookings.find(
+        {"user_id": user_id},
+        {"_id": 0}
+    ).sort("date", -1).to_list(100)
+    
+    # Get product orders
+    orders = await db.product_orders.find(
+        {"user_id": user_id},
+        {"_id": 0}
+    ).sort("created_at", -1).to_list(100)
+    
+    # Get user info
+    user = await db.users.find_one({"id": user_id}, {"_id": 0})
+    
+    # Get AMC plans
+    amc_plans = []
+    if user:
+        amc_plans = await db.amc_plans.find(
+            {"customer_phone": user["phone"]},
+            {"_id": 0}
+        ).to_list(50)
+    
+    return {
+        "user": user,
+        "bookings": bookings,
+        "orders": orders,
+        "amc_plans": amc_plans
     }
 
 # Include router and middleware
