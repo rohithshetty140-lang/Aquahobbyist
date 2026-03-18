@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '@/context/AuthContext';
 import { Button } from '@/components/ui/button';
@@ -36,21 +36,26 @@ import {
   IndianRupee,
   Download,
   Settings,
-  Package
+  Package,
+  ShoppingCart
 } from 'lucide-react';
 import { motion } from 'framer-motion';
 import axios from 'axios';
 
 const API = `${process.env.REACT_APP_BACKEND_URL}/api`;
+const WS_URL = process.env.REACT_APP_BACKEND_URL?.replace('https://', 'wss://').replace('http://', 'ws://');
 
 const AdminDashboard = () => {
   const { getAuthHeaders } = useAuth();
   const navigate = useNavigate();
+  const wsRef = useRef(null);
   const [activeTab, setActiveTab] = useState('bookings');
   const [stats, setStats] = useState(null);
   const [bookings, setBookings] = useState([]);
   const [reviews, setReviews] = useState([]);
+  const [productOrders, setProductOrders] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [isRefreshing, setIsRefreshing] = useState(false);
   
   // Reschedule dialog
   const [rescheduleDialog, setRescheduleDialog] = useState(false);
