@@ -70,6 +70,11 @@ function AppRoutes() {
           <AddressPage />
         </ProtectedRoute>
       } />
+      <Route path="/shop" element={
+        <ProtectedRoute>
+          <ShopPage />
+        </ProtectedRoute>
+      } />
       <Route path="/admin" element={
         <ProtectedRoute adminOnly>
           <AdminDashboard />
@@ -83,6 +88,16 @@ function AppRoutes() {
       <Route path="/admin/slots" element={
         <ProtectedRoute adminOnly>
           <AdminSlotPage />
+        </ProtectedRoute>
+      } />
+      <Route path="/admin/settings" element={
+        <ProtectedRoute adminOnly>
+          <AdminSettingsPage />
+        </ProtectedRoute>
+      } />
+      <Route path="/admin/products" element={
+        <ProtectedRoute adminOnly>
+          <AdminProductsPage />
         </ProtectedRoute>
       } />
       <Route path="*" element={<Navigate to="/" replace />} />
