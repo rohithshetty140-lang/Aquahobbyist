@@ -106,6 +106,15 @@ const BookServicePage = () => {
   const [extraCharges, setExtraCharges] = useState([]);
   const [selectedExtras, setSelectedExtras] = useState([]);
   const [loadingServices, setLoadingServices] = useState(true);
+  
+  // AMC state
+  const [amcPlans, setAmcPlans] = useState([]);
+  const [loadingAmc, setLoadingAmc] = useState(true);
+  const [amcRescheduleDialog, setAmcRescheduleDialog] = useState(false);
+  const [selectedAmcVisit, setSelectedAmcVisit] = useState(null);
+  const [amcRescheduleDate, setAmcRescheduleDate] = useState(null);
+  const [amcRescheduleTime, setAmcRescheduleTime] = useState('');
+  const [amcRescheduleSlots, setAmcRescheduleSlots] = useState([]);
 
   const serviceIcons = {
     'setup': Droplets,
