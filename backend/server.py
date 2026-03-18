@@ -1181,6 +1181,7 @@ class AppConfigUpdate(BaseModel):
     ai_daily_limit: Optional[int] = None
     reschedule_restriction_enabled: Optional[bool] = None
     reschedule_restriction_hours: Optional[int] = None
+    min_product_order_value: Optional[int] = None
 
 @api_router.get("/admin/config")
 async def get_admin_config(current_user: dict = Depends(get_admin_user)):
@@ -1220,6 +1221,11 @@ async def update_admin_config(config_update: AppConfigUpdate, current_user: dict
         update_doc["reschedule_restriction_hours"] = config_update.reschedule_restriction_hours
     else:
         update_doc["reschedule_restriction_hours"] = current_config.get("reschedule_restriction_hours", 24)
+    
+    if config_update.min_product_order_value is not None:
+        update_doc["min_product_order_value"] = config_update.min_product_order_value
+    else:
+        update_doc["min_product_order_value"] = current_config.get("min_product_order_value", 500)
     
     await db.settings.update_one(
         {"type": "app_config"},
