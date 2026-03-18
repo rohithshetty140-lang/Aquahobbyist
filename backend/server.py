@@ -643,9 +643,17 @@ async def user_reschedule_booking(
     if not can_reschedule:
         raise HTTPException(status_code=400, detail=restriction_msg)
     
-    # Check new slot availability (exclude current booking)
-    if not await check_slot_available(reschedule.new_date, reschedule.new_time, booking_id):
-        raise HTTPException(status_code=400, detail="This slot is no longer available. Please select another time.")
+    # Store old slot info
+    old_date = booking["date"]
+    old_time_slot = booking["time_slot"]
+    
+    # Try to lock the new slot atomically
+    if not await lock_slot(reschedule.new_date, reschedule.new_time, booking_id):
+        if not await check_slot_available(reschedule.new_date, reschedule.new_time, booking_id):
+            raise HTTPException(status_code=409, detail="This slot is no longer available. Please select another time.")
+    
+    # Release the old slot
+    await release_slot(old_date, old_time_slot)
     
     update_data = {
         "date": reschedule.new_date,
@@ -660,6 +668,10 @@ async def user_reschedule_booking(
         return_document=True
     )
     result.pop("_id", None)
+    
+    # Broadcast update
+    await broadcast_booking_update("rescheduled", result)
+    
     return BookingResponse(**result)
 
 @api_router.patch("/bookings/{booking_id}/cancel", response_model=BookingResponse)
@@ -676,6 +688,9 @@ async def user_cancel_booking(
     if booking["status"] not in ["requested", "rescheduled"]:
         raise HTTPException(status_code=400, detail="Cannot cancel confirmed or completed bookings")
     
+    # Release the slot
+    await release_slot(booking["date"], booking["time_slot"])
+    
     update_data = {
         "status": "cancelled",
         "updated_at": datetime.now(timezone.utc).isoformat()
@@ -687,6 +702,10 @@ async def user_cancel_booking(
         return_document=True
     )
     result.pop("_id", None)
+    
+    # Broadcast update
+    await broadcast_booking_update("cancelled", result)
+    
     return BookingResponse(**result)
 
 @api_router.get("/admin/bookings", response_model=List[BookingResponse])
