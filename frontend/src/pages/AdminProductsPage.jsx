@@ -83,6 +83,7 @@ const AdminProductsPage = () => {
     setPrice('');
     setCategory('General');
     setImageUrl('');
+    setImagePreview('');
     setStock('');
     setIsActive(true);
     setEditingProduct(null);
@@ -100,9 +101,47 @@ const AdminProductsPage = () => {
     setPrice(product.price.toString());
     setCategory(product.category || 'General');
     setImageUrl(product.image_url || '');
+    setImagePreview(product.image_url ? (product.image_url.startsWith('/api') ? `${process.env.REACT_APP_BACKEND_URL}${product.image_url}` : product.image_url) : '');
     setStock(product.stock?.toString() || '0');
     setIsActive(product.is_active !== false);
     setDialogOpen(true);
+  };
+
+  const handleImageUpload = async (file) => {
+    if (!file) return;
+    
+    // Validate file type
+    if (!file.type.startsWith('image/')) {
+      toast.error('Please select an image file');
+      return;
+    }
+    
+    // Validate file size (max 5MB)
+    if (file.size > 5 * 1024 * 1024) {
+      toast.error('Image must be less than 5MB');
+      return;
+    }
+
+    setIsUploading(true);
+    try {
+      const formData = new FormData();
+      formData.append('file', file);
+      
+      const response = await axios.post(`${API}/upload/image`, formData, {
+        headers: {
+          ...getAuthHeaders(),
+          'Content-Type': 'multipart/form-data'
+        }
+      });
+      
+      setImageUrl(response.data.url);
+      setImagePreview(`${process.env.REACT_APP_BACKEND_URL}${response.data.url}`);
+      toast.success('Image uploaded!');
+    } catch (error) {
+      console.error('Upload error:', error);
+      toast.error('Failed to upload image');
+    }
+    setIsUploading(false);
   };
 
   const saveProduct = async () => {
