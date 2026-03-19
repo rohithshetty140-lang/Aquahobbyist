@@ -1,114 +1,97 @@
-# AquaHobbyist - Product Requirements Document
+# Aquaworld Nature Gallery — PRD
 
 ## Original Problem Statement
-Build a mobile-first aquarium service booking app for "AquaHobbyist" in Thane with:
-- Two roles: User (Customer) and Admin (Business Owner)
-- User features: Login, Book Service, Ask AI, Set Address, Shop
-- Admin features: Manage bookings, reviews, services, pricing, slots, products, app settings
-- Real-time booking updates with WebSocket
-- No double bookings (slot locking mechanism)
-- No hardcoding - all admin-controlled
+Build a simple, clean, mobile-first application for an aquarium service business, "Aquaworld Nature Gallery" (formerly AquaHobbyist), located in Hiranandani, Thane.
 
 ## User Personas
-1. **Customer** - Aquarium hobbyist needing setup/maintenance services or products
-2. **Admin (Business Owner)** - Phone configurable from Admin Settings
+- **Customer**: Books aquarium services, shops for products, views gallery, manages AMC plans
+- **Admin (Business Owner)**: Manages bookings, products, AMC plans, gallery, settings, pricing, and slots
 
-## Core Requirements (Static)
-- JWT-based authentication with phone number
-- Service booking with date/time selection and slot locking
-- AI fish care assistant (OpenAI GPT-5.2) - admin-controlled limits
-- Review system with admin approval
-- Mobile-first responsive design
-- Dynamic service pricing by admin
-- Admin-controlled slot availability (day-wise)
-- Product store with in-app ordering
+## Core Architecture
+- **Frontend**: React + Tailwind CSS + Shadcn UI, deployed on port 3000
+- **Backend**: FastAPI + MongoDB (motor), deployed on port 8001
+- **Auth**: JWT-based, admin identified by phone number 9221802706
+- **AI**: OpenAI GPT-5.2 via emergentintegrations library
 
 ## What's Been Implemented
 
-### Phase 1 - MVP (Jan 15, 2026)
-- ✅ User login (name/phone/city) with underwater background
-- ✅ Home page with 4 options + social media links
-- ✅ Book Service wizard (3-step)
-- ✅ Ask AI chat interface with FAQ and admin-controlled limits
-- ✅ Review system tied to completed bookings
-- ✅ Admin dashboard (stats, booking/review management)
+### Authentication & Users
+- Phone + name login, JWT tokens
+- Admin auto-detection by phone number
+- Address management with mandatory validation for bookings
 
-### Phase 2 - My Bookings & Address (Jan 15, 2026)
-- ✅ My Bookings section with upcoming/past separation
-- ✅ User reschedule and cancel functionality
-- ✅ User address management page (mandatory for booking)
-- ✅ Address auto-applied to bookings
+### Booking System
+- Service type (setup/maintenance) + tank size selection
+- Date/time slot selection with calendar
+- Slot locking to prevent double bookings
+- Admin actions: Confirm, Reschedule, Cancel for both "requested" and "rescheduled" statuses
+- WebSocket real-time updates
+- Post-booking shop prompt ("Add products for this service")
 
-### Phase 3 - Admin Controls (Jan 16, 2026)
-- ✅ Day-wise slot management
-- ✅ Admin-controlled AI limits (enable/disable, daily limit)
-- ✅ Admin-controlled reschedule restrictions (12/24/48/72h)
-- ✅ Admin phone configurable from settings
-- ✅ Export to Excel feature
+### AMC (Annual Maintenance Contract)
+- Admin creates AMC plans with any phone number (works even if customer hasn't registered)
+- Auto-links AMC to customer on first login
+- Auto-generates visit bookings with configurable intervals
+- Admin can edit plan (name, status, notes) and manually complete visits
+- Customer view in Book Service → AMC tab showing plan details, visits, schedule
 
-### Phase 4 - Real-Time & Shop (Jan 18, 2026)
-- ✅ WebSocket for real-time booking updates
-- ✅ Auto-refresh every 10 seconds
-- ✅ Manual refresh buttons
-- ✅ Slot locking mechanism (no double bookings)
-- ✅ Product store with admin management
-- ✅ Image upload for products (camera/gallery)
-- ✅ In-app product ordering (no WhatsApp)
-- ✅ Minimum order value for product-only orders
-- ✅ Combined service + product checkout
+### Shop / Product Store
+- Admin: CRUD products with image uploads, stock management
+- Customer: Browse products, cart, checkout flow
+- "My Orders" toggle to view order history
+- Min order value enforcement
+- UPI payment flow (admin QR + manual verification)
 
-## Key Technical Concepts
-- **Frontend:** React, React Router, Tailwind CSS, Shadcn UI, axios, WebSocket
-- **Backend:** FastAPI, MongoDB (with motor), Pydantic, JWT, WebSocket
-- **Real-time:** WebSocket connection manager for broadcast
-- **Slot Locking:** MongoDB atomic operations with slot_locks collection
-- **Integrations:** OpenAI GPT-5.2 via Emergent LLM Key
+### Product Orders
+- Admin dashboard Orders tab with Confirm/Ship/Deliver/Cancel actions
+- Payment verification (verify/reject) for UPI payments
+- Customer order tracking with status badges
+
+### Gallery / Photos
+- Admin: Upload photos with notes/descriptions, edit/delete
+- Customer: Grid gallery with lazy loading, skeleton loaders, lightbox view
+- Homepage "Photos" section links to gallery
+
+### AI Chat (Ask AI)
+- OpenAI GPT-5.2 integration via emergentintegrations
+- Daily usage limits, FAQ caching
+- Chat history persistence
+
+### Admin Features
+- Dashboard with stats (bookings, pending, reviews, users)
+- Responsive header with scrollable navigation buttons
+- Export bookings to CSV
+- Day-wise slot management
+- Dynamic service pricing (setup/maintenance per tank size)
+- Extra charges management
+- Application settings (admin phone, AI config, reschedule restrictions, min order value)
+- UPI payment settings (enable/disable, UPI ID, phone, QR code upload)
+- Sticky save button in settings
+- Gallery management
+
+### Homepage
+- 5 sections in order: Book Service, Shop, Ask AI, Set Address, Photos
+- Each with colored icon and description
+- Social links (WhatsApp, Instagram)
+- Branding: "Aquaworld Nature Gallery • Professional Aquarium Service — Hiranandani, Thane"
 
 ## Database Collections
-- `users` - User accounts with address
-- `bookings` - Service bookings
-- `reviews` - Customer reviews
-- `services` - Service definitions with pricing
-- `extra_charges` - Optional add-ons
-- `settings` - App settings (slots, social, config)
-- `slot_locks` - Atomic slot locks to prevent double booking
-- `products` - Product inventory
-- `product_orders` - Product orders
-- `chat_history` - AI conversation logs
-- `ai_usage` - Daily AI usage tracking
+- users, bookings, reviews, services, blocked_slots, slot_locks, settings
+- products, product_orders, amc_plans, gallery, ai_usage, chat_history
 
-## Key Endpoints
-- `/api/auth/login` - User login
-- `/api/bookings` - User bookings CRUD
-- `/api/admin/bookings` - Admin booking management
-- `/api/admin/slots` - Day-wise slot settings
-- `/api/admin/config` - App configuration
-- `/api/admin/products` - Product management
-- `/api/orders` - Product orders
-- `/api/upload/image` - Image upload
-- `/ws/bookings` - WebSocket for real-time updates
+## Key API Endpoints
+- Auth: POST /api/auth/login, GET /api/auth/me
+- Bookings: POST /api/bookings, GET /api/my-bookings, PATCH /api/admin/bookings/{id}
+- AMC: POST /api/admin/amc, GET /api/admin/amc, PUT /api/admin/amc/{id}, POST /api/admin/amc/{id}/complete-visit, GET /api/my-amc
+- Products: GET /api/products, POST /api/admin/products
+- Orders: POST /api/orders, GET /api/orders, GET /api/admin/orders
+- Gallery: GET /api/gallery, POST /api/admin/gallery, PUT /api/admin/gallery/{id}, DELETE /api/admin/gallery/{id}
+- Settings: GET /api/admin/config, PUT /api/admin/config, GET/PUT /api/admin/upi-settings
+- WebSocket: /ws/bookings
 
-## Admin Configurable Settings
-- Admin phone number
-- AI enabled/disabled
-- AI daily question limit (0 = unlimited)
-- Reschedule restriction enabled/disabled
-- Reschedule restriction hours (12/24/48/72)
-- Minimum product order value
-
-## Prioritized Backlog
-
-### P1 (High)
-- Push/SMS notifications for booking status changes
-- Email confirmations for bookings
-
-### P2 (Medium)
-- Data retention policies
-- Map/location integration for addresses
-- Order tracking for products
-
-## Next Tasks
-1. Add notification system for booking/order updates
-2. Add email confirmation flow
-3. Implement data retention policies
-
+## Backlog / Future Tasks
+- P2: Refactor server.py (2200+ lines) into modular structure (/routers, /models, /services)
+- P2: Fix placeholder social media links
+- P3: Push notifications / SMS confirmations
+- P3: Map/location pin integration for service addresses
+- P3: Data retention policies
