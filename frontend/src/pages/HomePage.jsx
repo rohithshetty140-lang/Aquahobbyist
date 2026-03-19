@@ -12,7 +12,8 @@ import {
   ChevronRight,
   MessageSquare,
   Instagram,
-  ShoppingBag
+  ShoppingBag,
+  Camera
 } from 'lucide-react';
 import { motion } from 'framer-motion';
 import axios from 'axios';
@@ -100,6 +101,16 @@ const HomePage = () => {
       color: 'bg-amber-500',
       shadowColor: 'shadow-amber-500/30',
       path: '/address',
+      featured: false
+    },
+    {
+      id: 'photos',
+      title: 'Photos',
+      description: 'View our setup & maintenance gallery',
+      icon: Camera,
+      color: 'bg-rose-500',
+      shadowColor: 'shadow-rose-500/30',
+      path: '/gallery',
       featured: false
     }
   ];

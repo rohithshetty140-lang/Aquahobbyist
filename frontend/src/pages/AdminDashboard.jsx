@@ -37,7 +37,8 @@ import {
   Download,
   Settings,
   Package,
-  ShoppingCart
+  ShoppingCart,
+  Camera
 } from 'lucide-react';
 import { motion } from 'framer-motion';
 import axios from 'axios';
@@ -287,75 +288,56 @@ const AdminDashboard = () => {
     <div className="min-h-screen bg-slate-50">
       {/* Header */}
       <header className="sticky top-0 bg-white/90 backdrop-blur-lg border-b border-slate-100 z-20">
-        <div className="max-w-4xl mx-auto px-6 py-4 flex items-center gap-4">
-          <Button
-            variant="ghost"
-            size="icon"
-            data-testid="back-btn"
-            onClick={() => navigate('/')}
-            className="text-slate-600"
-          >
-            <ArrowLeft className="w-5 h-5" />
-          </Button>
-          <h1 className="font-heading text-xl font-bold text-slate-900 flex-1">Admin Dashboard</h1>
-          <div className="flex gap-2 flex-wrap">
+        <div className="max-w-4xl mx-auto px-4 py-3">
+          <div className="flex items-center gap-3 mb-3">
+            <Button
+              variant="ghost"
+              size="icon"
+              data-testid="back-btn"
+              onClick={() => navigate('/')}
+              className="text-slate-600 shrink-0"
+            >
+              <ArrowLeft className="w-5 h-5" />
+            </Button>
+            <h1 className="font-heading text-lg font-bold text-slate-900 flex-1 truncate">Admin Dashboard</h1>
             <Button
               data-testid="refresh-btn"
               onClick={handleManualRefresh}
               disabled={isRefreshing}
               variant="outline"
-              className="rounded-full"
+              size="sm"
+              className="rounded-full shrink-0"
             >
-              <RefreshCw className={`w-4 h-4 mr-2 ${isRefreshing ? 'animate-spin' : ''}`} />
-              {isRefreshing ? '...' : 'Refresh'}
+              <RefreshCw className={`w-4 h-4 ${isRefreshing ? 'animate-spin' : ''}`} />
             </Button>
+          </div>
+          <div className="flex gap-2 overflow-x-auto pb-1 -mx-1 px-1 scrollbar-hide">
             <Button
               data-testid="export-btn"
               onClick={handleExportBookings}
               disabled={isExporting}
-              className="rounded-full bg-emerald-600 hover:bg-emerald-700 text-white"
+              size="sm"
+              className="rounded-full bg-emerald-600 hover:bg-emerald-700 text-white shrink-0 text-xs"
             >
-              <Download className="w-4 h-4 mr-2" /> {isExporting ? 'Exporting...' : 'Export'}
+              <Download className="w-3.5 h-3.5 mr-1" /> Export
             </Button>
-            <Button
-              data-testid="slots-btn"
-              onClick={() => navigate('/admin/slots')}
-              variant="outline"
-              className="rounded-full"
-            >
-              <Clock className="w-4 h-4 mr-2" /> Slots
+            <Button data-testid="slots-btn" onClick={() => navigate('/admin/slots')} variant="outline" size="sm" className="rounded-full shrink-0 text-xs">
+              <Clock className="w-3.5 h-3.5 mr-1" /> Slots
             </Button>
-            <Button
-              data-testid="pricing-btn"
-              onClick={() => navigate('/admin/pricing')}
-              variant="outline"
-              className="rounded-full"
-            >
-              <IndianRupee className="w-4 h-4 mr-2" /> Pricing
+            <Button data-testid="pricing-btn" onClick={() => navigate('/admin/pricing')} variant="outline" size="sm" className="rounded-full shrink-0 text-xs">
+              <IndianRupee className="w-3.5 h-3.5 mr-1" /> Pricing
             </Button>
-            <Button
-              data-testid="products-btn"
-              onClick={() => navigate('/admin/products')}
-              variant="outline"
-              className="rounded-full"
-            >
-              <Package className="w-4 h-4 mr-2" /> Products
+            <Button data-testid="products-btn" onClick={() => navigate('/admin/products')} variant="outline" size="sm" className="rounded-full shrink-0 text-xs">
+              <Package className="w-3.5 h-3.5 mr-1" /> Products
             </Button>
-            <Button
-              data-testid="amc-btn"
-              onClick={() => navigate('/admin/amc')}
-              variant="outline"
-              className="rounded-full"
-            >
-              <Star className="w-4 h-4 mr-2" /> AMC
+            <Button data-testid="amc-btn" onClick={() => navigate('/admin/amc')} variant="outline" size="sm" className="rounded-full shrink-0 text-xs">
+              <Star className="w-3.5 h-3.5 mr-1" /> AMC
             </Button>
-            <Button
-              data-testid="settings-btn"
-              onClick={() => navigate('/admin/settings')}
-              variant="outline"
-              className="rounded-full"
-            >
-              <Settings className="w-4 h-4 mr-2" /> Settings
+            <Button data-testid="gallery-btn" onClick={() => navigate('/admin/gallery')} variant="outline" size="sm" className="rounded-full shrink-0 text-xs">
+              <Camera className="w-3.5 h-3.5 mr-1" /> Gallery
+            </Button>
+            <Button data-testid="settings-btn" onClick={() => navigate('/admin/settings')} variant="outline" size="sm" className="rounded-full shrink-0 text-xs">
+              <Settings className="w-3.5 h-3.5 mr-1" /> Settings
             </Button>
           </div>
         </div>
@@ -488,8 +470,8 @@ const AdminDashboard = () => {
                       <span className="font-medium">{booking.date}</span> at {booking.time_slot}
                     </div>
                     
-                    {booking.status === 'requested' && (
-                      <div className="flex gap-2">
+                    {['requested', 'rescheduled'].includes(booking.status) && (
+                      <div className="flex gap-2 flex-wrap">
                         <Button
                           size="sm"
                           data-testid={`confirm-booking-${booking.id}-btn`}

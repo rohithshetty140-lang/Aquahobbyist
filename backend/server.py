@@ -1,4 +1,4 @@
-from fastapi import FastAPI, APIRouter, HTTPException, Depends, WebSocket, WebSocketDisconnect, UploadFile, File
+from fastapi import FastAPI, APIRouter, HTTPException, Depends, WebSocket, WebSocketDisconnect, UploadFile, File, Form
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from dotenv import load_dotenv
 from starlette.middleware.cors import CORSMiddleware
@@ -358,6 +358,21 @@ async def login(user_data: UserCreate):
             "created_at": datetime.now(timezone.utc).isoformat()
         }
         await db.users.insert_one(user)
+        
+        # Auto-link any AMC plans created for this phone before registration
+        unlinked_plans = await db.amc_plans.find(
+            {"customer_phone": user_data.phone, "customer_id": None}
+        ).to_list(50)
+        if unlinked_plans:
+            service_address = format_service_address(user)
+            await db.amc_plans.update_many(
+                {"customer_phone": user_data.phone, "customer_id": None},
+                {"$set": {"customer_id": user["id"], "customer_name": user["name"]}}
+            )
+            await db.bookings.update_many(
+                {"user_phone": user_data.phone, "is_amc": True, "linked": False},
+                {"$set": {"user_id": user["id"], "user_name": user["name"], "service_address": service_address, "linked": True}}
+            )
     
     token = create_token(user["id"], user["phone"], user.get("is_admin", False))
     return LoginResponse(token=token, user=UserResponse(**user))
@@ -1754,30 +1769,43 @@ class AmcPlanCreate(BaseModel):
     visit_interval_days: int = 30  # Days between visits
     notes: Optional[str] = ""
 
+class AmcPlanUpdate(BaseModel):
+    plan_name: Optional[str] = None
+    total_visits: Optional[int] = None
+    service_type: Optional[str] = None
+    tank_size: Optional[str] = None
+    visit_interval_days: Optional[int] = None
+    notes: Optional[str] = None
+    status: Optional[str] = None
+
 class AmcVisitReschedule(BaseModel):
     new_date: str
     new_time: str
 
+class GalleryItemCreate(BaseModel):
+    notes: Optional[str] = ""
+
+class GalleryItemUpdate(BaseModel):
+    notes: Optional[str] = None
+
 @api_router.post("/admin/amc")
 async def create_amc_plan(amc: AmcPlanCreate, current_user: dict = Depends(get_admin_user)):
-    """Create AMC plan and auto-generate visits"""
-    # Find customer by phone
+    """Create AMC plan - works even if customer hasn't registered yet"""
     customer = await db.users.find_one({"phone": amc.customer_phone}, {"_id": 0})
-    if not customer:
-        raise HTTPException(status_code=404, detail="Customer not found with this phone number")
     
-    # Get price range
     price_range = await get_dynamic_price_range(amc.service_type, amc.tank_size)
-    service_address = format_service_address(customer)
+    
+    customer_id = customer["id"] if customer else None
+    customer_name = customer["name"] if customer else f"Phone: {amc.customer_phone}"
+    service_address = format_service_address(customer) if customer else ""
     
     now = datetime.now(timezone.utc).isoformat()
     amc_id = str(uuid.uuid4())
     
-    # Create AMC plan
     amc_doc = {
         "id": amc_id,
-        "customer_id": customer["id"],
-        "customer_name": customer["name"],
+        "customer_id": customer_id,
+        "customer_name": customer_name,
         "customer_phone": amc.customer_phone,
         "plan_name": amc.plan_name,
         "total_visits": amc.total_visits,
@@ -1786,14 +1814,14 @@ async def create_amc_plan(amc: AmcPlanCreate, current_user: dict = Depends(get_a
         "tank_size": amc.tank_size,
         "start_date": amc.start_date,
         "visit_interval_days": amc.visit_interval_days,
-        "status": "active",  # active/completed/cancelled
+        "status": "active",
         "notes": amc.notes or "",
         "created_at": now,
         "updated_at": now
     }
     await db.amc_plans.insert_one(amc_doc)
     
-    # Auto-generate all visits as bookings
+    # Auto-generate visits only if customer exists
     from datetime import datetime as dt
     start = dt.strptime(amc.start_date, "%Y-%m-%d")
     default_time = "10:00 AM"
@@ -1803,11 +1831,10 @@ async def create_amc_plan(amc: AmcPlanCreate, current_user: dict = Depends(get_a
         visit_date = start + timedelta(days=i * amc.visit_interval_days)
         visit_date_str = visit_date.strftime("%Y-%m-%d")
         
-        # Create booking for this visit
         booking_doc = {
             "id": str(uuid.uuid4()),
-            "user_id": customer["id"],
-            "user_name": customer["name"],
+            "user_id": customer_id or amc.customer_phone,
+            "user_name": customer_name,
             "user_phone": amc.customer_phone,
             "service_address": service_address,
             "service_type": amc.service_type,
@@ -1823,13 +1850,14 @@ async def create_amc_plan(amc: AmcPlanCreate, current_user: dict = Depends(get_a
             "is_amc": True,
             "amc_id": amc_id,
             "amc_visit_number": i + 1,
+            "linked": customer is not None,
             "created_at": now,
             "updated_at": now
         }
         await db.bookings.insert_one(booking_doc)
         
-        # Lock the slot
-        await lock_slot(visit_date_str, default_time, booking_doc["id"])
+        if customer:
+            await lock_slot(visit_date_str, default_time, booking_doc["id"])
         
         visits_created.append({
             "visit_number": i + 1,
@@ -1915,6 +1943,129 @@ async def reschedule_amc_visit(
     
     await broadcast_booking_update("rescheduled", result)
     return result
+
+# ============== AMC EDIT & COMPLETE ==============
+@api_router.put("/admin/amc/{amc_id}")
+async def update_amc_plan(amc_id: str, update: AmcPlanUpdate, current_user: dict = Depends(get_admin_user)):
+    """Edit an AMC plan"""
+    update_data = {k: v for k, v in update.dict().items() if v is not None}
+    if not update_data:
+        raise HTTPException(status_code=400, detail="No fields to update")
+    update_data["updated_at"] = datetime.now(timezone.utc).isoformat()
+    
+    result = await db.amc_plans.find_one_and_update(
+        {"id": amc_id},
+        {"$set": update_data},
+        return_document=True
+    )
+    if not result:
+        raise HTTPException(status_code=404, detail="AMC plan not found")
+    result.pop("_id", None)
+    return result
+
+@api_router.post("/admin/amc/{amc_id}/complete-visit")
+async def complete_amc_visit(amc_id: str, current_user: dict = Depends(get_admin_user)):
+    """Mark next pending AMC visit as completed"""
+    plan = await db.amc_plans.find_one({"id": amc_id}, {"_id": 0})
+    if not plan:
+        raise HTTPException(status_code=404, detail="AMC plan not found")
+    
+    # Find next uncompleted visit
+    next_visit = await db.bookings.find_one(
+        {"amc_id": amc_id, "status": {"$in": ["confirmed", "rescheduled"]}},
+        {"_id": 0},
+        sort=[("date", 1)]
+    )
+    
+    if not next_visit:
+        raise HTTPException(status_code=400, detail="No pending visits to complete")
+    
+    now = datetime.now(timezone.utc).isoformat()
+    await db.bookings.update_one(
+        {"id": next_visit["id"]},
+        {"$set": {"status": "completed", "updated_at": now}}
+    )
+    
+    # Release slot
+    await release_slot(next_visit["date"], next_visit["time_slot"])
+    
+    # Update plan completed count
+    completed = await db.bookings.count_documents({"amc_id": amc_id, "status": "completed"})
+    status = "completed" if completed >= plan["total_visits"] else "active"
+    await db.amc_plans.update_one(
+        {"id": amc_id},
+        {"$set": {"completed_visits": completed, "status": status, "updated_at": now}}
+    )
+    
+    await broadcast_booking_update("completed", next_visit)
+    return {"completed_visit": next_visit["id"], "total_completed": completed, "plan_status": status}
+
+# ============== GALLERY / PHOTOS ==============
+@api_router.get("/gallery")
+async def get_gallery():
+    """Get all gallery photos (public)"""
+    items = await db.gallery.find({}, {"_id": 0}).sort("created_at", -1).to_list(100)
+    return items
+
+@api_router.post("/admin/gallery")
+async def create_gallery_item(
+    file: UploadFile = File(...),
+    notes: str = Form(""),
+    current_user: dict = Depends(get_admin_user)
+):
+    """Upload gallery photo with notes"""
+    upload_dir = "/app/backend/uploads"
+    os.makedirs(upload_dir, exist_ok=True)
+    
+    ext = file.filename.split(".")[-1] if "." in file.filename else "jpg"
+    filename = f"gallery_{uuid.uuid4().hex[:12]}.{ext}"
+    filepath = os.path.join(upload_dir, filename)
+    
+    content = await file.read()
+    with open(filepath, "wb") as f:
+        f.write(content)
+    
+    now = datetime.now(timezone.utc).isoformat()
+    item = {
+        "id": str(uuid.uuid4()),
+        "image_url": f"/api/uploads/{filename}",
+        "notes": notes,
+        "created_at": now,
+        "updated_at": now
+    }
+    await db.gallery.insert_one(item)
+    item.pop("_id", None)
+    return item
+
+@api_router.put("/admin/gallery/{item_id}")
+async def update_gallery_item(item_id: str, update: GalleryItemUpdate, current_user: dict = Depends(get_admin_user)):
+    """Update gallery item notes"""
+    update_data = {k: v for k, v in update.dict().items() if v is not None}
+    update_data["updated_at"] = datetime.now(timezone.utc).isoformat()
+    result = await db.gallery.find_one_and_update(
+        {"id": item_id}, {"$set": update_data}, return_document=True
+    )
+    if not result:
+        raise HTTPException(status_code=404, detail="Gallery item not found")
+    result.pop("_id", None)
+    return result
+
+@api_router.delete("/admin/gallery/{item_id}")
+async def delete_gallery_item(item_id: str, current_user: dict = Depends(get_admin_user)):
+    """Delete gallery item"""
+    item = await db.gallery.find_one({"id": item_id})
+    if not item:
+        raise HTTPException(status_code=404, detail="Gallery item not found")
+    
+    # Delete file
+    if item.get("image_url"):
+        filename = item["image_url"].split("/")[-1]
+        filepath = os.path.join("/app/backend/uploads", filename)
+        if os.path.exists(filepath):
+            os.remove(filepath)
+    
+    await db.gallery.delete_one({"id": item_id})
+    return {"status": "deleted"}
 
 # ============== COMBINED ORDER SYSTEM ==============
 class CombinedOrderCreate(BaseModel):

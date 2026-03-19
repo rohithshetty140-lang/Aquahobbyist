@@ -13,6 +13,8 @@ import AdminSlotPage from "@/pages/AdminSlotPage";
 import AdminSettingsPage from "@/pages/AdminSettingsPage";
 import AdminProductsPage from "@/pages/AdminProductsPage";
 import AdminAmcPage from "@/pages/AdminAmcPage";
+import GalleryPage from "@/pages/GalleryPage";
+import AdminGalleryPage from "@/pages/AdminGalleryPage";
 import "@/App.css";
 
 const ProtectedRoute = ({ children, adminOnly = false }) => {
@@ -104,6 +106,16 @@ function AppRoutes() {
       <Route path="/admin/amc" element={
         <ProtectedRoute adminOnly>
           <AdminAmcPage />
+        </ProtectedRoute>
+      } />
+      <Route path="/admin/gallery" element={
+        <ProtectedRoute adminOnly>
+          <AdminGalleryPage />
+        </ProtectedRoute>
+      } />
+      <Route path="/gallery" element={
+        <ProtectedRoute>
+          <GalleryPage />
         </ProtectedRoute>
       } />
       <Route path="*" element={<Navigate to="/" replace />} />

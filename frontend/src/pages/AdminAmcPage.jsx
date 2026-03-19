@@ -12,6 +12,14 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
 import { Textarea } from '@/components/ui/textarea';
 import { toast } from 'sonner';
 import { 
@@ -21,7 +29,10 @@ import {
   Calendar,
   User,
   Check,
-  Clock
+  CheckCircle,
+  Clock,
+  Pencil,
+  X
 } from 'lucide-react';
 import { motion } from 'framer-motion';
 import axios from 'axios';
@@ -45,6 +56,11 @@ const AdminAmcPage = () => {
   const [startDate, setStartDate] = useState('');
   const [visitInterval, setVisitInterval] = useState(30);
   const [notes, setNotes] = useState('');
+
+  // Edit dialog
+  const [editDialog, setEditDialog] = useState(false);
+  const [editPlan, setEditPlan] = useState(null);
+  const [editFields, setEditFields] = useState({});
 
   useEffect(() => {
     fetchAmcPlans();
@@ -84,7 +100,7 @@ const AdminAmcPage = () => {
         notes
       }, { headers: getAuthHeaders() });
       
-      toast.success('AMC plan created with scheduled visits!');
+      toast.success('AMC plan created!');
       setShowForm(false);
       resetForm();
       fetchAmcPlans();
@@ -103,6 +119,41 @@ const AdminAmcPage = () => {
     setStartDate('');
     setVisitInterval(30);
     setNotes('');
+  };
+
+  const handleCompleteVisit = async (amcId) => {
+    try {
+      const res = await axios.post(`${API}/admin/amc/${amcId}/complete-visit`, {}, {
+        headers: getAuthHeaders()
+      });
+      toast.success(`Visit completed! (${res.data.total_completed} total)`);
+      fetchAmcPlans();
+    } catch (error) {
+      toast.error(error.response?.data?.detail || 'Failed to complete visit');
+    }
+  };
+
+  const openEditDialog = (plan) => {
+    setEditPlan(plan);
+    setEditFields({
+      plan_name: plan.plan_name,
+      notes: plan.notes || '',
+      status: plan.status
+    });
+    setEditDialog(true);
+  };
+
+  const handleEditSave = async () => {
+    try {
+      await axios.put(`${API}/admin/amc/${editPlan.id}`, editFields, {
+        headers: getAuthHeaders()
+      });
+      toast.success('Plan updated!');
+      setEditDialog(false);
+      fetchAmcPlans();
+    } catch (error) {
+      toast.error('Failed to update plan');
+    }
   };
 
   const planPresets = [
@@ -124,63 +175,58 @@ const AdminAmcPage = () => {
   return (
     <div className="min-h-screen bg-slate-50">
       <header className="sticky top-0 bg-white/90 backdrop-blur-lg border-b border-slate-100 z-20">
-        <div className="max-w-4xl mx-auto px-6 py-4 flex items-center gap-4">
-          <Button
-            variant="ghost"
-            size="icon"
-            data-testid="back-btn"
-            onClick={() => navigate('/admin')}
-            className="text-slate-600"
-          >
+        <div className="max-w-4xl mx-auto px-4 py-3 flex items-center gap-3">
+          <Button variant="ghost" size="icon" data-testid="back-btn" onClick={() => navigate('/admin')}>
             <ArrowLeft className="w-5 h-5" />
           </Button>
-          <div className="flex items-center gap-3 flex-1">
-            <div className="w-10 h-10 bg-amber-500 rounded-xl flex items-center justify-center shadow-lg shadow-amber-500/30">
+          <div className="flex items-center gap-2 flex-1">
+            <div className="w-9 h-9 bg-amber-500 rounded-xl flex items-center justify-center shadow-lg shadow-amber-500/30">
               <Star className="w-5 h-5 text-white" />
             </div>
-            <h1 className="font-heading text-xl font-bold text-slate-900">AMC Plans</h1>
+            <h1 className="font-heading text-lg font-bold text-slate-900">AMC Plans</h1>
           </div>
           <Button
             data-testid="create-amc-btn"
             onClick={() => setShowForm(!showForm)}
+            size="sm"
             className="rounded-full bg-amber-500 hover:bg-amber-600 text-white"
           >
-            <Plus className="w-4 h-4 mr-2" /> New Plan
+            <Plus className="w-4 h-4 mr-1" /> New Plan
           </Button>
         </div>
       </header>
 
-      <div className="max-w-4xl mx-auto p-6 space-y-6">
+      <div className="max-w-4xl mx-auto p-4 space-y-4">
         {/* Create Form */}
         {showForm && (
           <motion.div
             initial={{ opacity: 0, y: -10 }}
             animate={{ opacity: 1, y: 0 }}
-            className="bg-white rounded-xl p-6 border border-slate-200 space-y-5"
+            className="bg-white rounded-xl p-5 border border-slate-200 space-y-4"
           >
-            <h2 className="font-heading text-lg font-semibold text-slate-900">Create AMC Plan</h2>
+            <h2 className="font-heading text-base font-semibold text-slate-900">Create AMC Plan</h2>
 
-            <div className="space-y-2">
-              <Label>Customer Phone Number</Label>
+            <div className="space-y-1.5">
+              <Label className="text-sm">Customer Phone</Label>
               <Input
                 data-testid="amc-customer-phone"
-                placeholder="10-digit phone"
+                placeholder="10-digit phone number"
                 value={customerPhone}
                 onChange={(e) => setCustomerPhone(e.target.value.replace(/\D/g, '').slice(0, 10))}
                 maxLength={10}
               />
-              <p className="text-xs text-slate-400">Customer must already have an account</p>
+              <p className="text-xs text-slate-400">Works even if customer hasn't registered yet</p>
             </div>
 
-            <div className="space-y-2">
-              <Label>Plan Type</Label>
+            <div className="space-y-1.5">
+              <Label className="text-sm">Plan Type</Label>
               <div className="flex flex-wrap gap-2">
                 {planPresets.map((preset) => (
                   <button
                     key={preset.name}
                     data-testid={`plan-${preset.name}-btn`}
                     onClick={() => handlePresetSelect(preset)}
-                    className={`px-4 py-2 rounded-lg text-sm font-medium transition-all ${
+                    className={`px-3 py-1.5 rounded-lg text-sm font-medium transition-all ${
                       planName === preset.name
                         ? 'bg-amber-500 text-white'
                         : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
@@ -192,9 +238,9 @@ const AdminAmcPage = () => {
               </div>
             </div>
 
-            <div className="grid grid-cols-2 gap-4">
-              <div className="space-y-2">
-                <Label>Total Visits</Label>
+            <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-1.5">
+                <Label className="text-sm">Total Visits</Label>
                 <Input
                   data-testid="amc-total-visits"
                   type="number"
@@ -204,8 +250,8 @@ const AdminAmcPage = () => {
                   onChange={(e) => setTotalVisits(parseInt(e.target.value) || 1)}
                 />
               </div>
-              <div className="space-y-2">
-                <Label>Days Between Visits</Label>
+              <div className="space-y-1.5">
+                <Label className="text-sm">Days Between Visits</Label>
                 <Input
                   data-testid="amc-visit-interval"
                   type="number"
@@ -217,25 +263,21 @@ const AdminAmcPage = () => {
               </div>
             </div>
 
-            <div className="grid grid-cols-2 gap-4">
-              <div className="space-y-2">
-                <Label>Service Type</Label>
+            <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-1.5">
+                <Label className="text-sm">Service Type</Label>
                 <Select value={serviceType} onValueChange={setServiceType}>
-                  <SelectTrigger data-testid="amc-service-type">
-                    <SelectValue />
-                  </SelectTrigger>
+                  <SelectTrigger data-testid="amc-service-type"><SelectValue /></SelectTrigger>
                   <SelectContent>
                     <SelectItem value="maintenance">Maintenance</SelectItem>
                     <SelectItem value="setup">Setup</SelectItem>
                   </SelectContent>
                 </Select>
               </div>
-              <div className="space-y-2">
-                <Label>Tank Size</Label>
+              <div className="space-y-1.5">
+                <Label className="text-sm">Tank Size</Label>
                 <Select value={tankSize} onValueChange={setTankSize}>
-                  <SelectTrigger data-testid="amc-tank-size">
-                    <SelectValue />
-                  </SelectTrigger>
+                  <SelectTrigger data-testid="amc-tank-size"><SelectValue /></SelectTrigger>
                   <SelectContent>
                     <SelectItem value="small">Small</SelectItem>
                     <SelectItem value="medium">Medium</SelectItem>
@@ -245,8 +287,8 @@ const AdminAmcPage = () => {
               </div>
             </div>
 
-            <div className="space-y-2">
-              <Label>Start Date</Label>
+            <div className="space-y-1.5">
+              <Label className="text-sm">Start Date</Label>
               <Input
                 data-testid="amc-start-date"
                 type="date"
@@ -256,18 +298,18 @@ const AdminAmcPage = () => {
               />
             </div>
 
-            <div className="space-y-2">
-              <Label>Notes (Optional)</Label>
+            <div className="space-y-1.5">
+              <Label className="text-sm">Notes (Optional)</Label>
               <Textarea
                 data-testid="amc-notes"
                 placeholder="Special instructions..."
                 value={notes}
                 onChange={(e) => setNotes(e.target.value)}
-                className="min-h-[80px]"
+                className="min-h-[60px]"
               />
             </div>
 
-            <div className="flex gap-3">
+            <div className="flex gap-2 pt-2">
               <Button
                 data-testid="submit-amc-btn"
                 onClick={handleCreatePlan}
@@ -276,11 +318,7 @@ const AdminAmcPage = () => {
               >
                 {isSubmitting ? 'Creating...' : 'Create AMC Plan'}
               </Button>
-              <Button
-                variant="outline"
-                onClick={() => { setShowForm(false); resetForm(); }}
-                className="rounded-full"
-              >
+              <Button variant="outline" onClick={() => { setShowForm(false); resetForm(); }} className="rounded-full">
                 Cancel
               </Button>
             </div>
@@ -289,9 +327,9 @@ const AdminAmcPage = () => {
 
         {/* Existing Plans */}
         {isLoading ? (
-          <div className="text-center py-12 text-slate-500">Loading AMC plans...</div>
+          <div className="text-center py-12 text-slate-500">Loading...</div>
         ) : amcPlans.length === 0 ? (
-          <div className="text-center py-12">
+          <div className="text-center py-16">
             <Star className="w-16 h-16 mx-auto text-slate-300 mb-4" />
             <h2 className="text-lg font-medium text-slate-600 mb-2">No AMC Plans</h2>
             <p className="text-sm text-slate-400">Create your first Annual Maintenance Contract</p>
@@ -303,13 +341,13 @@ const AdminAmcPage = () => {
               initial={{ opacity: 0, y: 10 }}
               animate={{ opacity: 1, y: 0 }}
               data-testid={`admin-amc-${plan.id}`}
-              className="bg-white rounded-xl p-5 border border-slate-200"
+              className="bg-white rounded-xl p-4 border border-slate-200"
             >
-              <div className="flex flex-wrap items-start justify-between gap-3 mb-3">
+              <div className="flex flex-wrap items-start justify-between gap-2 mb-3">
                 <div>
                   <div className="flex items-center gap-2 mb-1">
                     <h3 className="font-semibold text-slate-900 capitalize">{plan.plan_name} Plan</h3>
-                    <Badge className={`capitalize ${
+                    <Badge className={`capitalize text-xs ${
                       plan.status === 'active' ? 'bg-emerald-100 text-emerald-700' :
                       plan.status === 'completed' ? 'bg-sky-100 text-sky-700' :
                       'bg-red-100 text-red-700'
@@ -317,42 +355,119 @@ const AdminAmcPage = () => {
                       {plan.status}
                     </Badge>
                   </div>
-                  <div className="flex items-center gap-2 text-sm text-slate-500">
-                    <User className="w-4 h-4" />
+                  <div className="flex items-center gap-1.5 text-sm text-slate-500">
+                    <User className="w-3.5 h-3.5" />
                     <span>{plan.customer_name} ({plan.customer_phone})</span>
                   </div>
                 </div>
-                <div className="text-right text-sm text-slate-500">
+                <div className="text-right text-xs text-slate-500">
                   <div className="flex items-center gap-1">
-                    <Calendar className="w-4 h-4" />
+                    <Calendar className="w-3.5 h-3.5" />
                     <span>Start: {plan.start_date}</span>
                   </div>
                   <p className="capitalize">{plan.service_type} • {plan.tank_size}</p>
                 </div>
               </div>
 
-              <div className="grid grid-cols-3 gap-3">
-                <div className="bg-slate-50 rounded-lg p-3 text-center">
+              {/* Progress */}
+              <div className="grid grid-cols-3 gap-2 mb-3">
+                <div className="bg-slate-50 rounded-lg p-2.5 text-center">
                   <p className="text-lg font-bold text-slate-900">{plan.total_visits}</p>
                   <p className="text-xs text-slate-500">Total</p>
                 </div>
-                <div className="bg-emerald-50 rounded-lg p-3 text-center">
+                <div className="bg-emerald-50 rounded-lg p-2.5 text-center">
                   <p className="text-lg font-bold text-emerald-700">{plan.completed_visits || 0}</p>
                   <p className="text-xs text-slate-500">Done</p>
                 </div>
-                <div className="bg-sky-50 rounded-lg p-3 text-center">
+                <div className="bg-sky-50 rounded-lg p-2.5 text-center">
                   <p className="text-lg font-bold text-sky-700">{plan.total_visits - (plan.completed_visits || 0)}</p>
                   <p className="text-xs text-slate-500">Left</p>
                 </div>
               </div>
 
+              {/* Progress bar */}
+              <div className="w-full bg-slate-100 rounded-full h-1.5 mb-3">
+                <div
+                  className="bg-emerald-500 h-1.5 rounded-full transition-all"
+                  style={{ width: `${Math.min(((plan.completed_visits || 0) / plan.total_visits) * 100, 100)}%` }}
+                />
+              </div>
+
               {plan.notes && (
-                <p className="text-sm text-slate-500 mt-3 italic">Note: {plan.notes}</p>
+                <p className="text-xs text-slate-500 mb-3 italic">Note: {plan.notes}</p>
               )}
+
+              {/* Actions */}
+              <div className="flex gap-2 flex-wrap">
+                {plan.status === 'active' && (
+                  <Button
+                    size="sm"
+                    data-testid={`complete-visit-${plan.id}-btn`}
+                    onClick={() => handleCompleteVisit(plan.id)}
+                    className="bg-emerald-600 hover:bg-emerald-700 text-white rounded-full text-xs"
+                  >
+                    <CheckCircle className="w-3.5 h-3.5 mr-1" /> Complete Visit
+                  </Button>
+                )}
+                <Button
+                  size="sm"
+                  variant="outline"
+                  data-testid={`edit-amc-${plan.id}-btn`}
+                  onClick={() => openEditDialog(plan)}
+                  className="rounded-full text-xs"
+                >
+                  <Pencil className="w-3.5 h-3.5 mr-1" /> Edit
+                </Button>
+              </div>
             </motion.div>
           ))
         )}
       </div>
+
+      {/* Edit Dialog */}
+      <Dialog open={editDialog} onOpenChange={setEditDialog}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Edit AMC Plan</DialogTitle>
+            <DialogDescription>Update plan details</DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4 py-2">
+            <div className="space-y-1.5">
+              <Label className="text-sm">Plan Name</Label>
+              <Input
+                value={editFields.plan_name || ''}
+                onChange={(e) => setEditFields({...editFields, plan_name: e.target.value})}
+                data-testid="edit-plan-name"
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label className="text-sm">Status</Label>
+              <Select value={editFields.status || ''} onValueChange={(v) => setEditFields({...editFields, status: v})}>
+                <SelectTrigger data-testid="edit-plan-status"><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="active">Active</SelectItem>
+                  <SelectItem value="completed">Completed</SelectItem>
+                  <SelectItem value="cancelled">Cancelled</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-1.5">
+              <Label className="text-sm">Notes</Label>
+              <Textarea
+                value={editFields.notes || ''}
+                onChange={(e) => setEditFields({...editFields, notes: e.target.value})}
+                data-testid="edit-plan-notes"
+              />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setEditDialog(false)}>Cancel</Button>
+            <Button onClick={handleEditSave} className="bg-amber-500 hover:bg-amber-600 text-white" data-testid="save-edit-btn">
+              Save Changes
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 };

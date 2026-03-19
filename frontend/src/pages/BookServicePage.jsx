@@ -36,7 +36,8 @@ import {
   RefreshCw,
   X,
   CheckCircle,
-  Star
+  Star,
+  ShoppingBag
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import axios from 'axios';
@@ -115,6 +116,9 @@ const BookServicePage = () => {
   const [amcRescheduleDate, setAmcRescheduleDate] = useState(null);
   const [amcRescheduleTime, setAmcRescheduleTime] = useState('');
   const [amcRescheduleSlots, setAmcRescheduleSlots] = useState([]);
+  
+  // Post-booking shop prompt
+  const [showShopPrompt, setShowShopPrompt] = useState(false);
 
   const serviceIcons = {
     'setup': Droplets,
@@ -363,7 +367,6 @@ const BookServicePage = () => {
         headers: getAuthHeaders()
       });
       toast.success('Booking request submitted successfully!');
-      // Reset form and show bookings
       setServiceType('');
       setTankSize('');
       setSelectedDate(null);
@@ -371,8 +374,8 @@ const BookServicePage = () => {
       setNotes('');
       setSelectedExtras([]);
       setStep(1);
-      setActiveTab('bookings');
       fetchMyBookings();
+      setShowShopPrompt(true);
     } catch (error) {
       console.error('Booking error:', error);
       toast.error(error.response?.data?.detail || 'Failed to submit booking');
@@ -1417,6 +1420,35 @@ const BookServicePage = () => {
               className="bg-amber-500 hover:bg-amber-600"
             >
               {submittingReview ? 'Submitting...' : 'Submit Review'}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Post-Booking Shop Prompt */}
+      <Dialog open={showShopPrompt} onOpenChange={setShowShopPrompt}>
+        <DialogContent className="sm:max-w-sm">
+          <DialogHeader>
+            <DialogTitle>Booking Submitted!</DialogTitle>
+            <DialogDescription>
+              Would you like to add aquarium products for this service?
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter className="flex-col gap-2 sm:flex-col">
+            <Button
+              data-testid="go-to-shop-btn"
+              onClick={() => { setShowShopPrompt(false); navigate('/shop'); }}
+              className="w-full bg-purple-600 hover:bg-purple-700 text-white rounded-full"
+            >
+              <ShoppingBag className="w-4 h-4 mr-2" /> Browse Products
+            </Button>
+            <Button
+              variant="outline"
+              data-testid="skip-shop-btn"
+              onClick={() => { setShowShopPrompt(false); setActiveTab('bookings'); }}
+              className="w-full rounded-full"
+            >
+              Skip for Now
             </Button>
           </DialogFooter>
         </DialogContent>

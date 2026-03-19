@@ -432,23 +432,25 @@ const AdminSettingsPage = () => {
           </div>
         </motion.div>
 
-        {/* Save Button */}
-        <Button
-          data-testid="save-settings-btn"
-          onClick={saveConfig}
-          disabled={isSaving}
-          className="w-full h-12 bg-slate-800 hover:bg-slate-900 text-white rounded-full font-medium"
-        >
-          {isSaving ? 'Saving...' : (
-            <>
-              <Save className="w-4 h-4 mr-2" /> Save All Settings
-            </>
-          )}
-        </Button>
+        <div className="h-20" />
+      </div>
 
-        <p className="text-sm text-slate-500 text-center">
-          Changes take effect immediately
-        </p>
+      {/* Sticky Save Button */}
+      <div className="fixed bottom-0 left-0 right-0 bg-white/90 backdrop-blur-lg border-t border-slate-100 p-4 z-30">
+        <div className="max-w-4xl mx-auto">
+          <Button
+            data-testid="save-settings-btn"
+            onClick={saveConfig}
+            disabled={isSaving}
+            className="w-full h-12 bg-slate-800 hover:bg-slate-900 text-white rounded-full font-medium"
+          >
+            {isSaving ? 'Saving...' : (
+              <>
+                <Save className="w-4 h-4 mr-2" /> Save All Settings
+              </>
+            )}
+          </Button>
+        </div>
       </div>
     </div>
   );
