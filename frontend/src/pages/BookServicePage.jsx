@@ -151,10 +151,8 @@ const BookServicePage = () => {
           wsRef.current.onmessage = (event) => {
             const data = JSON.parse(event.data);
             if (data.type === 'booking_update') {
-              // Refresh bookings on any update
-              fetchMyBookings();
-              fetchAmcPlans();
-              // Refresh availability if on booking tab
+              fetchMyBookings(true);
+              fetchAmcPlans(true);
               if (selectedDate) {
                 fetchAvailability(format(selectedDate, 'yyyy-MM-dd'));
               }
@@ -163,12 +161,10 @@ const BookServicePage = () => {
           
           wsRef.current.onclose = () => {
             console.log('WebSocket disconnected, reconnecting...');
-            setTimeout(connectWebSocket, 3000);
+            setTimeout(connectWebSocket, 5000);
           };
           
-          wsRef.current.onerror = (error) => {
-            console.error('WebSocket error:', error);
-          };
+          wsRef.current.onerror = () => {};
         } catch (e) {
           console.error('WebSocket connection error:', e);
         }
@@ -177,14 +173,7 @@ const BookServicePage = () => {
     
     connectWebSocket();
     
-    // Auto-refresh every 10 seconds
-    const refreshInterval = setInterval(() => {
-      fetchMyBookings();
-      fetchAmcPlans();
-    }, 10000);
-    
     return () => {
-      clearInterval(refreshInterval);
       if (wsRef.current) {
         wsRef.current.close();
       }
@@ -205,15 +194,15 @@ const BookServicePage = () => {
     toast.success('Refreshed!');
   };
 
-  const fetchAmcPlans = async () => {
-    setLoadingAmc(true);
+  const fetchAmcPlans = async (silent = false) => {
+    if (!silent) setLoadingAmc(true);
     try {
       const response = await axios.get(`${API}/my-amc`, { headers: getAuthHeaders() });
       setAmcPlans(response.data);
     } catch (error) {
       console.error('Error fetching AMC:', error);
     }
-    setLoadingAmc(false);
+    if (!silent) setLoadingAmc(false);
   };
 
   const fetchAmcRescheduleSlots = async (date) => {
@@ -281,8 +270,8 @@ const BookServicePage = () => {
     }
   }, [selectedDate]);
 
-  const fetchMyBookings = async () => {
-    setLoadingBookings(true);
+  const fetchMyBookings = async (silent = false) => {
+    if (!silent) setLoadingBookings(true);
     try {
       const response = await axios.get(`${API}/bookings`, {
         headers: getAuthHeaders()
@@ -291,7 +280,7 @@ const BookServicePage = () => {
     } catch (error) {
       console.error('Error fetching bookings:', error);
     }
-    setLoadingBookings(false);
+    if (!silent) setLoadingBookings(false);
   };
 
   const fetchMyReviews = async () => {

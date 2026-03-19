@@ -137,6 +137,8 @@ const AdminAmcPage = () => {
     setEditPlan(plan);
     setEditFields({
       plan_name: plan.plan_name,
+      total_visits: plan.total_visits,
+      completed_visits: plan.completed_visits || 0,
       notes: plan.notes || '',
       status: plan.status
     });
@@ -439,6 +441,35 @@ const AdminAmcPage = () => {
                 onChange={(e) => setEditFields({...editFields, plan_name: e.target.value})}
                 data-testid="edit-plan-name"
               />
+            </div>
+            <div className="grid grid-cols-3 gap-3">
+              <div className="space-y-1.5">
+                <Label className="text-sm">Total Visits</Label>
+                <Input
+                  type="number"
+                  min="1"
+                  value={editFields.total_visits || 0}
+                  onChange={(e) => setEditFields({...editFields, total_visits: parseInt(e.target.value) || 1})}
+                  data-testid="edit-total-visits"
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label className="text-sm">Completed</Label>
+                <Input
+                  type="number"
+                  min="0"
+                  max={editFields.total_visits || 100}
+                  value={editFields.completed_visits || 0}
+                  onChange={(e) => setEditFields({...editFields, completed_visits: Math.min(parseInt(e.target.value) || 0, editFields.total_visits || 100)})}
+                  data-testid="edit-completed-visits"
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label className="text-sm">Remaining</Label>
+                <div className="h-10 flex items-center justify-center bg-slate-50 rounded-md border text-sm font-medium text-sky-700">
+                  {(editFields.total_visits || 0) - (editFields.completed_visits || 0)}
+                </div>
+              </div>
             </div>
             <div className="space-y-1.5">
               <Label className="text-sm">Status</Label>

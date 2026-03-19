@@ -1374,57 +1374,101 @@ import io
 import csv
 
 @api_router.get("/admin/export/bookings")
-async def export_bookings_to_excel(current_user: dict = Depends(get_admin_user)):
-    """Export all bookings to CSV/Excel format"""
+async def export_bookings_and_orders(current_user: dict = Depends(get_admin_user)):
+    """Export all bookings AND product orders to CSV"""
     bookings = await db.bookings.find({}, {"_id": 0}).sort("created_at", -1).to_list(5000)
+    orders = await db.product_orders.find({}, {"_id": 0}).sort("created_at", -1).to_list(5000)
     
-    # Create CSV in memory
     output = io.StringIO()
     writer = csv.writer(output)
     
-    # Header row
+    # ---- BOOKINGS SHEET ----
+    writer.writerow(["=== SERVICE BOOKINGS ==="])
     writer.writerow([
-        "Booking ID",
-        "Customer Name",
-        "Phone",
-        "Service Address",
-        "Service Type",
-        "Tank Size",
-        "Booking Date",
-        "Time Slot",
-        "Status",
-        "Price Range",
-        "Notes",
-        "Created At"
+        "Type", "Customer Name", "Phone", "Service Address",
+        "Service Type", "Tank Size", "Date", "Time Slot",
+        "Status", "Price Range", "AMC", "Notes", "Created"
     ])
     
-    # Data rows
-    for booking in bookings:
+    for b in bookings:
         writer.writerow([
-            booking.get("id", ""),
-            booking.get("user_name", ""),
-            booking.get("user_phone", ""),
-            booking.get("service_address", "N/A"),
-            booking.get("service_type", "").capitalize(),
-            booking.get("tank_size", "").capitalize(),
-            booking.get("date", ""),
-            booking.get("time_slot", ""),
-            booking.get("status", "").capitalize(),
-            booking.get("price_range", ""),
-            booking.get("notes", ""),
-            booking.get("created_at", "")[:10] if booking.get("created_at") else ""
+            "BOOKING",
+            b.get("user_name", ""),
+            b.get("user_phone", ""),
+            b.get("service_address", "N/A"),
+            b.get("service_type", "").capitalize(),
+            b.get("tank_size", "").capitalize(),
+            b.get("date", ""),
+            b.get("time_slot", ""),
+            b.get("status", "").capitalize(),
+            b.get("price_range", ""),
+            "Yes" if b.get("is_amc") else "No",
+            b.get("notes", ""),
+            b.get("created_at", "")[:10] if b.get("created_at") else ""
+        ])
+    
+    writer.writerow([])
+    
+    # ---- ORDERS SHEET ----
+    writer.writerow(["=== PRODUCT ORDERS ==="])
+    writer.writerow([
+        "Type", "Customer Name", "Phone", "Delivery Address",
+        "Items", "Total (INR)", "Order Status", "Payment Status",
+        "Payment Method", "Notes", "Created"
+    ])
+    
+    for o in orders:
+        items_str = "; ".join([f"{it.get('name','')} x{it.get('quantity','')}" for it in (o.get("items") or [])])
+        writer.writerow([
+            "ORDER",
+            o.get("user_name", ""),
+            o.get("user_phone", ""),
+            o.get("delivery_address", "N/A"),
+            items_str,
+            o.get("total", 0),
+            o.get("status", "").capitalize(),
+            o.get("payment_status", "").capitalize(),
+            o.get("payment_method", ""),
+            o.get("notes", ""),
+            o.get("created_at", "")[:10] if o.get("created_at") else ""
         ])
     
     output.seek(0)
     
-    # Return as downloadable CSV file
     return StreamingResponse(
         iter([output.getvalue()]),
         media_type="text/csv",
         headers={
-            "Content-Disposition": f"attachment; filename=aquaworld_bookings_{datetime.now(timezone.utc).strftime('%Y%m%d')}.csv"
+            "Content-Disposition": f"attachment; filename=aquaworld_export_{datetime.now(timezone.utc).strftime('%Y%m%d')}.csv"
         }
     )
+
+
+@api_router.get("/admin/customer-activity")
+async def get_customer_activity(current_user: dict = Depends(get_admin_user)):
+    """Get bookings and orders grouped by customer phone"""
+    bookings = await db.bookings.find({}, {"_id": 0}).sort("created_at", -1).to_list(5000)
+    orders = await db.product_orders.find({}, {"_id": 0}).sort("created_at", -1).to_list(5000)
+    
+    customers = {}
+    for b in bookings:
+        phone = b.get("user_phone", "unknown")
+        if phone not in customers:
+            customers[phone] = {"name": b.get("user_name", ""), "phone": phone, "bookings": [], "orders": []}
+        customers[phone]["bookings"].append(b)
+        if b.get("user_name"):
+            customers[phone]["name"] = b["user_name"]
+    
+    for o in orders:
+        phone = o.get("user_phone", "unknown")
+        if phone not in customers:
+            customers[phone] = {"name": o.get("user_name", ""), "phone": phone, "bookings": [], "orders": []}
+        customers[phone]["orders"].append(o)
+        if o.get("user_name"):
+            customers[phone]["name"] = o["user_name"]
+    
+    result = sorted(customers.values(), key=lambda c: len(c["bookings"]) + len(c["orders"]), reverse=True)
+    return result
 
 # ============== SERVICES & PRICING ROUTES ==============
 @api_router.get("/services")
@@ -1772,6 +1816,7 @@ class AmcPlanCreate(BaseModel):
 class AmcPlanUpdate(BaseModel):
     plan_name: Optional[str] = None
     total_visits: Optional[int] = None
+    completed_visits: Optional[int] = None
     service_type: Optional[str] = None
     tank_size: Optional[str] = None
     visit_interval_days: Optional[int] = None
@@ -1947,20 +1992,113 @@ async def reschedule_amc_visit(
 # ============== AMC EDIT & COMPLETE ==============
 @api_router.put("/admin/amc/{amc_id}")
 async def update_amc_plan(amc_id: str, update: AmcPlanUpdate, current_user: dict = Depends(get_admin_user)):
-    """Edit an AMC plan"""
+    """Edit an AMC plan - supports changing total/completed visits with booking auto-adjustment"""
+    plan = await db.amc_plans.find_one({"id": amc_id}, {"_id": 0})
+    if not plan:
+        raise HTTPException(status_code=404, detail="AMC plan not found")
+    
     update_data = {k: v for k, v in update.dict().items() if v is not None}
     if not update_data:
         raise HTTPException(status_code=400, detail="No fields to update")
-    update_data["updated_at"] = datetime.now(timezone.utc).isoformat()
     
-    result = await db.amc_plans.find_one_and_update(
-        {"id": amc_id},
-        {"$set": update_data},
-        return_document=True
-    )
-    if not result:
-        raise HTTPException(status_code=404, detail="AMC plan not found")
-    result.pop("_id", None)
+    now = datetime.now(timezone.utc).isoformat()
+    update_data["updated_at"] = now
+    
+    new_total = update_data.get("total_visits", plan["total_visits"])
+    new_completed = update_data.get("completed_visits", plan.get("completed_visits", 0))
+    
+    # If completed_visits changed, mark that many visits as completed from oldest first
+    if "completed_visits" in update_data:
+        all_visits = await db.bookings.find(
+            {"amc_id": amc_id, "status": {"$ne": "cancelled"}},
+            {"_id": 0}
+        ).sort("date", 1).to_list(200)
+        
+        for i, visit in enumerate(all_visits):
+            if i < new_completed and visit["status"] != "completed":
+                await db.bookings.update_one(
+                    {"id": visit["id"]},
+                    {"$set": {"status": "completed", "updated_at": now}}
+                )
+                await release_slot(visit["date"], visit["time_slot"])
+            elif i >= new_completed and visit["status"] == "completed":
+                await db.bookings.update_one(
+                    {"id": visit["id"]},
+                    {"$set": {"status": "confirmed", "updated_at": now}}
+                )
+    
+    # If total_visits increased, generate additional visit bookings
+    if "total_visits" in update_data and new_total > plan["total_visits"]:
+        existing_count = await db.bookings.count_documents({"amc_id": amc_id, "status": {"$ne": "cancelled"}})
+        extra_needed = new_total - existing_count
+        
+        if extra_needed > 0:
+            last_visit = await db.bookings.find_one(
+                {"amc_id": amc_id, "status": {"$ne": "cancelled"}},
+                {"_id": 0},
+                sort=[("date", -1)]
+            )
+            interval = plan.get("visit_interval_days", 30)
+            price_range = await get_dynamic_price_range(plan["service_type"], plan["tank_size"])
+            
+            from datetime import datetime as dt
+            last_date = dt.strptime(last_visit["date"], "%Y-%m-%d") if last_visit else dt.now()
+            
+            for i in range(extra_needed):
+                visit_date = last_date + timedelta(days=(i + 1) * interval)
+                visit_date_str = visit_date.strftime("%Y-%m-%d")
+                visit_num = existing_count + i + 1
+                
+                booking_doc = {
+                    "id": str(uuid.uuid4()),
+                    "user_id": plan.get("customer_id") or plan["customer_phone"],
+                    "user_name": plan["customer_name"],
+                    "user_phone": plan["customer_phone"],
+                    "service_address": "",
+                    "service_type": plan["service_type"],
+                    "tank_size": plan["tank_size"],
+                    "date": visit_date_str,
+                    "time_slot": "10:00 AM",
+                    "notes": f"AMC Visit {visit_num}/{new_total} - {plan['plan_name']}",
+                    "status": "confirmed",
+                    "price_range": price_range,
+                    "extra_charges": [],
+                    "estimated_total": price_range,
+                    "final_price": None,
+                    "is_amc": True,
+                    "amc_id": amc_id,
+                    "amc_visit_number": visit_num,
+                    "linked": plan.get("customer_id") is not None,
+                    "created_at": now,
+                    "updated_at": now
+                }
+                await db.bookings.insert_one(booking_doc)
+    
+    # If total_visits decreased, cancel excess future visits
+    elif "total_visits" in update_data and new_total < plan["total_visits"]:
+        future_visits = await db.bookings.find(
+            {"amc_id": amc_id, "status": {"$in": ["confirmed", "rescheduled"]}},
+            {"_id": 0}
+        ).sort("date", -1).to_list(200)
+        
+        active_count = await db.bookings.count_documents({"amc_id": amc_id, "status": {"$ne": "cancelled"}})
+        to_cancel = active_count - new_total
+        
+        for visit in future_visits[:max(0, to_cancel)]:
+            await db.bookings.update_one(
+                {"id": visit["id"]},
+                {"$set": {"status": "cancelled", "updated_at": now}}
+            )
+            await release_slot(visit["date"], visit["time_slot"])
+    
+    # Auto-calculate status
+    if new_completed >= new_total:
+        update_data["status"] = "completed"
+    elif plan["status"] == "completed" and new_completed < new_total:
+        update_data["status"] = "active"
+    
+    await db.amc_plans.update_one({"id": amc_id}, {"$set": update_data})
+    result = await db.amc_plans.find_one({"id": amc_id}, {"_id": 0})
     return result
 
 @api_router.post("/admin/amc/{amc_id}/complete-visit")

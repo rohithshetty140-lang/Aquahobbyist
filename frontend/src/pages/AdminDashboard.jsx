@@ -55,6 +55,7 @@ const AdminDashboard = () => {
   const [bookings, setBookings] = useState([]);
   const [reviews, setReviews] = useState([]);
   const [productOrders, setProductOrders] = useState([]);
+  const [customerActivity, setCustomerActivity] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
   
@@ -82,20 +83,16 @@ const AdminDashboard = () => {
           wsRef.current.onmessage = (event) => {
             const data = JSON.parse(event.data);
             if (data.type === 'booking_update') {
-              // Refresh data on any update
-              fetchData();
-              toast.info('Bookings updated');
+              fetchData(true);
             }
           };
           
           wsRef.current.onclose = () => {
             console.log('Admin WebSocket disconnected, reconnecting...');
-            setTimeout(connectWebSocket, 3000);
+            setTimeout(connectWebSocket, 5000);
           };
           
-          wsRef.current.onerror = (error) => {
-            console.error('Admin WebSocket error:', error);
-          };
+          wsRef.current.onerror = () => {};
         } catch (e) {
           console.error('Admin WebSocket connection error:', e);
         }
@@ -104,13 +101,7 @@ const AdminDashboard = () => {
     
     connectWebSocket();
     
-    // Auto-refresh every 10 seconds
-    const refreshInterval = setInterval(() => {
-      fetchData();
-    }, 10000);
-    
     return () => {
-      clearInterval(refreshInterval);
       if (wsRef.current) {
         wsRef.current.close();
       }
@@ -124,24 +115,26 @@ const AdminDashboard = () => {
     toast.success('Data refreshed!');
   };
 
-  const fetchData = async () => {
-    setIsLoading(true);
+  const fetchData = async (silent = false) => {
+    if (!silent) setIsLoading(true);
     try {
-      const [statsRes, bookingsRes, reviewsRes, ordersRes] = await Promise.all([
+      const [statsRes, bookingsRes, reviewsRes, ordersRes, activityRes] = await Promise.all([
         axios.get(`${API}/admin/stats`, { headers: getAuthHeaders() }),
         axios.get(`${API}/admin/bookings`, { headers: getAuthHeaders() }),
         axios.get(`${API}/admin/reviews`, { headers: getAuthHeaders() }),
-        axios.get(`${API}/admin/orders`, { headers: getAuthHeaders() }).catch(() => ({ data: [] }))
+        axios.get(`${API}/admin/orders`, { headers: getAuthHeaders() }).catch(() => ({ data: [] })),
+        axios.get(`${API}/admin/customer-activity`, { headers: getAuthHeaders() }).catch(() => ({ data: [] }))
       ]);
       setStats(statsRes.data);
       setBookings(bookingsRes.data);
       setReviews(reviewsRes.data);
       setProductOrders(ordersRes.data);
+      setCustomerActivity(activityRes.data);
     } catch (error) {
       console.error('Error fetching admin data:', error);
-      toast.error('Failed to load admin data');
+      if (!silent) toast.error('Failed to load admin data');
     }
-    setIsLoading(false);
+    if (!silent) setIsLoading(false);
   };
 
   const updateBookingStatus = async (bookingId, status, rescheduleData = null) => {
@@ -319,7 +312,7 @@ const AdminDashboard = () => {
               size="sm"
               className="rounded-full bg-emerald-600 hover:bg-emerald-700 text-white shrink-0 text-xs"
             >
-              <Download className="w-3.5 h-3.5 mr-1" /> Export
+              <Download className="w-3.5 h-3.5 mr-1" /> Export All
             </Button>
             <Button data-testid="slots-btn" onClick={() => navigate('/admin/slots')} variant="outline" size="sm" className="rounded-full shrink-0 text-xs">
               <Clock className="w-3.5 h-3.5 mr-1" /> Slots
@@ -418,15 +411,18 @@ const AdminDashboard = () => {
 
         {/* Tabs */}
         <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
-          <TabsList className="grid w-full grid-cols-3 mb-6">
+          <TabsList className="grid w-full grid-cols-4 mb-6">
             <TabsTrigger value="bookings" data-testid="tab-bookings">
-              Bookings ({bookings.length})
+              Bookings
             </TabsTrigger>
             <TabsTrigger value="orders" data-testid="tab-orders">
-              Orders ({productOrders.length})
+              Orders
+            </TabsTrigger>
+            <TabsTrigger value="customers" data-testid="tab-customers">
+              Customers
             </TabsTrigger>
             <TabsTrigger value="reviews" data-testid="tab-reviews">
-              Reviews ({reviews.length})
+              Reviews
             </TabsTrigger>
           </TabsList>
 
@@ -640,6 +636,71 @@ const AdminDashboard = () => {
                         <X className="w-4 h-4 mr-1" /> Cancel
                       </Button>
                     )}
+                  </div>
+                </motion.div>
+              ))
+            )}
+          </TabsContent>
+
+          {/* Customers Tab - Bookings + Orders grouped by customer */}
+          <TabsContent value="customers" className="space-y-4">
+            {customerActivity.length === 0 ? (
+              <div className="text-center py-12 text-slate-500">No customer activity</div>
+            ) : (
+              customerActivity.map((cust) => (
+                <motion.div
+                  key={cust.phone}
+                  initial={{ opacity: 0, y: 10 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  data-testid={`customer-${cust.phone}`}
+                  className="bg-white rounded-xl border border-slate-200 overflow-hidden"
+                >
+                  {/* Customer header */}
+                  <div className="px-4 py-3 bg-slate-50 border-b border-slate-100 flex items-center justify-between">
+                    <div className="flex items-center gap-2">
+                      <div className="w-8 h-8 bg-sky-100 rounded-full flex items-center justify-center">
+                        <Users className="w-4 h-4 text-sky-600" />
+                      </div>
+                      <div>
+                        <p className="font-semibold text-slate-900 text-sm">{cust.name}</p>
+                        <p className="text-xs text-slate-500">{cust.phone}</p>
+                      </div>
+                    </div>
+                    <div className="flex gap-2">
+                      <Badge className="bg-sky-100 text-sky-700 text-xs">{cust.bookings.length} bookings</Badge>
+                      <Badge className="bg-purple-100 text-purple-700 text-xs">{cust.orders.length} orders</Badge>
+                    </div>
+                  </div>
+                  
+                  <div className="p-3 space-y-2">
+                    {/* Bookings */}
+                    {cust.bookings.slice(0, 5).map((b) => (
+                      <div key={b.id} className="flex items-center justify-between text-sm p-2 bg-sky-50/50 rounded-lg">
+                        <div className="flex items-center gap-2 min-w-0">
+                          <CalendarIcon className="w-3.5 h-3.5 text-sky-500 shrink-0" />
+                          <span className="truncate text-slate-700">
+                            {b.service_type} ({b.tank_size}) — {b.date}
+                          </span>
+                        </div>
+                        {getStatusBadge(b.status)}
+                      </div>
+                    ))}
+                    {cust.bookings.length > 5 && (
+                      <p className="text-xs text-slate-400 text-center">+{cust.bookings.length - 5} more bookings</p>
+                    )}
+                    
+                    {/* Orders */}
+                    {cust.orders.map((o) => (
+                      <div key={o.id} className="flex items-center justify-between text-sm p-2 bg-purple-50/50 rounded-lg">
+                        <div className="flex items-center gap-2 min-w-0">
+                          <ShoppingCart className="w-3.5 h-3.5 text-purple-500 shrink-0" />
+                          <span className="truncate text-slate-700">
+                            {(o.items || []).map(it => `${it.name} x${it.quantity}`).join(', ')} — ₹{o.total}
+                          </span>
+                        </div>
+                        {getStatusBadge(o.status)}
+                      </div>
+                    ))}
                   </div>
                 </motion.div>
               ))
