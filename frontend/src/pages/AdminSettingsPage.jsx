@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
+import { Badge } from '@/components/ui/badge';
 import { toast } from 'sonner';
 import { 
   ArrowLeft, 
@@ -15,7 +16,8 @@ import {
   Save,
   ShoppingBag,
   QrCode,
-  Upload
+  Upload,
+  Shield
 } from 'lucide-react';
 import { motion } from 'framer-motion';
 import axios from 'axios';
@@ -23,7 +25,7 @@ import axios from 'axios';
 const API = `${process.env.REACT_APP_BACKEND_URL}/api`;
 
 const AdminSettingsPage = () => {
-  const { getAuthHeaders } = useAuth();
+  const { getAuthHeaders, isSuperAdmin } = useAuth();
   const navigate = useNavigate();
   const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
@@ -160,104 +162,123 @@ const AdminSettingsPage = () => {
             <div className="w-10 h-10 bg-slate-800 rounded-xl flex items-center justify-center shadow-lg shadow-slate-800/30">
               <Settings className="w-5 h-5 text-white" />
             </div>
-            <h1 className="font-heading text-xl font-bold text-slate-900">App Settings</h1>
+            <div>
+              <h1 className="font-heading text-xl font-bold text-slate-900">
+                {isSuperAdmin() ? 'Platform Settings' : 'Shop Settings'}
+              </h1>
+              {isSuperAdmin() && (
+                <Badge className="bg-purple-100 text-purple-700 text-xs mt-0.5">
+                  <Shield className="w-3 h-3 mr-1" /> Super Admin
+                </Badge>
+              )}
+            </div>
           </div>
         </div>
       </header>
 
       <div className="max-w-4xl mx-auto p-6 space-y-6">
-        {/* Admin Access */}
-        <motion.div
-          initial={{ opacity: 0, y: 10 }}
-          animate={{ opacity: 1, y: 0 }}
-          className="bg-white rounded-xl p-6 border border-slate-200"
-        >
-          <div className="flex items-center gap-3 mb-4">
-            <div className="w-10 h-10 bg-blue-100 rounded-xl flex items-center justify-center">
-              <User className="w-5 h-5 text-blue-600" />
-            </div>
-            <div>
-              <h2 className="font-heading text-lg font-semibold text-slate-900">Admin Access</h2>
-              <p className="text-sm text-slate-500">Configure who has admin privileges</p>
-            </div>
-          </div>
-          
-          <div className="space-y-2">
-            <Label>Admin Phone Number</Label>
-            <Input
-              data-testid="admin-phone-input"
-              placeholder="10-digit phone number"
-              value={adminPhone}
-              onChange={(e) => setAdminPhone(e.target.value.replace(/\D/g, '').slice(0, 10))}
-              maxLength={10}
-            />
-            <p className="text-xs text-slate-400">
-              This phone number will have admin access to the dashboard
-            </p>
-          </div>
-        </motion.div>
-
-        {/* AI Settings */}
-        <motion.div
-          initial={{ opacity: 0, y: 10 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.1 }}
-          className="bg-white rounded-xl p-6 border border-slate-200"
-        >
-          <div className="flex items-center gap-3 mb-4">
-            <div className="w-10 h-10 bg-purple-100 rounded-xl flex items-center justify-center">
-              <Bot className="w-5 h-5 text-purple-600" />
-            </div>
-            <div>
-              <h2 className="font-heading text-lg font-semibold text-slate-900">AI Assistant Settings</h2>
-              <p className="text-sm text-slate-500">Control the "Ask AI" feature</p>
-            </div>
-          </div>
-          
-          <div className="space-y-6">
-            {/* Enable/Disable AI */}
-            <div className="flex items-center justify-between py-3 border-b border-slate-100">
+        {/* SUPER ADMIN ONLY - Admin Access */}
+        {isSuperAdmin() && (
+          <motion.div
+            initial={{ opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
+            className="bg-white rounded-xl p-6 border border-purple-200 ring-1 ring-purple-100"
+          >
+            <div className="flex items-center gap-3 mb-4">
+              <div className="w-10 h-10 bg-purple-100 rounded-xl flex items-center justify-center">
+                <User className="w-5 h-5 text-purple-600" />
+              </div>
               <div>
-                <p className="font-medium text-slate-800">Enable AI Assistant</p>
-                <p className="text-sm text-slate-500">Allow customers to use "Ask AI" feature</p>
+                <div className="flex items-center gap-2">
+                  <h2 className="font-heading text-lg font-semibold text-slate-900">Admin Access</h2>
+                  <Badge className="bg-purple-100 text-purple-600 text-xs">Super Admin Only</Badge>
+                </div>
+                <p className="text-sm text-slate-500">Configure who has admin privileges</p>
               </div>
-              <Switch
-                data-testid="ai-enabled-switch"
-                checked={aiEnabled}
-                onCheckedChange={setAiEnabled}
-              />
             </div>
-
-            {/* Daily Limit */}
+            
             <div className="space-y-2">
-              <Label>Daily AI Question Limit per User</Label>
-              <div className="flex items-center gap-4">
-                <Input
-                  data-testid="ai-limit-input"
-                  type="number"
-                  min="0"
-                  max="100"
-                  value={aiDailyLimit}
-                  onChange={(e) => setAiDailyLimit(parseInt(e.target.value) || 0)}
-                  className="w-24"
-                  disabled={!aiEnabled}
-                />
-                <span className="text-sm text-slate-500">
-                  {aiDailyLimit === 0 ? 'Unlimited' : `${aiDailyLimit} questions/day`}
-                </span>
-              </div>
+              <Label>Admin Phone Number</Label>
+              <Input
+                data-testid="admin-phone-input"
+                placeholder="10-digit phone number"
+                value={adminPhone}
+                onChange={(e) => setAdminPhone(e.target.value.replace(/\D/g, '').slice(0, 10))}
+                maxLength={10}
+              />
               <p className="text-xs text-slate-400">
-                Set to 0 for unlimited. Each AI query uses credits from your Emergent LLM Key.
+                This phone number will have Super Admin access to the platform
               </p>
             </div>
-          </div>
-        </motion.div>
+          </motion.div>
+        )}
 
-        {/* Reschedule Restriction */}
+        {/* SUPER ADMIN ONLY - AI Settings */}
+        {isSuperAdmin() && (
+          <motion.div
+            initial={{ opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ delay: 0.1 }}
+            className="bg-white rounded-xl p-6 border border-purple-200 ring-1 ring-purple-100"
+          >
+            <div className="flex items-center gap-3 mb-4">
+              <div className="w-10 h-10 bg-purple-100 rounded-xl flex items-center justify-center">
+                <Bot className="w-5 h-5 text-purple-600" />
+              </div>
+              <div>
+                <div className="flex items-center gap-2">
+                  <h2 className="font-heading text-lg font-semibold text-slate-900">AI Assistant Settings</h2>
+                  <Badge className="bg-purple-100 text-purple-600 text-xs">Super Admin Only</Badge>
+                </div>
+                <p className="text-sm text-slate-500">Control the Ask AI feature platform-wide</p>
+              </div>
+            </div>
+            
+            <div className="space-y-6">
+              {/* Enable/Disable AI */}
+              <div className="flex items-center justify-between py-3 border-b border-slate-100">
+                <div>
+                  <p className="font-medium text-slate-800">Enable AI Assistant</p>
+                  <p className="text-sm text-slate-500">Allow customers to use Ask AI feature</p>
+                </div>
+                <Switch
+                  data-testid="ai-enabled-switch"
+                  checked={aiEnabled}
+                  onCheckedChange={setAiEnabled}
+                />
+              </div>
+
+              {/* Daily Limit */}
+              <div className="space-y-2">
+                <Label>Daily AI Question Limit per User</Label>
+                <div className="flex items-center gap-4">
+                  <Input
+                    data-testid="ai-limit-input"
+                    type="number"
+                    min="0"
+                    max="100"
+                    value={aiDailyLimit}
+                    onChange={(e) => setAiDailyLimit(parseInt(e.target.value) || 0)}
+                    className="w-24"
+                    disabled={!aiEnabled}
+                  />
+                  <span className="text-sm text-slate-500">
+                    {aiDailyLimit === 0 ? 'Unlimited' : `${aiDailyLimit} questions/day`}
+                  </span>
+                </div>
+                <p className="text-xs text-slate-400">
+                  Set to 0 for unlimited. Each AI query uses credits from your Emergent LLM Key.
+                </p>
+              </div>
+            </div>
+          </motion.div>
+        )}
+
+        {/* SHOP ADMIN - Reschedule Restriction */}
         <motion.div
           initial={{ opacity: 0, y: 10 }}
           animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.2 }}
+          transition={{ delay: isSuperAdmin() ? 0.2 : 0 }}
           className="bg-white rounded-xl p-6 border border-slate-200"
         >
           <div className="flex items-center gap-3 mb-4">
@@ -305,17 +326,17 @@ const AdminSettingsPage = () => {
                 ))}
               </div>
               <p className="text-xs text-slate-400">
-                Users won't be able to reschedule within {rescheduleRestrictionHours} hours of their booking
+                Users cannot reschedule within {rescheduleRestrictionHours} hours of their booking
               </p>
             </div>
           </div>
         </motion.div>
 
-        {/* Minimum Order Value */}
+        {/* SHOP ADMIN - Minimum Order Value */}
         <motion.div
           initial={{ opacity: 0, y: 10 }}
           animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.3 }}
+          transition={{ delay: isSuperAdmin() ? 0.3 : 0.1 }}
           className="bg-white rounded-xl p-6 border border-slate-200"
         >
           <div className="flex items-center gap-3 mb-4">
@@ -347,16 +368,16 @@ const AdminSettingsPage = () => {
           </div>
         </motion.div>
 
-        {/* UPI Payment Settings */}
+        {/* SHOP ADMIN - UPI Payment Settings */}
         <motion.div
           initial={{ opacity: 0, y: 10 }}
           animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.4 }}
+          transition={{ delay: isSuperAdmin() ? 0.4 : 0.2 }}
           className="bg-white rounded-xl p-6 border border-slate-200"
         >
           <div className="flex items-center gap-3 mb-4">
-            <div className="w-10 h-10 bg-purple-100 rounded-xl flex items-center justify-center">
-              <QrCode className="w-5 h-5 text-purple-600" />
+            <div className="w-10 h-10 bg-sky-100 rounded-xl flex items-center justify-center">
+              <QrCode className="w-5 h-5 text-sky-600" />
             </div>
             <div>
               <h2 className="font-heading text-lg font-semibold text-slate-900">UPI Payment Settings</h2>
@@ -413,7 +434,7 @@ const AdminSettingsPage = () => {
               )}
               <div className="flex items-center gap-2">
                 <label className={`flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium cursor-pointer transition-all ${
-                  upiEnabled ? 'bg-purple-50 text-purple-700 hover:bg-purple-100 border border-purple-200' : 'bg-slate-50 text-slate-400 cursor-not-allowed border border-slate-200'
+                  upiEnabled ? 'bg-sky-50 text-sky-700 hover:bg-sky-100 border border-sky-200' : 'bg-slate-50 text-slate-400 cursor-not-allowed border border-slate-200'
                 }`}>
                   <Upload className="w-4 h-4" />
                   {isUploadingQr ? 'Uploading...' : 'Upload QR Code'}

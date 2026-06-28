@@ -20,6 +20,14 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+  DropdownMenuSeparator,
+  DropdownMenuLabel
+} from '@/components/ui/dropdown-menu';
 import { toast } from 'sonner';
 import { format } from 'date-fns';
 import { 
@@ -40,7 +48,13 @@ import {
   ShoppingCart,
   Camera,
   Store,
-  UserPlus
+  UserPlus,
+  ChevronDown,
+  Briefcase,
+  LayoutGrid,
+  Wrench,
+  Image as ImageIcon,
+  Shield
 } from 'lucide-react';
 import { motion } from 'framer-motion';
 import axios from 'axios';
@@ -314,37 +328,86 @@ const AdminDashboard = () => {
               size="sm"
               className="rounded-full bg-emerald-600 hover:bg-emerald-700 text-white shrink-0 text-xs"
             >
-              <Download className="w-3.5 h-3.5 mr-1" /> Export All
+              <Download className="w-3.5 h-3.5 mr-1" /> Export
             </Button>
-            <Button data-testid="slots-btn" onClick={() => navigate('/admin/slots')} variant="outline" size="sm" className="rounded-full shrink-0 text-xs">
-              <Clock className="w-3.5 h-3.5 mr-1" /> Slots
-            </Button>
-            <Button data-testid="pricing-btn" onClick={() => navigate('/admin/pricing')} variant="outline" size="sm" className="rounded-full shrink-0 text-xs">
-              <IndianRupee className="w-3.5 h-3.5 mr-1" /> Pricing
-            </Button>
-            <Button data-testid="products-btn" onClick={() => navigate('/admin/products')} variant="outline" size="sm" className="rounded-full shrink-0 text-xs">
-              <Package className="w-3.5 h-3.5 mr-1" /> Products
-            </Button>
-            <Button data-testid="amc-btn" onClick={() => navigate('/admin/amc')} variant="outline" size="sm" className="rounded-full shrink-0 text-xs">
-              <Star className="w-3.5 h-3.5 mr-1" /> AMC
-            </Button>
-            <Button data-testid="gallery-btn" onClick={() => navigate('/admin/gallery')} variant="outline" size="sm" className="rounded-full shrink-0 text-xs">
-              <Camera className="w-3.5 h-3.5 mr-1" /> Gallery
-            </Button>
-            <Button data-testid="users-btn" onClick={() => navigate('/admin/users')} variant="outline" size="sm" className="rounded-full shrink-0 text-xs">
-              <Users className="w-3.5 h-3.5 mr-1" /> Users
-            </Button>
-            <Button data-testid="staff-requests-btn" onClick={() => navigate('/admin/staff-requests')} variant="outline" size="sm" className="rounded-full shrink-0 text-xs">
-              <UserPlus className="w-3.5 h-3.5 mr-1" /> Staff Req
-            </Button>
-            {isSuperAdmin() && (
-              <Button data-testid="shop-requests-btn" onClick={() => navigate('/admin/shop-requests')} variant="outline" size="sm" className="rounded-full shrink-0 text-xs bg-purple-50 border-purple-200 text-purple-700 hover:bg-purple-100">
-                <Store className="w-3.5 h-3.5 mr-1" /> Shops
-              </Button>
-            )}
-            <Button data-testid="settings-btn" onClick={() => navigate('/admin/settings')} variant="outline" size="sm" className="rounded-full shrink-0 text-xs">
-              <Settings className="w-3.5 h-3.5 mr-1" /> Settings
-            </Button>
+            
+            {/* Management Dropdown */}
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button variant="outline" size="sm" className="rounded-full text-xs gap-1" data-testid="management-dropdown">
+                  <Briefcase className="w-3.5 h-3.5" />
+                  <span className="hidden sm:inline">Management</span>
+                  <ChevronDown className="w-3 h-3 opacity-50" />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="start" className="w-44">
+                <DropdownMenuLabel className="text-xs text-slate-500">Operations</DropdownMenuLabel>
+                <DropdownMenuItem onClick={() => navigate('/admin/products')} data-testid="products-menu-item">
+                  <Package className="w-4 h-4 mr-2" /> Products
+                </DropdownMenuItem>
+                <DropdownMenuItem onClick={() => navigate('/admin/amc')} data-testid="amc-menu-item">
+                  <Star className="w-4 h-4 mr-2" /> AMC Plans
+                </DropdownMenuItem>
+                <DropdownMenuSeparator />
+                <DropdownMenuLabel className="text-xs text-slate-500">Staff</DropdownMenuLabel>
+                <DropdownMenuItem onClick={() => navigate('/admin/staff-requests')} data-testid="staff-requests-menu-item">
+                  <UserPlus className="w-4 h-4 mr-2" /> Staff Requests
+                </DropdownMenuItem>
+                <DropdownMenuItem onClick={() => navigate('/admin/users')} data-testid="users-menu-item">
+                  <Users className="w-4 h-4 mr-2" /> All Users
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+
+            {/* Business Dropdown */}
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button variant="outline" size="sm" className="rounded-full text-xs gap-1" data-testid="business-dropdown">
+                  <LayoutGrid className="w-3.5 h-3.5" />
+                  <span className="hidden sm:inline">Business</span>
+                  <ChevronDown className="w-3 h-3 opacity-50" />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="start" className="w-44">
+                <DropdownMenuLabel className="text-xs text-slate-500">Pricing & Slots</DropdownMenuLabel>
+                <DropdownMenuItem onClick={() => navigate('/admin/pricing')} data-testid="pricing-menu-item">
+                  <IndianRupee className="w-4 h-4 mr-2" /> Pricing
+                </DropdownMenuItem>
+                <DropdownMenuItem onClick={() => navigate('/admin/slots')} data-testid="slots-menu-item">
+                  <Clock className="w-4 h-4 mr-2" /> Slots
+                </DropdownMenuItem>
+                <DropdownMenuSeparator />
+                <DropdownMenuLabel className="text-xs text-slate-500">Content</DropdownMenuLabel>
+                <DropdownMenuItem onClick={() => navigate('/admin/gallery')} data-testid="gallery-menu-item">
+                  <ImageIcon className="w-4 h-4 mr-2" /> Gallery
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+
+            {/* Settings Dropdown */}
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button variant="outline" size="sm" className="rounded-full text-xs gap-1" data-testid="settings-dropdown">
+                  <Settings className="w-3.5 h-3.5" />
+                  <span className="hidden sm:inline">Settings</span>
+                  <ChevronDown className="w-3 h-3 opacity-50" />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="w-48">
+                <DropdownMenuItem onClick={() => navigate('/admin/settings')} data-testid="settings-menu-item">
+                  <Wrench className="w-4 h-4 mr-2" /> Shop Settings
+                </DropdownMenuItem>
+                {isSuperAdmin() && (
+                  <>
+                    <DropdownMenuSeparator />
+                    <DropdownMenuLabel className="text-xs text-purple-600">Super Admin</DropdownMenuLabel>
+                    <DropdownMenuItem onClick={() => navigate('/admin/shop-requests')} data-testid="shop-requests-menu-item" className="text-purple-700">
+                      <Store className="w-4 h-4 mr-2" /> Shop Registrations
+                    </DropdownMenuItem>
+                  </>
+                )}
+              </DropdownMenuContent>
+            </DropdownMenu>
           </div>
         </div>
       </header>
