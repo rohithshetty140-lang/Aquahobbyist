@@ -1,6 +1,6 @@
 import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 import { Toaster } from "@/components/ui/sonner";
-import { AuthProvider, useAuth } from "@/context/AuthContext";
+import { AuthProvider, useAuth, ROLE_SHOP_ADMIN, ROLE_SUPER_ADMIN, ROLE_EMPLOYEE } from "@/context/AuthContext";
 import LoginPage from "@/pages/LoginPage";
 import HomePage from "@/pages/HomePage";
 import BookServicePage from "@/pages/BookServicePage";
@@ -15,10 +15,11 @@ import AdminProductsPage from "@/pages/AdminProductsPage";
 import AdminAmcPage from "@/pages/AdminAmcPage";
 import GalleryPage from "@/pages/GalleryPage";
 import AdminGalleryPage from "@/pages/AdminGalleryPage";
+import AdminUsersPage from "@/pages/AdminUsersPage";
 import "@/App.css";
 
-const ProtectedRoute = ({ children, adminOnly = false }) => {
-  const { user, loading } = useAuth();
+const ProtectedRoute = ({ children, requiredRoles = [], staffOnly = false, adminOnly = false }) => {
+  const { user, loading, hasRole, isAdmin, isStaff } = useAuth();
   
   if (loading) {
     return (
@@ -32,8 +33,22 @@ const ProtectedRoute = ({ children, adminOnly = false }) => {
     return <Navigate to="/login" replace />;
   }
   
-  if (adminOnly && !user.is_admin) {
+  // Check admin access (backward compatible)
+  if (adminOnly && !isAdmin()) {
     return <Navigate to="/" replace />;
+  }
+  
+  // Check staff access
+  if (staffOnly && !isStaff()) {
+    return <Navigate to="/" replace />;
+  }
+  
+  // Check specific roles
+  if (requiredRoles.length > 0) {
+    const hasRequiredRole = requiredRoles.some(role => hasRole(role));
+    if (!hasRequiredRole) {
+      return <Navigate to="/" replace />;
+    }
   }
   
   return children;
@@ -111,6 +126,11 @@ function AppRoutes() {
       <Route path="/admin/gallery" element={
         <ProtectedRoute adminOnly>
           <AdminGalleryPage />
+        </ProtectedRoute>
+      } />
+      <Route path="/admin/users" element={
+        <ProtectedRoute adminOnly>
+          <AdminUsersPage />
         </ProtectedRoute>
       } />
       <Route path="/gallery" element={

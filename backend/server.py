@@ -30,6 +30,20 @@ db = client[os.environ['DB_NAME']]
 JWT_SECRET = os.environ.get('JWT_SECRET', 'aquahobbyist_secret')
 JWT_ALGORITHM = "HS256"
 EMERGENT_LLM_KEY = os.environ.get('EMERGENT_LLM_KEY', '')
+ADMIN_PHONE = os.environ.get('ADMIN_PHONE', '9221802706')
+
+# ============== ROLE CONSTANTS ==============
+ROLE_CUSTOMER = "customer"
+ROLE_EMPLOYEE = "employee"  
+ROLE_SHOP_ADMIN = "shop_admin"
+ROLE_SUPER_ADMIN = "super_admin"
+ALL_ROLES = [ROLE_CUSTOMER, ROLE_EMPLOYEE, ROLE_SHOP_ADMIN, ROLE_SUPER_ADMIN]
+
+def get_default_roles(phone: str) -> list:
+    """Determine default roles for a phone number."""
+    if phone == ADMIN_PHONE:
+        return [ROLE_CUSTOMER, ROLE_SHOP_ADMIN, ROLE_SUPER_ADMIN]
+    return [ROLE_CUSTOMER]
 
 # Create the main app
 app = FastAPI()
@@ -115,11 +129,19 @@ class UserResponse(BaseModel):
     phone: str
     city: str
     is_admin: bool
+    roles: Optional[List[str]] = None
+    active_role: Optional[str] = None
     created_at: str
     address_line1: Optional[str] = None
     address_line2: Optional[str] = None
     landmark: Optional[str] = None
     pincode: Optional[str] = None
+
+class RoleUpdate(BaseModel):
+    roles: List[str]
+
+class RoleSwitchRequest(BaseModel):
+    role: str
 
 class LoginResponse(BaseModel):
     token: str
@@ -243,11 +265,26 @@ class FinalPriceUpdate(BaseModel):
     final_price: int
 
 # ============== AUTH HELPERS ==============
-def create_token(user_id: str, phone: str, is_admin: bool) -> str:
+def create_token(user_id: str, phone: str, is_admin: bool, roles: list = None, active_role: str = None) -> str:
+    """Create JWT token with role information."""
+    if roles is None:
+        roles = get_default_roles(phone)
+    if active_role is None:
+        # Default active role: highest privilege
+        if ROLE_SUPER_ADMIN in roles:
+            active_role = ROLE_SUPER_ADMIN
+        elif ROLE_SHOP_ADMIN in roles:
+            active_role = ROLE_SHOP_ADMIN
+        elif ROLE_EMPLOYEE in roles:
+            active_role = ROLE_EMPLOYEE
+        else:
+            active_role = ROLE_CUSTOMER
     payload = {
         "user_id": user_id,
         "phone": phone,
         "is_admin": is_admin,
+        "roles": roles,
+        "active_role": active_role,
         "exp": datetime.now(timezone.utc).timestamp() + 86400 * 7  # 7 days
     }
     return jwt.encode(payload, JWT_SECRET, algorithm=JWT_ALGORITHM)
@@ -261,14 +298,56 @@ def decode_token(token: str) -> dict:
         raise HTTPException(status_code=401, detail="Invalid token")
 
 async def get_current_user(credentials: HTTPAuthorizationCredentials = Depends(security)):
+    """Get current authenticated user from JWT with role information."""
     payload = decode_token(credentials.credentials)
+    # Backward compat: if no roles in token, derive from is_admin
+    if "roles" not in payload:
+        if payload.get("is_admin"):
+            payload["roles"] = [ROLE_CUSTOMER, ROLE_SHOP_ADMIN, ROLE_SUPER_ADMIN]
+        else:
+            payload["roles"] = [ROLE_CUSTOMER]
+    if "active_role" not in payload:
+        payload["active_role"] = payload["roles"][-1] if payload["roles"] else ROLE_CUSTOMER
     return payload
 
 async def get_admin_user(credentials: HTTPAuthorizationCredentials = Depends(security)):
+    """Require shop_admin or super_admin role."""
     payload = decode_token(credentials.credentials)
-    if not payload.get("is_admin"):
-        raise HTTPException(status_code=403, detail="Admin access required")
+    roles = payload.get("roles", [])
+    # Backward compat
+    if not roles and payload.get("is_admin"):
+        roles = [ROLE_CUSTOMER, ROLE_SHOP_ADMIN, ROLE_SUPER_ADMIN]
+    if ROLE_SHOP_ADMIN not in roles and ROLE_SUPER_ADMIN not in roles:
+        if not payload.get("is_admin"):
+            raise HTTPException(status_code=403, detail="Admin access required")
+    payload["roles"] = roles
     return payload
+
+async def get_staff_user(credentials: HTTPAuthorizationCredentials = Depends(security)):
+    """Require employee, shop_admin, or super_admin role."""
+    payload = decode_token(credentials.credentials)
+    roles = payload.get("roles", [])
+    if not roles and payload.get("is_admin"):
+        roles = [ROLE_CUSTOMER, ROLE_SHOP_ADMIN, ROLE_SUPER_ADMIN]
+    if not any(r in roles for r in [ROLE_EMPLOYEE, ROLE_SHOP_ADMIN, ROLE_SUPER_ADMIN]):
+        if not payload.get("is_admin"):
+            raise HTTPException(status_code=403, detail="Staff access required")
+    payload["roles"] = roles
+    return payload
+
+async def get_super_admin(credentials: HTTPAuthorizationCredentials = Depends(security)):
+    """Require super_admin role only."""
+    payload = decode_token(credentials.credentials)
+    roles = payload.get("roles", [])
+    if ROLE_SUPER_ADMIN not in roles:
+        if not payload.get("is_admin"):
+            raise HTTPException(status_code=403, detail="Super admin access required")
+    payload["roles"] = roles
+    return payload
+
+def has_role(user: dict, role: str) -> bool:
+    """Check if user has a specific role."""
+    return role in user.get("roles", [])
 
 async def get_dynamic_price_range(service_type: str, tank_size: str) -> str:
     """Get price range from database, fallback to defaults"""
@@ -339,22 +418,32 @@ async def login(user_data: UserCreate):
     
     if existing_user:
         # Update name/city and admin status if changed
+        update_fields = {"name": user_data.name, "city": user_data.city, "is_admin": is_admin}
+        
+        # Ensure roles exist (migration for existing users)
+        if "roles" not in existing_user:
+            update_fields["roles"] = get_default_roles(user_data.phone)
+        
         await db.users.update_one(
             {"phone": user_data.phone},
-            {"$set": {"name": user_data.name, "city": user_data.city, "is_admin": is_admin}}
+            {"$set": update_fields}
         )
         user = existing_user
         user["name"] = user_data.name
         user["city"] = user_data.city
         user["is_admin"] = is_admin
+        if "roles" not in user:
+            user["roles"] = get_default_roles(user_data.phone)
     else:
-        # Create new user
+        # Create new user with roles
+        roles = get_default_roles(user_data.phone)
         user = {
             "id": str(uuid.uuid4()),
             "name": user_data.name,
             "phone": user_data.phone,
             "city": user_data.city,
             "is_admin": is_admin,
+            "roles": roles,
             "created_at": datetime.now(timezone.utc).isoformat()
         }
         await db.users.insert_one(user)
@@ -374,7 +463,15 @@ async def login(user_data: UserCreate):
                 {"$set": {"user_id": user["id"], "user_name": user["name"], "service_address": service_address, "linked": True}}
             )
     
-    token = create_token(user["id"], user["phone"], user.get("is_admin", False))
+    # Remove _id if present
+    user.pop("_id", None)
+    roles = user.get("roles", get_default_roles(user["phone"]))
+    token = create_token(user["id"], user["phone"], user.get("is_admin", False), roles)
+    
+    # Add roles to response if not present
+    if "roles" not in user:
+        user["roles"] = roles
+    
     return LoginResponse(token=token, user=UserResponse(**user))
 
 @api_router.get("/auth/me", response_model=UserResponse)
@@ -382,6 +479,11 @@ async def get_me(current_user: dict = Depends(get_current_user)):
     user = await db.users.find_one({"id": current_user["user_id"]}, {"_id": 0})
     if not user:
         raise HTTPException(status_code=404, detail="User not found")
+    # Ensure roles exist
+    if "roles" not in user:
+        user["roles"] = get_default_roles(user.get("phone", ""))
+    # Add active_role from token
+    user["active_role"] = current_user.get("active_role", ROLE_CUSTOMER)
     return UserResponse(**user)
 
 @api_router.put("/auth/address", response_model=UserResponse)
@@ -402,6 +504,91 @@ async def update_address(address: AddressUpdate, current_user: dict = Depends(ge
         raise HTTPException(status_code=404, detail="User not found")
     result.pop("_id", None)
     return UserResponse(**result)
+
+# ============== ROLE MANAGEMENT ROUTES ==============
+@api_router.get("/auth/roles")
+async def get_my_roles(current_user: dict = Depends(get_current_user)):
+    """Get current user's roles and available dashboards."""
+    user = await db.users.find_one({"id": current_user["user_id"]}, {"_id": 0})
+    if not user:
+        raise HTTPException(status_code=404, detail="User not found")
+    roles = user.get("roles", [ROLE_CUSTOMER])
+    active_role = current_user.get("active_role", ROLE_CUSTOMER)
+    
+    dashboards = []
+    if ROLE_CUSTOMER in roles:
+        dashboards.append({"role": ROLE_CUSTOMER, "label": "Customer", "path": "/", "icon": "user"})
+    if ROLE_EMPLOYEE in roles:
+        dashboards.append({"role": ROLE_EMPLOYEE, "label": "Staff", "path": "/staff", "icon": "briefcase"})
+    if ROLE_SHOP_ADMIN in roles or ROLE_SUPER_ADMIN in roles:
+        dashboards.append({"role": ROLE_SHOP_ADMIN, "label": "Shop Admin", "path": "/admin", "icon": "store"})
+    if ROLE_SUPER_ADMIN in roles:
+        dashboards.append({"role": ROLE_SUPER_ADMIN, "label": "Super Admin", "path": "/super-admin", "icon": "shield"})
+    
+    return {"roles": roles, "active_role": active_role, "dashboards": dashboards}
+
+@api_router.post("/auth/switch-role")
+async def switch_role(request: RoleSwitchRequest, current_user: dict = Depends(get_current_user)):
+    """Switch active role and get new token."""
+    user = await db.users.find_one({"id": current_user["user_id"]}, {"_id": 0})
+    if not user:
+        raise HTTPException(status_code=404, detail="User not found")
+    
+    roles = user.get("roles", [ROLE_CUSTOMER])
+    if request.role not in roles:
+        raise HTTPException(status_code=403, detail=f"You don't have the '{request.role}' role")
+    
+    # Create new token with the selected active role
+    token = create_token(
+        user["id"], 
+        user["phone"], 
+        user.get("is_admin", False), 
+        roles, 
+        active_role=request.role
+    )
+    
+    user["active_role"] = request.role
+    return {"token": token, "user": UserResponse(**user), "active_role": request.role}
+
+@api_router.patch("/admin/users/{user_id}/roles")
+async def update_user_roles(user_id: str, role_update: RoleUpdate, current_user: dict = Depends(get_super_admin)):
+    """Assign roles to a user (Super Admin only)."""
+    for role in role_update.roles:
+        if role not in ALL_ROLES:
+            raise HTTPException(status_code=400, detail=f"Invalid role: {role}")
+    
+    # Ensure customer role is always present
+    if ROLE_CUSTOMER not in role_update.roles:
+        role_update.roles.insert(0, ROLE_CUSTOMER)
+    
+    result = await db.users.find_one_and_update(
+        {"id": user_id},
+        {"$set": {"roles": role_update.roles, "updated_at": datetime.now(timezone.utc).isoformat()}},
+        return_document=True
+    )
+    if not result:
+        raise HTTPException(status_code=404, detail="User not found")
+    result.pop("_id", None)
+    return result
+
+@api_router.get("/admin/users")
+async def get_all_users(current_user: dict = Depends(get_admin_user)):
+    """Get all users (admin only)."""
+    users = await db.users.find({}, {"_id": 0}).sort("created_at", -1).to_list(1000)
+    # Ensure all users have roles
+    for user in users:
+        if "roles" not in user:
+            user["roles"] = get_default_roles(user.get("phone", ""))
+    return users
+
+@api_router.get("/admin/staff")
+async def get_staff_members(current_user: dict = Depends(get_admin_user)):
+    """Get all users with employee/admin roles."""
+    users = await db.users.find(
+        {"roles": {"$in": [ROLE_EMPLOYEE, ROLE_SHOP_ADMIN, ROLE_SUPER_ADMIN]}},
+        {"_id": 0}
+    ).sort("created_at", -1).to_list(100)
+    return users
 
 def format_service_address(user: dict) -> str:
     """Format user's address into a single string"""
@@ -1087,7 +1274,7 @@ async def get_availability(date: str):
         # Check if date is disabled
         if date in slot_settings.get("disabled_dates", []):
             return {"date": date, "available_slots": [], "day_off": True, "reason": "blocked_date"}
-    except:
+    except Exception:
         return {"date": date, "available_slots": [], "day_off": True, "reason": "invalid_date"}
     
     # Get booked slots for the date
@@ -2382,6 +2569,28 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+@app.on_event("startup")
+async def startup_tasks():
+    """Run startup migrations and initializations."""
+    # Migrate users without roles
+    users_without_roles = await db.users.find(
+        {"roles": {"$exists": False}}, {"_id": 0, "id": 1, "phone": 1, "is_admin": 1}
+    ).to_list(10000)
+    
+    for user in users_without_roles:
+        roles = get_default_roles(user.get("phone", ""))
+        await db.users.update_one(
+            {"id": user["id"]},
+            {"$set": {"roles": roles}}
+        )
+    
+    if users_without_roles:
+        logger.info(f"Migrated roles for {len(users_without_roles)} users")
+    
+    # Initialize default services
+    await init_default_services()
+    logger.info("Startup tasks completed")
 
 @app.on_event("shutdown")
 async def shutdown_db_client():

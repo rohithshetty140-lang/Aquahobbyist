@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '@/context/AuthContext';
 import { Button } from '@/components/ui/button';
+import RoleSwitcher from '@/components/RoleSwitcher';
 import { 
   Droplets, 
   Calendar, 
@@ -21,7 +22,7 @@ import axios from 'axios';
 const API = `${process.env.REACT_APP_BACKEND_URL}/api`;
 
 const HomePage = () => {
-  const { user, logout } = useAuth();
+  const { user, logout, isAdmin, dashboards } = useAuth();
   const navigate = useNavigate();
   const [socialLinks, setSocialLinks] = useState({
     whatsapp_active: false,
@@ -141,7 +142,9 @@ const HomePage = () => {
             </div>
           </div>
           <div className="flex items-center gap-2">
-            {user?.is_admin && (
+            {/* Role Switcher - shows for users with multiple roles */}
+            <RoleSwitcher />
+            {isAdmin() && (
               <Button
                 variant="ghost"
                 size="icon"

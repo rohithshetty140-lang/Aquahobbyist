@@ -329,6 +329,9 @@ const AdminDashboard = () => {
             <Button data-testid="gallery-btn" onClick={() => navigate('/admin/gallery')} variant="outline" size="sm" className="rounded-full shrink-0 text-xs">
               <Camera className="w-3.5 h-3.5 mr-1" /> Gallery
             </Button>
+            <Button data-testid="users-btn" onClick={() => navigate('/admin/users')} variant="outline" size="sm" className="rounded-full shrink-0 text-xs">
+              <Users className="w-3.5 h-3.5 mr-1" /> Users
+            </Button>
             <Button data-testid="settings-btn" onClick={() => navigate('/admin/settings')} variant="outline" size="sm" className="rounded-full shrink-0 text-xs">
               <Settings className="w-3.5 h-3.5 mr-1" /> Settings
             </Button>
