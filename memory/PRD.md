@@ -33,38 +33,67 @@ Build a simple, clean, mobile-first application for an aquarium service business
 - Staff assignment (service_staff_id, delivery_staff_id)
 - Legacy API wrappers maintained for /api/bookings and /api/product_orders
 
-### Priority 3: Dynamic Configuration ✅ COMPLETED (December 2025)
+### Priority 3: Dynamic Configuration ✅ COMPLETED
 - All hardcoded business logic moved to `business_config` MongoDB collection
 - Tank sizes, time slots, product categories configurable via admin UI
 - FAQ responses for AI chat editable by Super Admin
 - Business info (name, tagline, location, contact) editable
-- New frontend page: `/admin/business-config` with tabbed interface
-- Accessible via Settings dropdown → Business Config
+- Frontend page: `/admin/business-config` with tabbed interface
 
-### Priority 4: Backend Modularization ✅ COMPLETED (December 2025)
+### Priority 4: Backend Modularization ✅ COMPLETED
 - Server.py split from 3800+ lines into 13 modular router files
 - Clean separation of concerns by domain
 - All APIs maintained with exact same contracts
-- Improved maintainability and testability
 
-**Router Structure:**
+### Priority 5: Role-Based UX & Dashboard Experience ✅ COMPLETED (December 2025)
+- **Role-Based Landing**: When active role changes, home page switches:
+  - Customer → Customer Home (`/customer`)
+  - Employee → Staff Dashboard (`/staff`)
+  - Shop Admin → Shop Dashboard (`/shop`)
+  - Super Admin → Super Admin Dashboard (`/super-admin`)
+- **Role-Specific Navigation**:
+  - **Customer**: Book Service, Shop, Gallery, AI, My Orders, My AMC, Profile
+  - **Employee**: Assigned Jobs, AMC Visits, Deliveries, Customers, Dashboard
+  - **Shop Admin**: Dashboard, Orders, Bookings, Products, Inventory, AMC, Gallery, Users, Staff Requests, Settings
+  - **Super Admin**: Dashboard, Shops, Shop Requests, Global Users, Analytics, System Settings
+- **Common Header**: Role Switcher, Notification Bell, Profile, Settings (role-based)
+- **Settings Cleanup**: Social Links moved from Slots to Shop Settings
+
+---
+
+## Frontend Architecture
+```
+/app/frontend/src/
+├── App.js                      # Routes with role-based landing
+├── context/
+│   └── AuthContext.jsx         # Auth + role management
+├── components/
+│   ├── CommonHeader.jsx        # Shared header for all dashboards
+│   ├── RoleSwitcher.jsx        # Role switching dropdown
+│   └── NotificationBell.jsx    # Notifications popup
+└── pages/
+    ├── HomePage.jsx            # Customer Home
+    ├── StaffDashboard.jsx      # Employee Dashboard
+    ├── ShopDashboard.jsx       # Shop Admin Dashboard
+    ├── SuperAdminDashboard.jsx # Super Admin Dashboard
+    ├── BusinessConfigPage.jsx  # Config management
+    └── AdminSettingsPage.jsx   # Settings with Social Links
+```
+
+## Backend Architecture
 ```
 /app/backend/
 ├── server.py              # Main app (120 lines) - imports all routers
 ├── auth.py                # JWT and role-based auth
-├── database.py            # MongoDB connection, indexes, startup
+├── database.py            # MongoDB connection
 ├── websocket_manager.py   # WebSocket for real-time updates
-├── models/
-│   └── schemas.py         # All Pydantic models
-├── services/
-│   └── helpers.py         # Shared utility functions
 └── routers/
     ├── auth_router.py     # Login, profile, role management
-    ├── booking_router.py  # Bookings, availability, slots
+    ├── booking_router.py  # Bookings, availability, staff assignments
     ├── order_router.py    # Orders, V2 unified orders, payments
     ├── shop_router.py     # Shops, role requests, notifications
     ├── product_router.py  # Products, categories
-    ├── config_router.py   # Business config, app settings, UPI
+    ├── config_router.py   # Business config, social links, UPI
     ├── review_router.py   # Reviews
     ├── chat_router.py     # AI chat
     ├── stats_router.py    # Admin stats, exports
@@ -76,27 +105,45 @@ Build a simple, clean, mobile-first application for an aquarium service business
 
 ---
 
-## Role Request & Approval Workflow ✅ COMPLETED
-- Customers can request Shop Owner or Staff roles
-- Shop Admin approves/rejects staff requests
-- Super Admin approves/rejects shop registrations
-- In-app notifications for all role-related actions
+## Key MongoDB Collections
+- `users`: id, phone, name, roles[], associated_shop_id
+- `bookings`: Legacy booking records with assigned_staff_id
+- `orders`: V2 unified orders (service/product/combined)
+- `product_orders`: Legacy product orders
+- `products`: Product catalog with stock
+- `services`: Service definitions with pricing
+- `shops`: Registered shops
+- `role_requests`: Role request submissions
+- `notifications`: In-app notifications
+- `business_config`: Dynamic configuration
+- `settings`: type: social_links (whatsapp_number, whatsapp_link, instagram_link)
 
 ---
 
-## Admin Dashboard UI ✅ COMPLETED
-- Grouped navigation: Management, Business, Settings dropdowns
-- Role-based visibility (Shop Admin vs Super Admin)
-- Business Config accessible via Settings → Business Config
+## Key API Endpoints
+
+### Auth & Roles
+- POST /api/auth/login
+- GET /api/auth/me
+- GET /api/auth/roles (returns dashboards with paths)
+- POST /api/auth/switch-role
+
+### Dashboard-Specific
+- GET /api/staff/assigned-bookings (Employee)
+- GET /api/v2/staff/orders (Employee)
+- GET /api/admin/stats (Shop/Super Admin)
+- GET /api/admin/role-requests/shop (Super Admin)
+
+### Social Links
+- GET /api/settings/social (supports whatsapp_number, whatsapp_link, instagram_link)
+- PUT /api/admin/settings/social
 
 ---
 
-## Existing Features (Pre-V2)
-- Booking System with slot management
-- AMC (Annual Maintenance Contract) plans
-- Product Store with cart/checkout
-- Gallery/Photos management
-- AI Chat with daily limits and FAQ caching
+## Test Credentials
+- **Admin Phone**: 9221802706
+- **Admin Roles**: customer, shop_admin, super_admin
+- See /app/memory/test_credentials.md for details
 
 ---
 
@@ -105,8 +152,8 @@ Build a simple, clean, mobile-first application for an aquarium service business
 ### Enhancements
 - Notifications pagination
 - Rejected role requests cleanup
-- Staff Workflow Dashboard UI
-- Dashboard Redesigns with KPI cards
+- SuperAdminDashboard: fetch real shop count instead of hardcoded "1"
+- ShopDashboard: create dedicated /api/shop/dashboard-summary to reduce N+1 calls
 
 ### New Features
 - Multi-shop support framework
@@ -114,65 +161,6 @@ Build a simple, clean, mobile-first application for an aquarium service business
 - WhatsApp API automation
 - Advanced Analytics dashboard
 - Push notifications
-- AI Optimizations (question cache improvements, usage tracking)
-
----
-
-## Key MongoDB Collections
-- `users`: id, phone, name, roles[], associated_shop_id
-- `bookings`: Legacy booking records
-- `orders`: V2 unified orders (service/product/combined)
-- `product_orders`: Legacy product orders
-- `products`: Product catalog
-- `services`: Service definitions with pricing
-- `shops`: Registered shops
-- `role_requests`: Role request submissions
-- `notifications`: In-app notifications
-- `business_config`: Dynamic configuration (type: "business_config")
-- `amc_plans`: Annual maintenance contracts
-- `reviews`: Customer reviews
-- `gallery`: Photo gallery items
-
----
-
-## Key API Endpoints
-
-### Auth
-- POST /api/auth/login
-- GET /api/auth/me
-- PUT /api/auth/address
-- GET /api/auth/roles
-- POST /api/auth/switch-role
-
-### Business Config
-- GET /api/config/public (no auth)
-- GET /api/admin/config/business
-- PUT /api/admin/config/business/tank-sizes
-- PUT /api/admin/config/business/time-slots
-- PUT /api/admin/config/business/categories
-- PUT /api/admin/config/business/faq (Super Admin)
-- PUT /api/admin/config/business/info
-
-### Orders
-- POST /api/orders (legacy)
-- POST /api/v2/orders (unified)
-- GET /api/admin/orders
-- GET /api/v2/admin/orders
-
-### Role Requests
-- POST /api/role-requests
-- GET /api/role-requests/my
-- GET /api/admin/role-requests/shop (Super Admin)
-- GET /api/shop-owner/staff-requests
-- PATCH /api/admin/role-requests/{id}
-- PATCH /api/shop-owner/staff-requests/{id}
-
----
-
-## Test Credentials
-- **Admin Phone**: 9221802706
-- **Admin Roles**: customer, shop_admin, super_admin
-- See /app/memory/test_credentials.md for details
 
 ---
 

@@ -227,22 +227,57 @@ async def update_business_info(
 async def get_social_links():
     """Get social media links (public)."""
     settings = await db.settings.find_one({"type": "social_links"}, {"_id": 0})
-    return settings or {"whatsapp": "", "instagram": "", "facebook": "", "youtube": ""}
+    if not settings:
+        return {
+            "whatsapp": "",
+            "whatsapp_number": "",
+            "whatsapp_link": "",
+            "instagram": "",
+            "instagram_link": "",
+            "facebook": "",
+            "youtube": "",
+            "whatsapp_active": False,
+            "instagram_active": False
+        }
+    # Ensure both formats are available for backward compatibility
+    return {
+        "whatsapp": settings.get("whatsapp", ""),
+        "whatsapp_number": settings.get("whatsapp_number", settings.get("whatsapp", "")),
+        "whatsapp_link": settings.get("whatsapp_link", ""),
+        "instagram": settings.get("instagram", ""),
+        "instagram_link": settings.get("instagram_link", settings.get("instagram", "")),
+        "facebook": settings.get("facebook", ""),
+        "youtube": settings.get("youtube", ""),
+        "whatsapp_active": bool(settings.get("whatsapp_number") or settings.get("whatsapp") or settings.get("whatsapp_link")),
+        "instagram_active": bool(settings.get("instagram_link") or settings.get("instagram"))
+    }
 
 
 @router.put("/admin/settings/social")
 async def update_social_links(links: dict, current_user: dict = Depends(get_admin_user)):
     """Update social media links."""
+    # Support both old and new field names
+    whatsapp_number = links.get("whatsapp_number") or links.get("whatsapp", "")
+    whatsapp_link = links.get("whatsapp_link", "")
+    instagram_link = links.get("instagram_link") or links.get("instagram", "")
+    
     social = {
         "type": "social_links",
-        "whatsapp": links.get("whatsapp", ""),
-        "instagram": links.get("instagram", ""),
+        "whatsapp": whatsapp_number,  # Legacy field
+        "whatsapp_number": whatsapp_number,
+        "whatsapp_link": whatsapp_link,
+        "instagram": instagram_link,  # Legacy field
+        "instagram_link": instagram_link,
         "facebook": links.get("facebook", ""),
         "youtube": links.get("youtube", ""),
         "updated_at": datetime.now(timezone.utc).isoformat()
     }
     await db.settings.update_one({"type": "social_links"}, {"$set": social}, upsert=True)
-    return social
+    return {
+        **social,
+        "whatsapp_active": bool(whatsapp_number or whatsapp_link),
+        "instagram_active": bool(instagram_link)
+    }
 
 
 # ============== APP CONFIG (Admin Control Center) ==============
