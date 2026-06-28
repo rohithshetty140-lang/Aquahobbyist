@@ -1,6 +1,6 @@
 import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 import { Toaster } from "@/components/ui/sonner";
-import { AuthProvider, useAuth, ROLE_SHOP_ADMIN, ROLE_SUPER_ADMIN, ROLE_EMPLOYEE } from "@/context/AuthContext";
+import { AuthProvider, useAuth, ROLE_SHOP_ADMIN, ROLE_SUPER_ADMIN, ROLE_EMPLOYEE, ROLE_CUSTOMER } from "@/context/AuthContext";
 import LoginPage from "@/pages/LoginPage";
 import HomePage from "@/pages/HomePage";
 import BookServicePage from "@/pages/BookServicePage";
@@ -20,6 +20,9 @@ import ProfilePage from "@/pages/ProfilePage";
 import StaffRequestsPage from "@/pages/StaffRequestsPage";
 import ShopRequestsPage from "@/pages/ShopRequestsPage";
 import BusinessConfigPage from "@/pages/BusinessConfigPage";
+import StaffDashboard from "@/pages/StaffDashboard";
+import ShopDashboard from "@/pages/ShopDashboard";
+import SuperAdminDashboard from "@/pages/SuperAdminDashboard";
 import "@/App.css";
 
 const ProtectedRoute = ({ children, requiredRoles = [], staffOnly = false, adminOnly = false }) => {
@@ -58,6 +61,32 @@ const ProtectedRoute = ({ children, requiredRoles = [], staffOnly = false, admin
   return children;
 };
 
+// Role-Based Landing - Redirects to appropriate dashboard based on active role
+const RoleBasedLanding = () => {
+  const { activeRole, loading } = useAuth();
+  
+  if (loading) {
+    return (
+      <div className="min-h-screen bg-slate-50 flex items-center justify-center">
+        <div className="animate-pulse text-sky-600">Loading...</div>
+      </div>
+    );
+  }
+  
+  // Redirect based on active role
+  switch (activeRole) {
+    case ROLE_SUPER_ADMIN:
+      return <Navigate to="/super-admin" replace />;
+    case ROLE_SHOP_ADMIN:
+      return <Navigate to="/shop" replace />;
+    case ROLE_EMPLOYEE:
+      return <Navigate to="/staff" replace />;
+    case ROLE_CUSTOMER:
+    default:
+      return <HomePage />;
+  }
+};
+
 function AppRoutes() {
   const { user, loading } = useAuth();
   
@@ -72,7 +101,16 @@ function AppRoutes() {
   return (
     <Routes>
       <Route path="/login" element={user ? <Navigate to="/" replace /> : <LoginPage />} />
+      
+      {/* Role-Based Landing */}
       <Route path="/" element={
+        <ProtectedRoute>
+          <RoleBasedLanding />
+        </ProtectedRoute>
+      } />
+      
+      {/* Customer Routes */}
+      <Route path="/customer" element={
         <ProtectedRoute>
           <HomePage />
         </ProtectedRoute>
@@ -92,11 +130,44 @@ function AppRoutes() {
           <AddressPage />
         </ProtectedRoute>
       } />
-      <Route path="/shop" element={
+      <Route path="/store" element={
         <ProtectedRoute>
           <ShopPage />
         </ProtectedRoute>
       } />
+      <Route path="/gallery" element={
+        <ProtectedRoute>
+          <GalleryPage />
+        </ProtectedRoute>
+      } />
+      <Route path="/profile" element={
+        <ProtectedRoute>
+          <ProfilePage />
+        </ProtectedRoute>
+      } />
+      
+      {/* Staff Dashboard Routes */}
+      <Route path="/staff" element={
+        <ProtectedRoute requiredRoles={[ROLE_EMPLOYEE, ROLE_SHOP_ADMIN, ROLE_SUPER_ADMIN]}>
+          <StaffDashboard />
+        </ProtectedRoute>
+      } />
+      
+      {/* Shop Admin Dashboard Routes */}
+      <Route path="/shop" element={
+        <ProtectedRoute requiredRoles={[ROLE_SHOP_ADMIN, ROLE_SUPER_ADMIN]}>
+          <ShopDashboard />
+        </ProtectedRoute>
+      } />
+      
+      {/* Super Admin Dashboard */}
+      <Route path="/super-admin" element={
+        <ProtectedRoute requiredRoles={[ROLE_SUPER_ADMIN]}>
+          <SuperAdminDashboard />
+        </ProtectedRoute>
+      } />
+      
+      {/* Legacy Admin Routes (for backward compatibility) */}
       <Route path="/admin" element={
         <ProtectedRoute adminOnly>
           <AdminDashboard />
@@ -137,11 +208,6 @@ function AppRoutes() {
           <AdminUsersPage />
         </ProtectedRoute>
       } />
-      <Route path="/profile" element={
-        <ProtectedRoute>
-          <ProfilePage />
-        </ProtectedRoute>
-      } />
       <Route path="/admin/staff-requests" element={
         <ProtectedRoute adminOnly>
           <StaffRequestsPage />
@@ -157,11 +223,8 @@ function AppRoutes() {
           <BusinessConfigPage />
         </ProtectedRoute>
       } />
-      <Route path="/gallery" element={
-        <ProtectedRoute>
-          <GalleryPage />
-        </ProtectedRoute>
-      } />
+      
+      {/* Catch-all redirect */}
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
   );

@@ -37,12 +37,13 @@ const notificationColors = {
   default: 'text-sky-600 bg-sky-100'
 };
 
-export default function NotificationBell() {
+export default function NotificationBell({ variant = 'light' }) {
   const { token, getAuthHeaders } = useAuth();
   const [notifications, setNotifications] = useState([]);
   const [unreadCount, setUnreadCount] = useState(0);
   const [isOpen, setIsOpen] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
+  const isDark = variant === 'dark';
 
   const fetchUnreadCount = useCallback(async () => {
     if (!token) return;
@@ -142,10 +143,10 @@ export default function NotificationBell() {
         <Button
           variant="ghost"
           size="icon"
-          className="relative"
+          className={`relative ${isDark ? 'text-white/70 hover:text-white hover:bg-white/10' : 'text-slate-600'}`}
           data-testid="notification-bell"
         >
-          <Bell className="w-5 h-5 text-slate-600" />
+          <Bell className={`w-5 h-5 ${isDark ? '' : 'text-slate-600'}`} />
           <AnimatePresence>
             {unreadCount > 0 && (
               <motion.span

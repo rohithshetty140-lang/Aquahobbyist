@@ -117,14 +117,19 @@ async def get_my_roles(current_user: dict = Depends(get_current_user)):
     if not user:
         raise HTTPException(status_code=404, detail="User not found")
     roles = user.get("roles", [ROLE_CUSTOMER])
+    active_role = current_user.get("active_role", roles[0] if roles else ROLE_CUSTOMER)
+    
     dashboards = []
     if ROLE_CUSTOMER in roles:
-        dashboards.append({"role": ROLE_CUSTOMER, "label": "Customer", "path": "/"})
+        dashboards.append({"role": ROLE_CUSTOMER, "label": "Customer", "path": "/customer"})
     if ROLE_EMPLOYEE in roles:
         dashboards.append({"role": ROLE_EMPLOYEE, "label": "Staff", "path": "/staff"})
-    if ROLE_SHOP_ADMIN in roles or ROLE_SUPER_ADMIN in roles:
-        dashboards.append({"role": ROLE_SHOP_ADMIN, "label": "Admin", "path": "/admin"})
-    return {"roles": roles, "dashboards": dashboards}
+    if ROLE_SHOP_ADMIN in roles:
+        dashboards.append({"role": ROLE_SHOP_ADMIN, "label": "Shop Admin", "path": "/shop"})
+    if ROLE_SUPER_ADMIN in roles:
+        dashboards.append({"role": ROLE_SUPER_ADMIN, "label": "Super Admin", "path": "/super-admin"})
+    
+    return {"roles": roles, "dashboards": dashboards, "active_role": active_role}
 
 
 @router.patch("/admin/users/{user_id}/roles")

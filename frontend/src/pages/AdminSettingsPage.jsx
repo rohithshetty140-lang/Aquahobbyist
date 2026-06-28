@@ -17,7 +17,9 @@ import {
   ShoppingBag,
   QrCode,
   Upload,
-  Shield
+  Shield,
+  MessageSquare,
+  Instagram
 } from 'lucide-react';
 import { motion } from 'framer-motion';
 import axios from 'axios';
@@ -44,10 +46,16 @@ const AdminSettingsPage = () => {
   const [upiNumber, setUpiNumber] = useState('');
   const [upiQrUrl, setUpiQrUrl] = useState('');
   const [isUploadingQr, setIsUploadingQr] = useState(false);
+  
+  // Social Links state
+  const [whatsappNumber, setWhatsappNumber] = useState('');
+  const [whatsappLink, setWhatsappLink] = useState('');
+  const [instagramLink, setInstagramLink] = useState('');
 
   useEffect(() => {
     fetchConfig();
     fetchUpiSettings();
+    fetchSocialLinks();
   }, []);
 
   const fetchConfig = async () => {
@@ -81,6 +89,17 @@ const AdminSettingsPage = () => {
     }
   };
 
+  const fetchSocialLinks = async () => {
+    try {
+      const response = await axios.get(`${API}/settings/social`);
+      setWhatsappNumber(response.data.whatsapp_number || '');
+      setWhatsappLink(response.data.whatsapp_link || '');
+      setInstagramLink(response.data.instagram_link || '');
+    } catch (error) {
+      console.error('Error fetching social links:', error);
+    }
+  };
+
   const handleQrUpload = async (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
@@ -100,30 +119,42 @@ const AdminSettingsPage = () => {
   };
 
   const saveConfig = async () => {
-    if (!adminPhone || adminPhone.length !== 10) {
+    if (isSuperAdmin() && (!adminPhone || adminPhone.length !== 10)) {
       toast.error('Please enter a valid 10-digit admin phone number');
       return;
     }
 
     setIsSaving(true);
     try {
-      await axios.put(`${API}/admin/config`, {
-        admin_phone: adminPhone,
-        ai_enabled: aiEnabled,
-        ai_daily_limit: aiDailyLimit,
-        reschedule_restriction_enabled: rescheduleRestrictionEnabled,
-        reschedule_restriction_hours: rescheduleRestrictionHours,
-        min_product_order_value: minProductOrderValue
-      }, {
-        headers: getAuthHeaders()
-      });
+      // Only super admin can update admin phone and AI settings
+      if (isSuperAdmin()) {
+        await axios.put(`${API}/admin/config`, {
+          admin_phone: adminPhone,
+          ai_enabled: aiEnabled,
+          ai_daily_limit: aiDailyLimit,
+          reschedule_restriction_enabled: rescheduleRestrictionEnabled,
+          reschedule_restriction_hours: rescheduleRestrictionHours,
+          min_product_order_value: minProductOrderValue
+        }, {
+          headers: getAuthHeaders()
+        });
+      }
       
-      // Save UPI settings separately
+      // Save UPI settings
       await axios.put(`${API}/admin/upi-settings`, {
         upi_enabled: upiEnabled,
         upi_id: upiId,
         upi_number: upiNumber,
         upi_qr_url: upiQrUrl
+      }, {
+        headers: getAuthHeaders()
+      });
+      
+      // Save social links
+      await axios.put(`${API}/admin/settings/social`, {
+        whatsapp_number: whatsappNumber || null,
+        whatsapp_link: whatsappLink || null,
+        instagram_link: instagramLink || null
       }, {
         headers: getAuthHeaders()
       });
@@ -449,6 +480,70 @@ const AdminSettingsPage = () => {
                 </label>
               </div>
               <p className="text-xs text-slate-400">Upload your UPI QR code image for customers to scan and pay</p>
+            </div>
+          </div>
+        </motion.div>
+
+        {/* SHOP ADMIN - Social Links */}
+        <motion.div
+          initial={{ opacity: 0, y: 10 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ delay: isSuperAdmin() ? 0.5 : 0.3 }}
+          className="bg-white rounded-xl p-6 border border-slate-200"
+        >
+          <div className="flex items-center gap-3 mb-4">
+            <div className="w-10 h-10 bg-emerald-100 rounded-xl flex items-center justify-center">
+              <MessageSquare className="w-5 h-5 text-emerald-600" />
+            </div>
+            <div>
+              <h2 className="font-heading text-lg font-semibold text-slate-900">Social Links</h2>
+              <p className="text-sm text-slate-500">Connect customers via social media</p>
+            </div>
+          </div>
+          
+          <div className="space-y-6">
+            {/* WhatsApp */}
+            <div className="space-y-4 pb-4 border-b border-slate-100">
+              <div className="flex items-center gap-2">
+                <MessageSquare className="w-4 h-4 text-emerald-600" />
+                <span className="font-medium text-slate-800">WhatsApp</span>
+              </div>
+              <div className="space-y-2">
+                <Label>WhatsApp Number (with country code)</Label>
+                <Input
+                  data-testid="whatsapp-number-input"
+                  placeholder="e.g., 919876543210"
+                  value={whatsappNumber}
+                  onChange={(e) => setWhatsappNumber(e.target.value.replace(/\D/g, ''))}
+                />
+                <p className="text-xs text-slate-400">Enter without + or spaces (e.g., 919876543210)</p>
+              </div>
+              <div className="space-y-2">
+                <Label>Or WhatsApp Business Link</Label>
+                <Input
+                  data-testid="whatsapp-link-input"
+                  placeholder="https://wa.me/919876543210"
+                  value={whatsappLink}
+                  onChange={(e) => setWhatsappLink(e.target.value)}
+                />
+              </div>
+            </div>
+
+            {/* Instagram */}
+            <div className="space-y-4">
+              <div className="flex items-center gap-2">
+                <Instagram className="w-4 h-4 text-purple-600" />
+                <span className="font-medium text-slate-800">Instagram</span>
+              </div>
+              <div className="space-y-2">
+                <Label>Instagram Profile Link</Label>
+                <Input
+                  data-testid="instagram-link-input"
+                  placeholder="https://instagram.com/yourprofile"
+                  value={instagramLink}
+                  onChange={(e) => setInstagramLink(e.target.value)}
+                />
+              </div>
             </div>
           </div>
         </motion.div>

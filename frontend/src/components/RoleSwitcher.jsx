@@ -33,7 +33,7 @@ const roleColors = {
   [ROLE_SUPER_ADMIN]: 'text-purple-600'
 };
 
-export default function RoleSwitcher() {
+export default function RoleSwitcher({ variant = 'light' }) {
   const { user, activeRole, dashboards, switchRole } = useAuth();
   const navigate = useNavigate();
 
@@ -60,6 +60,7 @@ export default function RoleSwitcher() {
   const ActiveIcon = roleIcons[activeRole] || User;
   const activeLabel = roleLabels[activeRole] || 'Customer';
   const activeColor = roleColors[activeRole] || 'text-sky-600';
+  const isDark = variant === 'dark';
 
   return (
     <DropdownMenu>
@@ -67,7 +68,7 @@ export default function RoleSwitcher() {
         <Button 
           variant="outline" 
           size="sm" 
-          className={`gap-2 ${activeColor} border-current/30 hover:bg-current/5`}
+          className={`gap-2 ${activeColor} ${isDark ? 'border-white/20 hover:bg-white/10' : 'border-current/30 hover:bg-current/5'}`}
           data-testid="role-switcher-button"
         >
           <ActiveIcon className="h-4 w-4" />

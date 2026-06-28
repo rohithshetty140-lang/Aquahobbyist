@@ -99,10 +99,9 @@ export const AuthProvider = ({ children }) => {
         { role },
         { headers: { Authorization: `Bearer ${token}` } }
       );
-      const { token: newToken, user: userData, active_role } = response.data;
+      const { token: newToken, active_role } = response.data;
       localStorage.setItem('token', newToken);
       setToken(newToken);
-      setUser(userData);
       setActiveRole(active_role);
       return { success: true, activeRole: active_role };
     } catch (error) {

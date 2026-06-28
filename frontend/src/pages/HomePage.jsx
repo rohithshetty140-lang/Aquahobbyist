@@ -1,22 +1,19 @@
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '@/context/AuthContext';
+import CommonHeader from '@/components/CommonHeader';
 import { Button } from '@/components/ui/button';
-import RoleSwitcher from '@/components/RoleSwitcher';
-import NotificationBell from '@/components/NotificationBell';
 import { 
-  Droplets, 
   Calendar, 
   MessageCircle, 
   MapPin, 
-  LogOut,
-  Settings,
   ChevronRight,
   MessageSquare,
   Instagram,
   ShoppingBag,
   Camera,
-  User
+  ClipboardList,
+  ShoppingCart
 } from 'lucide-react';
 import { motion } from 'framer-motion';
 import axios from 'axios';
@@ -24,7 +21,7 @@ import axios from 'axios';
 const API = `${process.env.REACT_APP_BACKEND_URL}/api`;
 
 const HomePage = () => {
-  const { user, logout, isAdmin, dashboards } = useAuth();
+  const { user } = useAuth();
   const navigate = useNavigate();
   const [socialLinks, setSocialLinks] = useState({
     whatsapp_active: false,
@@ -46,11 +43,6 @@ const HomePage = () => {
     }
   };
 
-  const handleLogout = () => {
-    logout();
-    navigate('/login');
-  };
-
   const handleWhatsApp = () => {
     if (socialLinks.whatsapp_active && socialLinks.whatsapp_link) {
       window.open(socialLinks.whatsapp_link, '_blank');
@@ -65,6 +57,7 @@ const HomePage = () => {
     }
   };
 
+  // Customer menu items
   const menuItems = [
     {
       id: 'book',
@@ -83,7 +76,17 @@ const HomePage = () => {
       icon: ShoppingBag,
       color: 'bg-purple-600',
       shadowColor: 'shadow-purple-600/30',
-      path: '/shop',
+      path: '/store',
+      featured: false
+    },
+    {
+      id: 'gallery',
+      title: 'Gallery',
+      description: 'View our setup & maintenance photos',
+      icon: Camera,
+      color: 'bg-rose-500',
+      shadowColor: 'shadow-rose-500/30',
+      path: '/gallery',
       featured: false
     },
     {
@@ -97,29 +100,42 @@ const HomePage = () => {
       featured: false
     },
     {
+      id: 'orders',
+      title: 'My Orders',
+      description: 'View your order history',
+      icon: ShoppingCart,
+      color: 'bg-amber-600',
+      shadowColor: 'shadow-amber-600/30',
+      path: '/profile?tab=orders',
+      featured: false
+    },
+    {
+      id: 'amc',
+      title: 'My AMC',
+      description: 'View your maintenance contracts',
+      icon: ClipboardList,
+      color: 'bg-indigo-600',
+      shadowColor: 'shadow-indigo-600/30',
+      path: '/profile?tab=amc',
+      featured: false
+    },
+    {
       id: 'address',
       title: 'Set Address for Service',
       description: user?.address_line1 ? 'Update your service location' : 'Add your service location',
       icon: MapPin,
-      color: 'bg-amber-500',
-      shadowColor: 'shadow-amber-500/30',
+      color: 'bg-teal-500',
+      shadowColor: 'shadow-teal-500/30',
       path: '/address',
-      featured: false
-    },
-    {
-      id: 'photos',
-      title: 'Photos',
-      description: 'View our setup & maintenance gallery',
-      icon: Camera,
-      color: 'bg-rose-500',
-      shadowColor: 'shadow-rose-500/30',
-      path: '/gallery',
       featured: false
     }
   ];
 
   return (
     <div className="min-h-screen bg-gradient-to-b from-slate-50 to-sky-50">
+      {/* Common Header */}
+      <CommonHeader title="Aquaworld Nature Gallery" subtitle="Thane" />
+
       {/* Decorative blobs */}
       <div className="fixed inset-0 overflow-hidden pointer-events-none">
         <div className="absolute -top-40 -right-40 w-80 h-80 bg-sky-100 rounded-full blur-3xl opacity-60" />
@@ -127,60 +143,6 @@ const HomePage = () => {
       </div>
 
       <div className="relative z-10 p-6 max-w-lg mx-auto">
-        {/* Header */}
-        <motion.header
-          initial={{ opacity: 0, y: -20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.4 }}
-          className="flex items-center justify-between mb-8"
-        >
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 bg-sky-600 rounded-xl flex items-center justify-center shadow-lg shadow-sky-600/30">
-              <Droplets className="w-5 h-5 text-white" />
-            </div>
-            <div>
-              <h1 className="font-heading text-lg font-bold text-slate-900">Aquaworld Nature Gallery</h1>
-              <p className="text-xs text-slate-500">Thane</p>
-            </div>
-          </div>
-          <div className="flex items-center gap-2">
-            {/* Role Switcher - shows for users with multiple roles */}
-            <RoleSwitcher />
-            {/* Notification Bell */}
-            <NotificationBell />
-            {/* Profile */}
-            <Button
-              variant="ghost"
-              size="icon"
-              data-testid="profile-btn"
-              onClick={() => navigate('/profile')}
-              className="text-slate-600 hover:text-sky-600"
-            >
-              <User className="w-5 h-5" />
-            </Button>
-            {isAdmin() && (
-              <Button
-                variant="ghost"
-                size="icon"
-                data-testid="admin-btn"
-                onClick={() => navigate('/admin')}
-                className="text-slate-600 hover:text-sky-600"
-              >
-                <Settings className="w-5 h-5" />
-              </Button>
-            )}
-            <Button
-              variant="ghost"
-              size="icon"
-              data-testid="logout-btn"
-              onClick={handleLogout}
-              className="text-slate-600 hover:text-red-500"
-            >
-              <LogOut className="w-5 h-5" />
-            </Button>
-          </div>
-        </motion.header>
-
         {/* Welcome Message */}
         <motion.div
           initial={{ opacity: 0, y: 20 }}

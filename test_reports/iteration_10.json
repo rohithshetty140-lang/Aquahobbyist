@@ -1,0 +1,49 @@
+{
+  "summary": "Priority 5 (Role-Based UX & Dashboards) tested end-to-end. All 4 role landings, CommonHeader, RoleSwitcher, Customer/Shop/SuperAdmin dashboards, navigation grids, and stats render correctly. Identified 1 CRITICAL bug: Social Links in AdminSettingsPage do NOT persist due to frontend/backend key mismatch.",
+  "backend_issues": {
+    "critical": [
+      {
+        "endpoint": "GET/PUT /api/admin/settings/social and /api/settings/social",
+        "issue": "Backend (config_router.py L226-245) uses keys whatsapp/instagram/facebook/youtube, but frontend AdminSettingsPage (L94-97, L154-157) reads/writes whatsapp_number/whatsapp_link/instagram_link. Result: Save accepts payload silently (PUT 200) but stores empty strings; reload shows blank fields. Social Links feature is fully broken.",
+        "priority": "CRITICAL"
+      }
+    ],
+    "minor": []
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [
+      {
+        "flow": "Settings -> Social Links",
+        "issue": "PUT returns 200, but values do not persist (reload shows empty inputs). Caused by backend contract mismatch (see backend critical). Frontend should either send {whatsapp, instagram, facebook, youtube} OR backend should accept both shapes.",
+        "affected_selectors": ["whatsapp-number-input", "whatsapp-link-input", "instagram-link-input"]
+      }
+    ],
+    "design_issues": []
+  },
+  "test_report_links": [
+    "/app/backend/tests/test_role_dashboard.py",
+    "/app/test_reports/pytest/role_dashboard.xml"
+  ],
+  "action_items": [
+    "URGENT: Align Social Links contract. Option A (preferred, minimal change): Update AdminSettingsPage.jsx fetchSocialLinks/handleSave to use keys {whatsapp, instagram} matching backend (drop whatsapp_link – or add it to backend). Option B: Update config_router.py update_social_links to map {whatsapp_number, whatsapp_link, instagram_link} into stored fields. Also extend backend model to support 'whatsapp_link' separately from 'whatsapp_number' since UI exposes both.",
+    "Consider adding response model / Pydantic schema for social_links so contract drift is caught at compile time."
+  ],
+  "critical_code_review_comments": [
+    "SuperAdminDashboard hardcodes 'Active Shops: 1' (line 232) – should fetch real count from a shops endpoint or hide until endpoint exists.",
+    "SuperAdminDashboard.stats.totalShops is set to 0 with a comment 'Would need a shops count endpoint' – tracking debt.",
+    "ShopDashboard makes 5 parallel API calls on every mount including /admin/products which could be heavy; consider a dedicated /api/shop/dashboard-summary endpoint to reduce N+1 calls.",
+    "CommonHeader.handleSettings always navigates to /admin/settings even for non-admin (but button only rendered when isAdmin()) – fine, but Settings icon won't appear for customers/staff which matches PRD.",
+    "Role landing path uses Navigate which causes an extra redirect hop; consider rendering dashboards directly to avoid flash."
+  ],
+  "updated_files": [
+    "/app/backend/tests/test_role_dashboard.py (new)"
+  ],
+  "success_rate": {"backend": "83% (10/12 – 2 failures are the Social Links contract bug)", "frontend": "100% on Priority 5 flows (role switching, dashboards, navigation, header) but Social Links save broken"},
+  "test_credentials": "Admin Phone: 9221802706 / Name: Admin Test (roles: customer, shop_admin, super_admin)",
+  "seed_data_creation": "None new. Existing seed: 29 users, 144 bookings, 10 orders in DB.",
+  "retest_needed": true,
+  "main_agent_can_self_test": true,
+  "context_for_next_testing_agent": "Priority 5 frontend flows confirmed working via Playwright: login as 9221802706 -> customer home, role switcher shows 3 options (customer/shop_admin/super_admin), switching navigates to /customer, /shop, /super-admin respectively. All data-testids verified: role-switcher-button, role-option-{customer,shop_admin,super_admin}, header-{home,profile,settings,logout}-btn, superadmin-nav-{dashboard,shops,shop-requests,users,analytics,settings} (all 6 nav items present), shop-nav-{dashboard,orders,bookings,products,inventory,amc,gallery,users,staff-requests,settings} (all 10 present). Stats rendering correctly (29/144/10/0 on super-admin, 3/0/0/1 on shop). Customer home shows all 7 menu items. Backend /auth/roles returns correct dashboards array with paths /customer, /shop, /super-admin. /auth/switch-role returns new JWT with active_role embedded (stateless server, token-based). Social Links is the only broken piece – fix the field-name mismatch before claiming Priority 5 complete.",
+  "rca of the issue": "RCA Social Links: AdminSettingsPage.jsx introduces three UI fields (WhatsApp Number, WhatsApp Link, Instagram Link) and sends payload {whatsapp_number, whatsapp_link, instagram_link} to PUT /api/admin/settings/social. config_router.py update_social_links uses links.get('whatsapp','') / links.get('instagram','') / links.get('facebook','') / links.get('youtube','') – none of these keys exist in the payload, so backend stores empty strings. Subsequent GET /api/settings/social returns {whatsapp:'', instagram:'', facebook:'', youtube:''} which the frontend reads as response.data.whatsapp_number (undefined). Reproduction: 1) Login as admin, 2) Open /admin/settings, 3) Scroll to Social Links, 4) Enter '9999900000' and 'https://wa.me/9999900000' and 'https://instagram.com/test_aqua', 5) Click Save All Settings, 6) Reload – all fields are blank. Mitigation: Either (a) change frontend payload to {whatsapp: whatsappNumber, instagram: instagramLink} and remove whatsapp_link (no backend field), OR (b) extend backend Pydantic model + handler to support whatsapp_number/whatsapp_link/instagram_link explicitly and store them with those keys."
+}

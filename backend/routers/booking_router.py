@@ -337,3 +337,28 @@ async def get_customer_dashboard(current_user: dict = Depends(get_current_user))
     if user:
         amc_plans = await db.amc_plans.find({"customer_phone": user["phone"]}, {"_id": 0}).to_list(50)
     return {"user": user, "bookings": bookings, "orders": orders, "amc_plans": amc_plans}
+
+
+# ============== STAFF ENDPOINTS ==============
+@router.get("/staff/assigned-bookings")
+async def get_staff_assigned_bookings(current_user: dict = Depends(get_current_user)):
+    """Get bookings assigned to the current staff member."""
+    from auth import get_staff_user
+    # Verify user is staff
+    user = await db.users.find_one({"id": current_user["user_id"]}, {"_id": 0})
+    if not user:
+        raise HTTPException(status_code=404, detail="User not found")
+    
+    from auth import ROLE_EMPLOYEE, ROLE_SHOP_ADMIN, ROLE_SUPER_ADMIN
+    user_roles = user.get("roles", [])
+    if not any(role in user_roles for role in [ROLE_EMPLOYEE, ROLE_SHOP_ADMIN, ROLE_SUPER_ADMIN]):
+        raise HTTPException(status_code=403, detail="Staff access required")
+    
+    # Get bookings assigned to this staff member
+    bookings = await db.bookings.find(
+        {"assigned_staff_id": current_user["user_id"]},
+        {"_id": 0}
+    ).sort("date", 1).to_list(100)
+    
+    return bookings
+
