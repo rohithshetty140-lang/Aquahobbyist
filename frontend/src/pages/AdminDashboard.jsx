@@ -38,7 +38,9 @@ import {
   Settings,
   Package,
   ShoppingCart,
-  Camera
+  Camera,
+  Store,
+  UserPlus
 } from 'lucide-react';
 import { motion } from 'framer-motion';
 import axios from 'axios';
@@ -47,7 +49,7 @@ const API = `${process.env.REACT_APP_BACKEND_URL}/api`;
 const WS_URL = process.env.REACT_APP_BACKEND_URL?.replace('https://', 'wss://').replace('http://', 'ws://');
 
 const AdminDashboard = () => {
-  const { getAuthHeaders } = useAuth();
+  const { getAuthHeaders, isSuperAdmin } = useAuth();
   const navigate = useNavigate();
   const wsRef = useRef(null);
   const [activeTab, setActiveTab] = useState('bookings');
@@ -332,6 +334,14 @@ const AdminDashboard = () => {
             <Button data-testid="users-btn" onClick={() => navigate('/admin/users')} variant="outline" size="sm" className="rounded-full shrink-0 text-xs">
               <Users className="w-3.5 h-3.5 mr-1" /> Users
             </Button>
+            <Button data-testid="staff-requests-btn" onClick={() => navigate('/admin/staff-requests')} variant="outline" size="sm" className="rounded-full shrink-0 text-xs">
+              <UserPlus className="w-3.5 h-3.5 mr-1" /> Staff Req
+            </Button>
+            {isSuperAdmin() && (
+              <Button data-testid="shop-requests-btn" onClick={() => navigate('/admin/shop-requests')} variant="outline" size="sm" className="rounded-full shrink-0 text-xs bg-purple-50 border-purple-200 text-purple-700 hover:bg-purple-100">
+                <Store className="w-3.5 h-3.5 mr-1" /> Shops
+              </Button>
+            )}
             <Button data-testid="settings-btn" onClick={() => navigate('/admin/settings')} variant="outline" size="sm" className="rounded-full shrink-0 text-xs">
               <Settings className="w-3.5 h-3.5 mr-1" /> Settings
             </Button>

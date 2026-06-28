@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { useAuth } from '@/context/AuthContext';
 import { Button } from '@/components/ui/button';
 import RoleSwitcher from '@/components/RoleSwitcher';
+import NotificationBell from '@/components/NotificationBell';
 import { 
   Droplets, 
   Calendar, 
@@ -14,7 +15,8 @@ import {
   MessageSquare,
   Instagram,
   ShoppingBag,
-  Camera
+  Camera,
+  User
 } from 'lucide-react';
 import { motion } from 'framer-motion';
 import axios from 'axios';
@@ -144,6 +146,18 @@ const HomePage = () => {
           <div className="flex items-center gap-2">
             {/* Role Switcher - shows for users with multiple roles */}
             <RoleSwitcher />
+            {/* Notification Bell */}
+            <NotificationBell />
+            {/* Profile */}
+            <Button
+              variant="ghost"
+              size="icon"
+              data-testid="profile-btn"
+              onClick={() => navigate('/profile')}
+              className="text-slate-600 hover:text-sky-600"
+            >
+              <User className="w-5 h-5" />
+            </Button>
             {isAdmin() && (
               <Button
                 variant="ghost"
