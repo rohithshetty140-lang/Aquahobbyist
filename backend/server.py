@@ -948,16 +948,33 @@ def format_service_address(user: dict) -> str:
 
 # ============== BOOKING ROUTES ==============
 async def check_slot_available(date: str, time_slot: str, exclude_booking_id: str = None) -> bool:
-    """Check if a slot is available (not already booked) with atomic lock check"""
-    query = {
+    """Check if a slot is available (not already booked) with atomic lock check.
+    Checks both legacy bookings and V2 orders collections.
+    """
+    # Check legacy bookings collection
+    query_bookings = {
         "date": date, 
         "time_slot": time_slot, 
         "status": {"$in": ["requested", "confirmed", "rescheduled"]}
     }
     if exclude_booking_id:
-        query["id"] = {"$ne": exclude_booking_id}
-    existing = await db.bookings.find_one(query)
-    return existing is None
+        query_bookings["id"] = {"$ne": exclude_booking_id}
+    existing_booking = await db.bookings.find_one(query_bookings)
+    if existing_booking:
+        return False
+    
+    # Check V2 orders collection (service and combined orders)
+    query_orders = {
+        "service.date": date,
+        "service.time_slot": time_slot,
+        "order_type": {"$in": [ORDER_TYPE_SERVICE, ORDER_TYPE_COMBINED]},
+        "status": {"$in": [ORDER_STATUS_REQUESTED, ORDER_STATUS_CONFIRMED, ORDER_STATUS_IN_PROGRESS]}
+    }
+    if exclude_booking_id:
+        query_orders["id"] = {"$ne": exclude_booking_id}
+    existing_order = await db.orders.find_one(query_orders)
+    
+    return existing_order is None
 
 async def lock_slot(date: str, time_slot: str, booking_id: str) -> bool:
     """Attempt to lock a slot atomically - returns False if already locked"""
@@ -3225,6 +3242,8 @@ async def create_indexes():
         await db.orders.create_index("staff_assignment.service_staff_id")
         await db.orders.create_index("staff_assignment.delivery_staff_id")
         await db.orders.create_index([("status", 1), ("created_at", -1)])
+        # Index for slot availability check
+        await db.orders.create_index([("service.date", 1), ("service.time_slot", 1), ("order_type", 1), ("status", 1)])
         
         # Products collection
         await db.products.create_index("id", unique=True)

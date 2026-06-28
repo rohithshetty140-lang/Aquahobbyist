@@ -5,7 +5,7 @@ Build a simple, clean, mobile-first application for an aquarium service business
 
 ## User Personas
 - **Customer**: Books aquarium services, shops for products, views gallery, manages AMC plans
-- **Staff/Employee**: Assigned tasks, delivery, service notes (future)
+- **Staff/Employee**: Assigned tasks, delivery, service notes
 - **Shop Admin**: Manages bookings, products, AMC plans, gallery, settings, pricing, slots, users
 - **Super Admin**: Full access including user role management
 
@@ -19,7 +19,7 @@ Build a simple, clean, mobile-first application for an aquarium service business
 
 ### Role Constants
 - `customer` - Default for all users
-- `employee` - Staff members (future dashboard)
+- `employee` - Staff members
 - `shop_admin` - Shop management access
 - `super_admin` - Full system access including role management
 
@@ -35,11 +35,53 @@ Build a simple, clean, mobile-first application for an aquarium service business
 5. **User Management Page**: Super admin can view all users and assign roles
 6. **Backward Compatibility**: `is_admin` field still works
 
-### New API Endpoints
+### New API Endpoints (Priority 1)
 - `GET /api/auth/roles` - Get user's roles and available dashboards
 - `POST /api/auth/switch-role` - Switch active role, get new token
 - `GET /api/admin/users` - List all users with roles (admin only)
 - `PATCH /api/admin/users/{id}/roles` - Assign roles (super admin only)
+
+## V2.0 Architecture - Priority 2: Unified Order Engine (COMPLETED)
+
+### Order Types
+- `service` - Service-only order (booking)
+- `product` - Product-only order
+- `combined` - Service + Products in one order
+
+### Order Lifecycle
+`requested` → `confirmed` → `in_progress` → `completed`
+`cancelled` (requires cancellation_reason, restores inventory)
+
+### Key Features Implemented
+1. **Unified `orders` Collection**: Single collection for all order types
+2. **Inventory Automation**:
+   - Stock reserved ONLY on order confirmation (not creation)
+   - Stock restored automatically on cancellation
+   - Atomic operations prevent race conditions
+   - Out-of-stock products cannot be ordered
+3. **Product Snapshots**: Immutable record of product at order time (name, price, image_url, category, quantity, subtotal)
+4. **Staff Assignment**:
+   - `service_staff_id` and `delivery_staff_id` fields
+   - Staff can only view their active (confirmed/in_progress) orders
+   - Customer contact visible only during active assignment
+5. **Slot Double-Booking Prevention**: Checks both legacy bookings and V2 orders collections
+6. **Backward Compatibility**: Legacy `/api/bookings` and `/api/orders` endpoints still work
+
+### New API Endpoints (Priority 2)
+- `POST /api/v2/orders` - Create unified order (service, product, or combined)
+- `GET /api/v2/orders` - Get user's unified orders
+- `GET /api/v2/orders/{id}` - Get specific order
+- `GET /api/v2/admin/orders` - Get all orders (admin, filterable by type/status)
+- `PATCH /api/v2/admin/orders/{id}` - Update order status, assign staff
+- `GET /api/v2/staff/orders` - Get staff's active assigned orders
+- `PATCH /api/v2/staff/orders/{id}/progress` - Staff updates order progress
+
+### MongoDB Indexes Added
+- Users: phone (unique), roles, id
+- Bookings: user_id, status, date, date+time_slot
+- Orders (V2): user_id, status, order_type, created_at, staff assignments, service.date+time_slot
+- Products: id (unique), is_active, category
+- AMC Plans: customer_phone, customer_id, status
 
 ## What's Been Implemented
 
@@ -78,23 +120,16 @@ Build a simple, clean, mobile-first application for an aquarium service business
 
 ## Backlog / Future Tasks
 
-### Priority 2: Unified Order Engine (NEXT)
-- Single `orders` collection for Services, Products, Combos
-- Inventory automation (auto-reduce stock, restore on cancel)
-- Product snapshots at order time
-- Staff assignment
-
-### Priority 3: Dynamic Configuration
+### Priority 3: Dynamic Configuration (NEXT)
 - Move ALL hardcoded business logic to DB
-- Add MongoDB indexes for performance
 - Remove hardcoded values
 
 ### Priority 4: Backend Modularization
-- Refactor server.py (~2600 lines) into /routers, /models, /services
+- Refactor server.py (~3200 lines) into /routers, /models, /services
 - Keep all existing APIs unchanged
 
 ### Future (P2+)
-- Staff Workflow & Dashboard
+- Staff Workflow Dashboard UI
 - Dashboard Redesigns with KPI cards
 - Notification Engine
 - AI Optimizations
