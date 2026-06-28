@@ -264,6 +264,74 @@ class BookingResponseWithExtras(BaseModel):
 class FinalPriceUpdate(BaseModel):
     final_price: int
 
+# ============== UNIFIED ORDER ENGINE MODELS ==============
+# Order Types
+ORDER_TYPE_SERVICE = "service"
+ORDER_TYPE_PRODUCT = "product"
+ORDER_TYPE_COMBINED = "combined"  # Service + Products
+
+# Order Lifecycle States
+ORDER_STATUS_REQUESTED = "requested"
+ORDER_STATUS_CONFIRMED = "confirmed"
+ORDER_STATUS_IN_PROGRESS = "in_progress"
+ORDER_STATUS_COMPLETED = "completed"
+ORDER_STATUS_CANCELLED = "cancelled"
+
+ALL_ORDER_STATUSES = [ORDER_STATUS_REQUESTED, ORDER_STATUS_CONFIRMED, ORDER_STATUS_IN_PROGRESS, ORDER_STATUS_COMPLETED, ORDER_STATUS_CANCELLED]
+
+class ProductSnapshot(BaseModel):
+    """Immutable product snapshot at order time"""
+    product_id: str
+    name: str
+    price: float
+    image_url: Optional[str] = ""
+    category: Optional[str] = "general"
+    quantity: int
+    subtotal: float
+
+class ServiceDetails(BaseModel):
+    """Service details for order"""
+    service_type: str  # setup, maintenance
+    tank_size: str  # small, medium, large
+    date: str
+    time_slot: str
+    price_range: str
+    extra_charges: Optional[List[dict]] = []
+    estimated_total: Optional[str] = None
+    final_price: Optional[int] = None
+
+class StaffAssignment(BaseModel):
+    """Staff assignment for order"""
+    service_staff_id: Optional[str] = None
+    service_staff_name: Optional[str] = None
+    delivery_staff_id: Optional[str] = None
+    delivery_staff_name: Optional[str] = None
+    assigned_at: Optional[str] = None
+
+class UnifiedOrderCreate(BaseModel):
+    """Create unified order - service, product, or both"""
+    # Service details (optional)
+    service: Optional[ServiceDetails] = None
+    # Product items (optional)
+    products: Optional[List[ProductSnapshot]] = None
+    # Common fields
+    delivery_address: Optional[str] = None
+    notes: Optional[str] = ""
+    payment_method: Optional[str] = "cod"  # cod, upi
+
+class UnifiedOrderUpdate(BaseModel):
+    """Update order status with optional fields"""
+    status: str
+    cancellation_reason: Optional[str] = None
+    # Staff assignment
+    service_staff_id: Optional[str] = None
+    delivery_staff_id: Optional[str] = None
+    # Service reschedule
+    reschedule_date: Optional[str] = None
+    reschedule_time: Optional[str] = None
+    # Final price
+    final_price: Optional[int] = None
+
 # ============== AUTH HELPERS ==============
 def create_token(user_id: str, phone: str, is_admin: bool, roles: list = None, active_role: str = None) -> str:
     """Create JWT token with role information."""
@@ -406,6 +474,279 @@ async def init_default_services():
         ]
         await db.services.insert_many(default_services)
         logger.info("Default services initialized")
+
+# ============== UNIFIED ORDER ENGINE HELPERS ==============
+async def create_product_snapshots(items: List[dict]) -> tuple:
+    """
+    Create immutable product snapshots and validate stock availability.
+    Returns (snapshots, total, error_message)
+    """
+    snapshots = []
+    total = 0.0
+    
+    for item in items:
+        product = await db.products.find_one(
+            {"id": item.get("product_id"), "is_active": True}, 
+            {"_id": 0}
+        )
+        if not product:
+            return None, 0, f"Product not found or inactive: {item.get('product_id')}"
+        
+        quantity = item.get("quantity", 1)
+        if product.get("stock", 0) < quantity:
+            return None, 0, f"Insufficient stock for {product['name']}. Available: {product.get('stock', 0)}, Requested: {quantity}"
+        
+        subtotal = product["price"] * quantity
+        total += subtotal
+        
+        # Create immutable snapshot
+        snapshots.append({
+            "product_id": product["id"],
+            "name": product["name"],
+            "price": product["price"],
+            "image_url": product.get("image_url", ""),
+            "category": product.get("category", "general"),
+            "quantity": quantity,
+            "subtotal": subtotal
+        })
+    
+    return snapshots, total, None
+
+async def reserve_inventory(items: List[dict]) -> tuple:
+    """
+    Atomically reduce stock for all items.
+    Returns (success, error_message)
+    Uses findOneAndUpdate with stock >= quantity check to prevent overselling.
+    """
+    reserved_items = []
+    
+    try:
+        for item in items:
+            result = await db.products.find_one_and_update(
+                {
+                    "id": item["product_id"],
+                    "stock": {"$gte": item["quantity"]}
+                },
+                {"$inc": {"stock": -item["quantity"]}},
+                return_document=True
+            )
+            
+            if not result:
+                # Rollback already reserved items
+                for reserved in reserved_items:
+                    await db.products.update_one(
+                        {"id": reserved["product_id"]},
+                        {"$inc": {"stock": reserved["quantity"]}}
+                    )
+                return False, f"Insufficient stock for {item.get('name', item['product_id'])}"
+            
+            reserved_items.append(item)
+        
+        return True, None
+    except Exception as e:
+        # Rollback on any error
+        for reserved in reserved_items:
+            await db.products.update_one(
+                {"id": reserved["product_id"]},
+                {"$inc": {"stock": reserved["quantity"]}}
+            )
+        logger.error(f"Inventory reservation error: {e}")
+        return False, str(e)
+
+async def restore_inventory(items: List[dict]) -> bool:
+    """Restore inventory for cancelled order items."""
+    try:
+        for item in items:
+            await db.products.update_one(
+                {"id": item["product_id"]},
+                {"$inc": {"stock": item["quantity"]}}
+            )
+        return True
+    except Exception as e:
+        logger.error(f"Inventory restoration error: {e}")
+        return False
+
+async def get_staff_info(staff_id: str) -> dict:
+    """Get staff member info for assignment."""
+    if not staff_id:
+        return None
+    staff = await db.users.find_one(
+        {"id": staff_id, "roles": {"$in": [ROLE_EMPLOYEE, ROLE_SHOP_ADMIN, ROLE_SUPER_ADMIN]}},
+        {"_id": 0, "id": 1, "name": 1, "phone": 1}
+    )
+    return staff
+
+def determine_order_type(has_service: bool, has_products: bool) -> str:
+    """Determine order type based on contents."""
+    if has_service and has_products:
+        return ORDER_TYPE_COMBINED
+    elif has_service:
+        return ORDER_TYPE_SERVICE
+    else:
+        return ORDER_TYPE_PRODUCT
+
+async def create_unified_order(
+    user: dict,
+    order_type: str,
+    service_details: dict = None,
+    product_snapshots: List[dict] = None,
+    product_total: float = 0,
+    delivery_address: str = None,
+    notes: str = "",
+    payment_method: str = "cod",
+    legacy_booking_id: str = None,
+    legacy_product_order_id: str = None
+) -> dict:
+    """
+    Create a unified order in the orders collection.
+    Returns the created order document.
+    """
+    now = datetime.now(timezone.utc).isoformat()
+    order_id = str(uuid.uuid4())
+    
+    order_doc = {
+        "id": order_id,
+        "order_type": order_type,
+        "user_id": user["id"],
+        "user_name": user["name"],
+        "user_phone": user["phone"],
+        "delivery_address": delivery_address,
+        "notes": notes or "",
+        "payment_method": payment_method,
+        "payment_status": "pending",
+        "status": ORDER_STATUS_REQUESTED,
+        "created_at": now,
+        "updated_at": now,
+        # Staff assignment (initially empty)
+        "staff_assignment": {
+            "service_staff_id": None,
+            "service_staff_name": None,
+            "delivery_staff_id": None,
+            "delivery_staff_name": None,
+            "assigned_at": None
+        },
+        # Cancellation info
+        "cancellation_reason": None,
+        "cancelled_at": None,
+        # Legacy IDs for backward compatibility
+        "legacy_booking_id": legacy_booking_id,
+        "legacy_product_order_id": legacy_product_order_id,
+        # Inventory reserved flag
+        "inventory_reserved": False
+    }
+    
+    # Add service details if present
+    if service_details:
+        order_doc["service"] = service_details
+    
+    # Add product snapshots if present
+    if product_snapshots:
+        order_doc["products"] = product_snapshots
+        order_doc["products_total"] = product_total
+    
+    # Calculate overall totals
+    if order_type == ORDER_TYPE_COMBINED:
+        order_doc["order_total"] = f"{service_details.get('estimated_total', 'TBD')} + ₹{product_total:,.0f} products"
+    elif order_type == ORDER_TYPE_PRODUCT:
+        order_doc["order_total"] = product_total
+    else:
+        order_doc["order_total"] = service_details.get("estimated_total", "TBD")
+    
+    await db.orders.insert_one(order_doc)
+    order_doc.pop("_id", None)
+    
+    return order_doc
+
+async def update_unified_order_status(
+    order_id: str,
+    new_status: str,
+    cancellation_reason: str = None,
+    service_staff_id: str = None,
+    delivery_staff_id: str = None,
+    reschedule_date: str = None,
+    reschedule_time: str = None,
+    final_price: int = None
+) -> tuple:
+    """
+    Update order status with proper inventory management.
+    Returns (updated_order, error_message)
+    """
+    order = await db.orders.find_one({"id": order_id}, {"_id": 0})
+    if not order:
+        return None, "Order not found"
+    
+    old_status = order.get("status")
+    now = datetime.now(timezone.utc).isoformat()
+    
+    update_data = {
+        "status": new_status,
+        "updated_at": now
+    }
+    
+    # Handle inventory on confirmation
+    if new_status == ORDER_STATUS_CONFIRMED and old_status == ORDER_STATUS_REQUESTED:
+        if order.get("products") and not order.get("inventory_reserved"):
+            success, error = await reserve_inventory(order["products"])
+            if not success:
+                return None, error
+            update_data["inventory_reserved"] = True
+    
+    # Handle cancellation
+    if new_status == ORDER_STATUS_CANCELLED:
+        if not cancellation_reason:
+            return None, "Cancellation reason is required"
+        update_data["cancellation_reason"] = cancellation_reason
+        update_data["cancelled_at"] = now
+        
+        # Restore inventory if it was reserved
+        if order.get("inventory_reserved") and order.get("products"):
+            await restore_inventory(order["products"])
+            update_data["inventory_reserved"] = False
+    
+    # Handle staff assignment
+    if service_staff_id:
+        staff = await get_staff_info(service_staff_id)
+        if staff:
+            update_data["staff_assignment.service_staff_id"] = staff["id"]
+            update_data["staff_assignment.service_staff_name"] = staff["name"]
+            update_data["staff_assignment.assigned_at"] = now
+    
+    if delivery_staff_id:
+        staff = await get_staff_info(delivery_staff_id)
+        if staff:
+            update_data["staff_assignment.delivery_staff_id"] = staff["id"]
+            update_data["staff_assignment.delivery_staff_name"] = staff["name"]
+            if not update_data.get("staff_assignment.assigned_at"):
+                update_data["staff_assignment.assigned_at"] = now
+    
+    # Handle service reschedule
+    if reschedule_date and reschedule_time and order.get("service"):
+        # Release old slot
+        old_date = order["service"].get("date")
+        old_time = order["service"].get("time_slot")
+        if old_date and old_time:
+            await release_slot(old_date, old_time)
+        
+        # Lock new slot
+        if not await lock_slot(reschedule_date, reschedule_time, order_id):
+            if not await check_slot_available(reschedule_date, reschedule_time, order_id):
+                return None, "New slot is not available"
+        
+        update_data["service.date"] = reschedule_date
+        update_data["service.time_slot"] = reschedule_time
+    
+    # Handle final price
+    if final_price is not None and order.get("service"):
+        update_data["service.final_price"] = final_price
+    
+    result = await db.orders.find_one_and_update(
+        {"id": order_id},
+        {"$set": update_data},
+        return_document=True
+    )
+    result.pop("_id", None)
+    
+    return result, None
 
 # ============== AUTH ROUTES ==============
 @api_router.post("/auth/login", response_model=LoginResponse)
@@ -1961,6 +2302,268 @@ async def get_public_config():
         "upi_qr_url": upi_settings.get("upi_qr_url", "")
     }
 
+# ============== UNIFIED ORDER ENGINE API ==============
+
+@api_router.post("/v2/orders")
+async def create_unified_order_endpoint(order_data: UnifiedOrderCreate, current_user: dict = Depends(get_current_user)):
+    """
+    Create a unified order (service, product, or combined).
+    Inventory is NOT reduced at creation - only on confirmation.
+    """
+    user = await db.users.find_one({"id": current_user["user_id"]}, {"_id": 0})
+    if not user:
+        raise HTTPException(status_code=404, detail="User not found")
+    
+    has_service = order_data.service is not None
+    has_products = order_data.products is not None and len(order_data.products) > 0
+    
+    if not has_service and not has_products:
+        raise HTTPException(status_code=400, detail="Order must include service or products")
+    
+    order_type = determine_order_type(has_service, has_products)
+    service_details = None
+    product_snapshots = None
+    product_total = 0
+    legacy_booking_id = None
+    
+    # Process service if present
+    if has_service:
+        svc = order_data.service
+        
+        # Validate address for service
+        if not await validate_user_address(user):
+            raise HTTPException(status_code=400, detail="Please set your service address before booking.")
+        
+        # Generate booking ID for slot locking
+        legacy_booking_id = str(uuid.uuid4())
+        
+        # Lock the slot
+        if not await lock_slot(svc.date, svc.time_slot, legacy_booking_id):
+            if not await check_slot_available(svc.date, svc.time_slot):
+                raise HTTPException(status_code=409, detail="This slot is no longer available. Please select another time.")
+        
+        # Get dynamic price range
+        price_range = await get_dynamic_price_range(svc.service_type, svc.tank_size)
+        
+        # Process extra charges
+        extra_charges_list = []
+        extras_total = 0
+        if svc.extra_charges:
+            for ec in svc.extra_charges:
+                if isinstance(ec, dict) and "id" in ec:
+                    charge = await db.extra_charges.find_one({"id": ec["id"], "is_active": True}, {"_id": 0})
+                    if charge:
+                        extra_charges_list.append({"id": charge["id"], "name": charge["name"], "price": charge["price"]})
+                        extras_total += charge["price"]
+        
+        # Calculate estimated total
+        service_doc = await db.services.find_one({"service_key": svc.service_type, "is_active": True}, {"_id": 0})
+        if service_doc:
+            pricing = service_doc["pricing"]
+            size_key = f"{svc.tank_size}_min"
+            base_price = pricing.get(size_key, 0)
+            estimated_total = f"₹{base_price + extras_total:,}+"
+        else:
+            estimated_total = price_range
+        
+        service_details = {
+            "service_type": svc.service_type,
+            "tank_size": svc.tank_size,
+            "date": svc.date,
+            "time_slot": svc.time_slot,
+            "price_range": price_range,
+            "extra_charges": extra_charges_list,
+            "estimated_total": estimated_total,
+            "final_price": None,
+            "service_address": format_service_address(user)
+        }
+    
+    # Process products if present
+    if has_products:
+        # Validate stock availability (don't reserve yet)
+        items = [{"product_id": p.product_id, "quantity": p.quantity} for p in order_data.products]
+        product_snapshots, product_total, error = await create_product_snapshots(items)
+        
+        if error:
+            # Release slot if we locked one
+            if legacy_booking_id and has_service:
+                await release_slot(order_data.service.date, order_data.service.time_slot)
+            raise HTTPException(status_code=400, detail=error)
+        
+        # Check minimum order value for product-only orders
+        if not has_service:
+            config = await get_app_config()
+            min_order = config.get("min_product_order_value", 500)
+            if product_total < min_order:
+                raise HTTPException(
+                    status_code=400,
+                    detail=f"Minimum order value is ₹{min_order} for product-only orders. Your cart: ₹{product_total:.0f}"
+                )
+    
+    # Get delivery address
+    delivery_address = order_data.delivery_address or format_service_address(user)
+    if not delivery_address and has_products:
+        raise HTTPException(status_code=400, detail="Please set your delivery address")
+    
+    # Create the unified order
+    order = await create_unified_order(
+        user=user,
+        order_type=order_type,
+        service_details=service_details,
+        product_snapshots=product_snapshots,
+        product_total=product_total,
+        delivery_address=delivery_address,
+        notes=order_data.notes,
+        payment_method=order_data.payment_method,
+        legacy_booking_id=legacy_booking_id
+    )
+    
+    # Broadcast update for service orders
+    if has_service:
+        await broadcast_booking_update("created", order)
+    
+    return order
+
+@api_router.get("/v2/orders")
+async def get_my_unified_orders(current_user: dict = Depends(get_current_user)):
+    """Get current user's unified orders."""
+    orders = await db.orders.find(
+        {"user_id": current_user["user_id"]},
+        {"_id": 0}
+    ).sort("created_at", -1).to_list(100)
+    return orders
+
+@api_router.get("/v2/orders/{order_id}")
+async def get_unified_order(order_id: str, current_user: dict = Depends(get_current_user)):
+    """Get a specific unified order."""
+    order = await db.orders.find_one(
+        {"id": order_id, "user_id": current_user["user_id"]},
+        {"_id": 0}
+    )
+    if not order:
+        raise HTTPException(status_code=404, detail="Order not found")
+    return order
+
+@api_router.get("/v2/admin/orders")
+async def get_all_unified_orders(
+    order_type: Optional[str] = None,
+    status: Optional[str] = None,
+    current_user: dict = Depends(get_admin_user)
+):
+    """Get all unified orders (admin). Optionally filter by type and status."""
+    query = {}
+    if order_type:
+        query["order_type"] = order_type
+    if status:
+        query["status"] = status
+    
+    orders = await db.orders.find(query, {"_id": 0}).sort("created_at", -1).to_list(500)
+    return orders
+
+@api_router.patch("/v2/admin/orders/{order_id}")
+async def update_unified_order(
+    order_id: str,
+    update: UnifiedOrderUpdate,
+    current_user: dict = Depends(get_admin_user)
+):
+    """
+    Update unified order status and details.
+    - Confirms order: reserves inventory
+    - Cancels order: restores inventory, requires reason
+    """
+    if update.status not in ALL_ORDER_STATUSES:
+        raise HTTPException(status_code=400, detail=f"Invalid status. Must be one of: {ALL_ORDER_STATUSES}")
+    
+    order, error = await update_unified_order_status(
+        order_id=order_id,
+        new_status=update.status,
+        cancellation_reason=update.cancellation_reason,
+        service_staff_id=update.service_staff_id,
+        delivery_staff_id=update.delivery_staff_id,
+        reschedule_date=update.reschedule_date,
+        reschedule_time=update.reschedule_time,
+        final_price=update.final_price
+    )
+    
+    if error:
+        raise HTTPException(status_code=400, detail=error)
+    
+    # Broadcast update for service orders
+    if order.get("service"):
+        await broadcast_booking_update("updated", order)
+    
+    return order
+
+@api_router.get("/v2/staff/orders")
+async def get_staff_assigned_orders(current_user: dict = Depends(get_staff_user)):
+    """Get orders assigned to current staff member (active orders only)."""
+    staff_id = current_user["user_id"]
+    
+    # Find orders where this staff is assigned and order is active
+    active_statuses = [ORDER_STATUS_CONFIRMED, ORDER_STATUS_IN_PROGRESS]
+    
+    orders = await db.orders.find({
+        "$and": [
+            {"status": {"$in": active_statuses}},
+            {"$or": [
+                {"staff_assignment.service_staff_id": staff_id},
+                {"staff_assignment.delivery_staff_id": staff_id}
+            ]}
+        ]
+    }, {"_id": 0}).sort("created_at", -1).to_list(100)
+    
+    # Filter customer contact info - only show for active assigned orders
+    for order in orders:
+        # Staff can see customer contact for their active assignments
+        order["customer_visible"] = True
+    
+    return orders
+
+@api_router.patch("/v2/staff/orders/{order_id}/progress")
+async def staff_update_order_progress(
+    order_id: str,
+    new_status: str,
+    current_user: dict = Depends(get_staff_user)
+):
+    """Staff updates order progress (confirmed -> in_progress -> completed)."""
+    staff_id = current_user["user_id"]
+    
+    order = await db.orders.find_one({"id": order_id}, {"_id": 0})
+    if not order:
+        raise HTTPException(status_code=404, detail="Order not found")
+    
+    # Verify staff is assigned to this order
+    assignment = order.get("staff_assignment", {})
+    if assignment.get("service_staff_id") != staff_id and assignment.get("delivery_staff_id") != staff_id:
+        raise HTTPException(status_code=403, detail="You are not assigned to this order")
+    
+    # Validate status transition
+    current_status = order.get("status")
+    valid_transitions = {
+        ORDER_STATUS_CONFIRMED: [ORDER_STATUS_IN_PROGRESS],
+        ORDER_STATUS_IN_PROGRESS: [ORDER_STATUS_COMPLETED]
+    }
+    
+    if new_status not in valid_transitions.get(current_status, []):
+        raise HTTPException(
+            status_code=400, 
+            detail=f"Cannot transition from {current_status} to {new_status}"
+        )
+    
+    now = datetime.now(timezone.utc).isoformat()
+    result = await db.orders.find_one_and_update(
+        {"id": order_id},
+        {"$set": {"status": new_status, "updated_at": now}},
+        return_document=True
+    )
+    result.pop("_id", None)
+    
+    # Broadcast update
+    if result.get("service"):
+        await broadcast_booking_update("updated", result)
+    
+    return result
+
 # ============== UPI PAYMENT SETTINGS ==============
 class UpiSettings(BaseModel):
     upi_enabled: bool = False
@@ -2590,7 +3193,52 @@ async def startup_tasks():
     
     # Initialize default services
     await init_default_services()
+    
+    # Create indexes for performance
+    await create_indexes()
+    
     logger.info("Startup tasks completed")
+
+async def create_indexes():
+    """Create MongoDB indexes for performance."""
+    try:
+        # Users collection
+        await db.users.create_index("phone", unique=True)
+        await db.users.create_index("roles")
+        await db.users.create_index("id", unique=True)
+        
+        # Bookings collection (legacy)
+        await db.bookings.create_index("user_id")
+        await db.bookings.create_index("status")
+        await db.bookings.create_index("date")
+        await db.bookings.create_index([("date", 1), ("time_slot", 1)])
+        
+        # Product orders collection (legacy)
+        await db.product_orders.create_index("user_id")
+        await db.product_orders.create_index("status")
+        
+        # Unified orders collection (V2)
+        await db.orders.create_index("user_id")
+        await db.orders.create_index("status")
+        await db.orders.create_index("order_type")
+        await db.orders.create_index("created_at")
+        await db.orders.create_index("staff_assignment.service_staff_id")
+        await db.orders.create_index("staff_assignment.delivery_staff_id")
+        await db.orders.create_index([("status", 1), ("created_at", -1)])
+        
+        # Products collection
+        await db.products.create_index("id", unique=True)
+        await db.products.create_index("is_active")
+        await db.products.create_index("category")
+        
+        # AMC plans
+        await db.amc_plans.create_index("customer_phone")
+        await db.amc_plans.create_index("customer_id")
+        await db.amc_plans.create_index("status")
+        
+        logger.info("Database indexes created successfully")
+    except Exception as e:
+        logger.warning(f"Index creation warning (may already exist): {e}")
 
 @app.on_event("shutdown")
 async def shutdown_db_client():
