@@ -6,8 +6,8 @@ Build a simple, clean, mobile-first application for an aquarium service business
 ## User Personas
 - **Customer**: Books aquarium services, shops for products, views gallery, manages AMC plans
 - **Staff/Employee**: Assigned tasks, delivery, service notes
-- **Shop Admin**: Manages bookings, products, AMC plans, gallery, settings, pricing, slots, users
-- **Super Admin**: Full access including user role management and shop approvals
+- **Shop Admin**: Manages bookings, products, AMC plans, gallery, shop settings (reschedule, min order, UPI)
+- **Super Admin**: Full platform access including role management, shop approvals, AI control, admin access settings
 
 ## Core Architecture
 - **Frontend**: React + Tailwind CSS + Shadcn UI, deployed on port 3000
@@ -141,6 +141,21 @@ Build a simple, clean, mobile-first application for an aquarium service business
 - Loyalty program
 - WhatsApp automation
 - Analytics dashboard
+
+---
+
+## Admin Dashboard UI (COMPLETED)
+
+### Grouped Navigation
+Admin Dashboard buttons are now grouped into 3 dropdown menus:
+- **Management**: Products, AMC Plans, Staff Requests, All Users
+- **Business**: Pricing, Slots, Gallery
+- **Settings**: Shop Settings + Super Admin section (Shop Registrations)
+
+### Role-Based Settings Page
+- **Shop Admin sees**: Reschedule Restriction, Shop Settings (min order), UPI Payment Settings
+- **Super Admin sees** (additional): Admin Access (phone config), AI Assistant Settings (enable/limit)
+- Super Admin only sections marked with purple styling and "Super Admin Only" badges
 
 ---
 
