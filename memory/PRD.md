@@ -17,154 +17,167 @@ Build a simple, clean, mobile-first application for an aquarium service business
 
 ---
 
-## V2.0 Architecture - Priority 1: Roles System (COMPLETED)
+## V2.0 Architecture - COMPLETED
 
-### Role Constants
-- `customer` - Default for all users
-- `employee` - Staff members
-- `shop_admin` - Shop management access
-- `super_admin` - Full system access including role management
+### Priority 1: Roles System ✅ COMPLETED
+- `roles: []` array in users collection (customer, employee, shop_admin, super_admin)
+- Dynamic role switcher in header
+- JWT tokens include roles and active_role
+- Super Admin user management with role assignment
+- Backward compatibility with is_admin field
 
-### Features Implemented
-1. **User Schema**: Added `roles: []` array to users collection
-2. **JWT Token**: Includes `roles` and `active_role` in payload
-3. **Permission Middleware**: get_current_user, get_admin_user, get_staff_user, get_super_admin
-4. **Role Switcher UI**: Dropdown in header for users with multiple roles
-5. **User Management Page**: Super admin can view all users and assign roles
-6. **Backward Compatibility**: `is_admin` field still works
+### Priority 2: Unified Order Engine ✅ COMPLETED
+- Unified `orders` collection for services, products, and combined orders
+- Atomic inventory management (reserve on confirm, restore on cancel)
+- Product snapshots at order time
+- Staff assignment (service_staff_id, delivery_staff_id)
+- Legacy API wrappers maintained for /api/bookings and /api/product_orders
+
+### Priority 3: Dynamic Configuration ✅ COMPLETED (December 2025)
+- All hardcoded business logic moved to `business_config` MongoDB collection
+- Tank sizes, time slots, product categories configurable via admin UI
+- FAQ responses for AI chat editable by Super Admin
+- Business info (name, tagline, location, contact) editable
+- New frontend page: `/admin/business-config` with tabbed interface
+- Accessible via Settings dropdown → Business Config
+
+### Priority 4: Backend Modularization ✅ COMPLETED (December 2025)
+- Server.py split from 3800+ lines into 13 modular router files
+- Clean separation of concerns by domain
+- All APIs maintained with exact same contracts
+- Improved maintainability and testability
+
+**Router Structure:**
+```
+/app/backend/
+├── server.py              # Main app (120 lines) - imports all routers
+├── auth.py                # JWT and role-based auth
+├── database.py            # MongoDB connection, indexes, startup
+├── websocket_manager.py   # WebSocket for real-time updates
+├── models/
+│   └── schemas.py         # All Pydantic models
+├── services/
+│   └── helpers.py         # Shared utility functions
+└── routers/
+    ├── auth_router.py     # Login, profile, role management
+    ├── booking_router.py  # Bookings, availability, slots
+    ├── order_router.py    # Orders, V2 unified orders, payments
+    ├── shop_router.py     # Shops, role requests, notifications
+    ├── product_router.py  # Products, categories
+    ├── config_router.py   # Business config, app settings, UPI
+    ├── review_router.py   # Reviews
+    ├── chat_router.py     # AI chat
+    ├── stats_router.py    # Admin stats, exports
+    ├── gallery_router.py  # Photo gallery
+    ├── service_router.py  # Services, extra charges
+    ├── amc_router.py      # AMC plans
+    └── upload_router.py   # File uploads
+```
 
 ---
 
-## V2.0 Architecture - Priority 2: Unified Order Engine (COMPLETED)
-
-### Order Types
-- `service` - Service-only order (booking)
-- `product` - Product-only order
-- `combined` - Service + Products in one order
-
-### Order Lifecycle
-`requested` → `confirmed` → `in_progress` → `completed`
-`cancelled` (requires cancellation_reason, restores inventory)
-
-### Features Implemented
-1. **Unified `orders` Collection**: Single collection for all order types
-2. **Inventory Automation**: Stock reserved on confirm, restored on cancel, atomic operations
-3. **Product Snapshots**: Immutable record at order time
-4. **Staff Assignment**: service_staff_id, delivery_staff_id
-5. **Slot Double-Booking Prevention**: Checks both legacy bookings and V2 orders
+## Role Request & Approval Workflow ✅ COMPLETED
+- Customers can request Shop Owner or Staff roles
+- Shop Admin approves/rejects staff requests
+- Super Admin approves/rejects shop registrations
+- In-app notifications for all role-related actions
 
 ---
 
-## Role Request & Approval Workflow (COMPLETED)
-
-### New Collections
-- **`role_requests`**: Stores role request submissions with status (pending/approved/rejected)
-- **`shops`**: Stores registered businesses with owner_id, status
-- **`notifications`**: In-app notifications for users
-
-### Customer Profile - Request New Role
-- **Shop Owner Request**: Submit business details (name, address, phone, GST) → Super Admin review
-- **Staff Request**: Search and select shop → Shop Owner review
-
-### Shop Owner Dashboard
-- **Staff Requests page** (`/admin/staff-requests`): View pending requests, approve/reject with remarks
-
-### Super Admin Dashboard
-- **Shop Requests page** (`/admin/shop-requests`): View business registrations, approve/reject
-- On approval: shop status → active, user gets `shop_admin` role, linked to shop
-
-### Notifications
-- In-app notification bell in header
-- Notifications sent on:
-  - Request approval/rejection
-  - New staff request (to shop owner)
-  - New shop registration (to super admins)
-
-### New API Endpoints
-- `GET /api/shops` - List active shops
-- `GET /api/shops/search?q=` - Search shops by name
-- `POST /api/role-requests` - Create role request
-- `GET /api/role-requests/my` - User's requests
-- `GET /api/admin/role-requests/shop` - Shop_admin requests (Super Admin)
-- `GET /api/shop-owner/staff-requests` - Staff requests for shop owner
-- `PATCH /api/admin/role-requests/{id}` - Review shop request (Super Admin)
-- `PATCH /api/shop-owner/staff-requests/{id}` - Review staff request
-- `GET /api/notifications` - User's notifications
-- `GET /api/notifications/unread-count` - Unread count
-- `PATCH /api/notifications/{id}/read` - Mark read
-- `POST /api/notifications/mark-all-read` - Mark all read
-
-### New Frontend Pages
-- `/profile` - User profile with role request section
-- `/admin/staff-requests` - Staff requests management
-- `/admin/shop-requests` - Shop registrations (Super Admin)
+## Admin Dashboard UI ✅ COMPLETED
+- Grouped navigation: Management, Business, Settings dropdowns
+- Role-based visibility (Shop Admin vs Super Admin)
+- Business Config accessible via Settings → Business Config
 
 ---
 
 ## Existing Features (Pre-V2)
-
-### Booking System
-- Service type + tank size selection
-- Date/time slot selection with calendar
-- Slot locking, Admin actions, WebSocket real-time updates
-
-### AMC (Annual Maintenance Contract)
-- Admin creates AMC plans, auto-links to customer on login
-
-### Shop / Product Store
-- Admin CRUD products, Customer cart/checkout, UPI payment flow
-
-### Gallery / Photos
-- Admin upload, Customer grid gallery
-
-### AI Chat (Ask AI)
-- OpenAI GPT-5.2 integration, daily limits, FAQ caching
+- Booking System with slot management
+- AMC (Annual Maintenance Contract) plans
+- Product Store with cart/checkout
+- Gallery/Photos management
+- AI Chat with daily limits and FAQ caching
 
 ---
 
-## Backlog / Future Tasks
+## Backlog / Future Tasks (P2+)
 
-### Priority 3: Dynamic Configuration (NEXT)
-- Move ALL hardcoded business logic to DB
-- Remove hardcoded values
-
-### Priority 4: Backend Modularization
-- Refactor server.py (~3400 lines) into /routers, /models, /services
-- Keep all existing APIs unchanged
-
-### Future (P2+)
+### Enhancements
+- Notifications pagination
+- Rejected role requests cleanup
 - Staff Workflow Dashboard UI
 - Dashboard Redesigns with KPI cards
-- Notification Engine (push notifications)
-- AI Optimizations
-- Multi-shop support
-- Loyalty program
-- WhatsApp automation
-- Analytics dashboard
+
+### New Features
+- Multi-shop support framework
+- Loyalty program integration
+- WhatsApp API automation
+- Advanced Analytics dashboard
+- Push notifications
+- AI Optimizations (question cache improvements, usage tracking)
 
 ---
 
-## Admin Dashboard UI (COMPLETED)
-
-### Grouped Navigation
-Admin Dashboard buttons are now grouped into 3 dropdown menus:
-- **Management**: Products, AMC Plans, Staff Requests, All Users
-- **Business**: Pricing, Slots, Gallery
-- **Settings**: Shop Settings + Super Admin section (Shop Registrations)
-
-### Role-Based Settings Page
-- **Shop Admin sees**: Reschedule Restriction, Shop Settings (min order), UPI Payment Settings
-- **Super Admin sees** (additional): Admin Access (phone config), AI Assistant Settings (enable/limit)
-- Super Admin only sections marked with purple styling and "Super Admin Only" badges
+## Key MongoDB Collections
+- `users`: id, phone, name, roles[], associated_shop_id
+- `bookings`: Legacy booking records
+- `orders`: V2 unified orders (service/product/combined)
+- `product_orders`: Legacy product orders
+- `products`: Product catalog
+- `services`: Service definitions with pricing
+- `shops`: Registered shops
+- `role_requests`: Role request submissions
+- `notifications`: In-app notifications
+- `business_config`: Dynamic configuration (type: "business_config")
+- `amc_plans`: Annual maintenance contracts
+- `reviews`: Customer reviews
+- `gallery`: Photo gallery items
 
 ---
 
-## MongoDB Indexes
-- Users: phone, roles, id, associated_shop_id
-- Bookings: user_id, status, date, date+time_slot
-- Orders: user_id, status, order_type, created_at, staff assignments
-- Products: id, is_active, category
-- AMC Plans: customer_phone, customer_id, status
-- Shops: id, owner_id, status, name (text)
-- Role Requests: user_id, status, requested_role, target_shop_id
-- Notifications: user_id, read, created_at
+## Key API Endpoints
+
+### Auth
+- POST /api/auth/login
+- GET /api/auth/me
+- PUT /api/auth/address
+- GET /api/auth/roles
+- POST /api/auth/switch-role
+
+### Business Config
+- GET /api/config/public (no auth)
+- GET /api/admin/config/business
+- PUT /api/admin/config/business/tank-sizes
+- PUT /api/admin/config/business/time-slots
+- PUT /api/admin/config/business/categories
+- PUT /api/admin/config/business/faq (Super Admin)
+- PUT /api/admin/config/business/info
+
+### Orders
+- POST /api/orders (legacy)
+- POST /api/v2/orders (unified)
+- GET /api/admin/orders
+- GET /api/v2/admin/orders
+
+### Role Requests
+- POST /api/role-requests
+- GET /api/role-requests/my
+- GET /api/admin/role-requests/shop (Super Admin)
+- GET /api/shop-owner/staff-requests
+- PATCH /api/admin/role-requests/{id}
+- PATCH /api/shop-owner/staff-requests/{id}
+
+---
+
+## Test Credentials
+- **Admin Phone**: 9221802706
+- **Admin Roles**: customer, shop_admin, super_admin
+- See /app/memory/test_credentials.md for details
+
+---
+
+## Deployment
+- Frontend: Port 3000 (React)
+- Backend: Port 8001 (FastAPI)
+- Database: MongoDB via MONGO_URL
+- WebSocket: /ws/bookings for real-time updates
