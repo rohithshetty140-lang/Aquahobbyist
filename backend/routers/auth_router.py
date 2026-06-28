@@ -147,8 +147,40 @@ async def update_user_roles(user_id: str, role_update: RoleUpdate, current_user:
     return result
 
 
+@router.post("/auth/switch-role")
+async def switch_role(role_data: dict, current_user: dict = Depends(get_current_user)):
+    """Switch active role for the current user."""
+    new_role = role_data.get("role")
+    user = await db.users.find_one({"id": current_user["user_id"]}, {"_id": 0})
+    if not user:
+        raise HTTPException(status_code=404, detail="User not found")
+    
+    if new_role not in user.get("roles", []):
+        raise HTTPException(status_code=400, detail="You don't have this role")
+    
+    # Generate new token with active_role
+    is_admin = user.get("is_admin", False) or ROLE_SHOP_ADMIN in user.get("roles", []) or ROLE_SUPER_ADMIN in user.get("roles", [])
+    token = create_token(
+        user["id"], user["phone"], is_admin,
+        user.get("roles", [ROLE_CUSTOMER]),
+        active_role=new_role
+    )
+    
+    return {"token": token, "active_role": new_role}
+
+
 @router.get("/admin/users")
 async def get_all_users(current_user: dict = Depends(get_admin_user)):
     """Get all users (admin)."""
     users = await db.users.find({}, {"_id": 0}).sort("created_at", -1).to_list(1000)
     return users
+
+
+@router.get("/admin/staff")
+async def get_staff_users(current_user: dict = Depends(get_admin_user)):
+    """Get all users with staff roles (admin)."""
+    staff = await db.users.find(
+        {"roles": {"$in": [ROLE_EMPLOYEE, ROLE_SHOP_ADMIN]}},
+        {"_id": 0}
+    ).sort("created_at", -1).to_list(500)
+    return staff

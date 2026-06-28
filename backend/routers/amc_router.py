@@ -1,0 +1,296 @@
+"""AMC router - Annual Maintenance Contract management."""
+from fastapi import APIRouter, HTTPException, Depends
+from database import db
+from auth import get_current_user, get_admin_user
+from websocket_manager import broadcast_booking_update
+from services.helpers import lock_slot, release_slot, check_slot_available, format_service_address, get_dynamic_price_range
+from datetime import datetime, timezone, timedelta
+import uuid
+import logging
+
+logger = logging.getLogger(__name__)
+router = APIRouter(tags=["amc"])
+
+
+async def schedule_amc_visits(amc_id: str, start_date: str, total_visits: int, interval_days: int, 
+                              user_id: str, user_name: str, user_phone: str, service_type: str, 
+                              tank_size: str, service_address: str):
+    """Schedule all AMC visits as bookings."""
+    from datetime import datetime as dt
+    
+    visits = []
+    current_date = dt.strptime(start_date, "%Y-%m-%d")
+    price_range = await get_dynamic_price_range(service_type, tank_size)
+    
+    for i in range(total_visits):
+        visit_date = (current_date + timedelta(days=interval_days * i)).strftime("%Y-%m-%d")
+        booking_id = str(uuid.uuid4())
+        now = datetime.now(timezone.utc).isoformat()
+        
+        booking = {
+            "id": booking_id,
+            "amc_id": amc_id,
+            "visit_number": i + 1,
+            "user_id": user_id,
+            "user_name": user_name,
+            "user_phone": user_phone,
+            "service_address": service_address,
+            "service_type": service_type,
+            "tank_size": tank_size,
+            "date": visit_date,
+            "time_slot": "10:00 AM",  # Default slot, can be rescheduled
+            "notes": f"AMC Visit {i + 1} of {total_visits}",
+            "status": "requested",
+            "price_range": price_range,
+            "is_amc": True,
+            "linked": bool(user_id),
+            "created_at": now,
+            "updated_at": now
+        }
+        visits.append(booking)
+    
+    if visits:
+        await db.bookings.insert_many(visits)
+    
+    return visits
+
+
+@router.post("/admin/amc")
+async def create_amc_plan(amc_data: dict, current_user: dict = Depends(get_admin_user)):
+    """Create a new AMC plan."""
+    customer_phone = amc_data.get("customer_phone")
+    if not customer_phone:
+        raise HTTPException(status_code=400, detail="Customer phone required")
+    
+    # Find or create customer reference
+    customer = await db.users.find_one({"phone": customer_phone}, {"_id": 0})
+    customer_id = customer["id"] if customer else None
+    customer_name = customer["name"] if customer else "Pending Registration"
+    service_address = format_service_address(customer) if customer else ""
+    
+    now = datetime.now(timezone.utc).isoformat()
+    amc_id = str(uuid.uuid4())
+    
+    amc_plan = {
+        "id": amc_id,
+        "customer_id": customer_id,
+        "customer_name": customer_name,
+        "customer_phone": customer_phone,
+        "plan_name": amc_data.get("plan_name", "Standard AMC"),
+        "total_visits": amc_data.get("total_visits", 12),
+        "completed_visits": 0,
+        "service_type": amc_data.get("service_type", "maintenance"),
+        "tank_size": amc_data.get("tank_size", "medium"),
+        "start_date": amc_data.get("start_date"),
+        "visit_interval_days": amc_data.get("visit_interval_days", 30),
+        "notes": amc_data.get("notes", ""),
+        "status": "active",
+        "created_by": current_user["user_id"],
+        "created_at": now,
+        "updated_at": now
+    }
+    
+    await db.amc_plans.insert_one(amc_plan)
+    
+    # Schedule visits
+    visits = await schedule_amc_visits(
+        amc_id=amc_id,
+        start_date=amc_plan["start_date"],
+        total_visits=amc_plan["total_visits"],
+        interval_days=amc_plan["visit_interval_days"],
+        user_id=customer_id,
+        user_name=customer_name,
+        user_phone=customer_phone,
+        service_type=amc_plan["service_type"],
+        tank_size=amc_plan["tank_size"],
+        service_address=service_address
+    )
+    
+    amc_plan.pop("_id", None)
+    amc_plan["scheduled_visits"] = len(visits)
+    
+    return amc_plan
+
+
+@router.get("/admin/amc")
+async def get_all_amc_plans(current_user: dict = Depends(get_admin_user)):
+    """Get all AMC plans (admin)."""
+    plans = await db.amc_plans.find({}, {"_id": 0}).sort("created_at", -1).to_list(500)
+    return plans
+
+
+@router.get("/my-amc")
+async def get_my_amc_plans(current_user: dict = Depends(get_current_user)):
+    """Get current user's AMC plans."""
+    user = await db.users.find_one({"id": current_user["user_id"]}, {"_id": 0})
+    if not user:
+        raise HTTPException(status_code=404, detail="User not found")
+    
+    plans = await db.amc_plans.find({"customer_phone": user["phone"]}, {"_id": 0}).to_list(50)
+    
+    # Get associated visits for each plan
+    for plan in plans:
+        visits = await db.bookings.find(
+            {"amc_id": plan["id"]}, {"_id": 0}
+        ).sort("date", 1).to_list(100)
+        plan["visits"] = visits
+    
+    return plans
+
+
+@router.patch("/amc-visits/{booking_id}/reschedule")
+async def reschedule_amc_visit(booking_id: str, reschedule_data: dict, current_user: dict = Depends(get_current_user)):
+    """Reschedule an AMC visit."""
+    booking = await db.bookings.find_one({"id": booking_id, "is_amc": True}, {"_id": 0})
+    if not booking:
+        raise HTTPException(status_code=404, detail="AMC visit not found")
+    
+    # Verify ownership
+    user = await db.users.find_one({"id": current_user["user_id"]}, {"_id": 0})
+    if booking["user_phone"] != user.get("phone"):
+        raise HTTPException(status_code=403, detail="Not authorized")
+    
+    if booking["status"] not in ["requested", "rescheduled"]:
+        raise HTTPException(status_code=400, detail="Cannot reschedule confirmed or completed visits")
+    
+    new_date = reschedule_data.get("new_date")
+    new_time = reschedule_data.get("new_time")
+    
+    # Lock new slot
+    old_date, old_time = booking["date"], booking["time_slot"]
+    if not await lock_slot(new_date, new_time, booking_id):
+        if not await check_slot_available(new_date, new_time, booking_id):
+            raise HTTPException(status_code=409, detail="Slot not available")
+    
+    await release_slot(old_date, old_time)
+    
+    result = await db.bookings.find_one_and_update(
+        {"id": booking_id},
+        {"$set": {
+            "date": new_date,
+            "time_slot": new_time,
+            "status": "rescheduled",
+            "updated_at": datetime.now(timezone.utc).isoformat()
+        }},
+        return_document=True
+    )
+    result.pop("_id", None)
+    await broadcast_booking_update("rescheduled", result)
+    return result
+
+
+@router.put("/admin/amc/{amc_id}")
+async def update_amc_plan(amc_id: str, update_data: dict, current_user: dict = Depends(get_admin_user)):
+    """Update an AMC plan."""
+    plan = await db.amc_plans.find_one({"id": amc_id}, {"_id": 0})
+    if not plan:
+        raise HTTPException(status_code=404, detail="AMC plan not found")
+    
+    update_fields = {"updated_at": datetime.now(timezone.utc).isoformat()}
+    
+    # Handle allowed fields
+    allowed_fields = ["plan_name", "total_visits", "completed_visits", "service_type", 
+                      "tank_size", "visit_interval_days", "notes", "status"]
+    for field in allowed_fields:
+        if field in update_data and update_data[field] is not None:
+            update_fields[field] = update_data[field]
+    
+    # If total_visits increased, schedule new visits
+    if "total_visits" in update_fields and update_fields["total_visits"] > plan["total_visits"]:
+        new_visits_count = update_fields["total_visits"] - plan["total_visits"]
+        
+        # Find the last scheduled visit to continue from
+        last_visit = await db.bookings.find_one(
+            {"amc_id": amc_id},
+            {"_id": 0},
+            sort=[("visit_number", -1)]
+        )
+        
+        if last_visit:
+            from datetime import datetime as dt
+            last_date = dt.strptime(last_visit["date"], "%Y-%m-%d")
+            interval = plan["visit_interval_days"]
+            
+            customer = await db.users.find_one({"phone": plan["customer_phone"]}, {"_id": 0})
+            service_address = format_service_address(customer) if customer else ""
+            
+            new_visits = []
+            for i in range(new_visits_count):
+                visit_number = last_visit["visit_number"] + i + 1
+                visit_date = (last_date + timedelta(days=interval * (i + 1))).strftime("%Y-%m-%d")
+                booking_id = str(uuid.uuid4())
+                now = datetime.now(timezone.utc).isoformat()
+                price_range = await get_dynamic_price_range(plan["service_type"], plan["tank_size"])
+                
+                booking = {
+                    "id": booking_id,
+                    "amc_id": amc_id,
+                    "visit_number": visit_number,
+                    "user_id": plan.get("customer_id"),
+                    "user_name": plan.get("customer_name", ""),
+                    "user_phone": plan["customer_phone"],
+                    "service_address": service_address,
+                    "service_type": plan["service_type"],
+                    "tank_size": plan["tank_size"],
+                    "date": visit_date,
+                    "time_slot": "10:00 AM",
+                    "notes": f"AMC Visit {visit_number} of {update_fields['total_visits']}",
+                    "status": "requested",
+                    "price_range": price_range,
+                    "is_amc": True,
+                    "linked": bool(plan.get("customer_id")),
+                    "created_at": now,
+                    "updated_at": now
+                }
+                new_visits.append(booking)
+            
+            if new_visits:
+                await db.bookings.insert_many(new_visits)
+    
+    result = await db.amc_plans.find_one_and_update(
+        {"id": amc_id},
+        {"$set": update_fields},
+        return_document=True
+    )
+    result.pop("_id", None)
+    return result
+
+
+@router.post("/admin/amc/{amc_id}/complete-visit")
+async def complete_amc_visit(amc_id: str, visit_data: dict, current_user: dict = Depends(get_admin_user)):
+    """Mark an AMC visit as completed and update plan counter."""
+    booking_id = visit_data.get("booking_id")
+    if not booking_id:
+        raise HTTPException(status_code=400, detail="booking_id required")
+    
+    booking = await db.bookings.find_one({"id": booking_id, "amc_id": amc_id})
+    if not booking:
+        raise HTTPException(status_code=404, detail="Visit not found")
+    
+    if booking["status"] == "completed":
+        raise HTTPException(status_code=400, detail="Visit already completed")
+    
+    now = datetime.now(timezone.utc).isoformat()
+    
+    # Update booking
+    await db.bookings.update_one(
+        {"id": booking_id},
+        {"$set": {"status": "completed", "completed_at": now, "updated_at": now}}
+    )
+    
+    # Increment completed visits counter
+    result = await db.amc_plans.find_one_and_update(
+        {"id": amc_id},
+        {"$inc": {"completed_visits": 1}, "$set": {"updated_at": now}},
+        return_document=True
+    )
+    
+    # Check if all visits completed
+    if result and result["completed_visits"] >= result["total_visits"]:
+        await db.amc_plans.update_one(
+            {"id": amc_id},
+            {"$set": {"status": "completed", "completed_at": now}}
+        )
+    
+    result.pop("_id", None)
+    return {"success": True, "plan": result}

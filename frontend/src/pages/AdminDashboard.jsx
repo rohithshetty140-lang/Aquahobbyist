@@ -397,6 +397,9 @@ const AdminDashboard = () => {
                 <DropdownMenuItem onClick={() => navigate('/admin/settings')} data-testid="settings-menu-item">
                   <Wrench className="w-4 h-4 mr-2" /> Shop Settings
                 </DropdownMenuItem>
+                <DropdownMenuItem onClick={() => navigate('/admin/business-config')} data-testid="business-config-menu-item">
+                  <Settings className="w-4 h-4 mr-2" /> Business Config
+                </DropdownMenuItem>
                 {isSuperAdmin() && (
                   <>
                     <DropdownMenuSeparator />

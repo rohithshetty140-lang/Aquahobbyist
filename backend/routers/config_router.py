@@ -1,0 +1,307 @@
+"""Config router - Business config, app settings, social links, UPI."""
+from fastapi import APIRouter, HTTPException, Depends
+from database import db
+from auth import get_current_user, get_admin_user, get_super_admin
+from datetime import datetime, timezone
+from typing import List
+
+router = APIRouter(tags=["config"])
+
+
+# ============== DEFAULT BUSINESS CONFIGURATION ==============
+def get_default_business_config():
+    """Default business configuration - used as fallback."""
+    return {
+        "type": "business_config",
+        "tank_sizes": [
+            {"key": "small", "label": "Small (up to 20 gallons)", "sort_order": 1},
+            {"key": "medium", "label": "Medium (20-50 gallons)", "sort_order": 2},
+            {"key": "large", "label": "Large (50+ gallons)", "sort_order": 3}
+        ],
+        "time_slots": [
+            {"slot": "09:00 AM", "label": "9:00 AM - 11:00 AM", "active": True, "sort_order": 1},
+            {"slot": "10:00 AM", "label": "10:00 AM - 12:00 PM", "active": True, "sort_order": 2},
+            {"slot": "11:00 AM", "label": "11:00 AM - 1:00 PM", "active": True, "sort_order": 3},
+            {"slot": "12:00 PM", "label": "12:00 PM - 2:00 PM", "active": True, "sort_order": 4},
+            {"slot": "02:00 PM", "label": "2:00 PM - 4:00 PM", "active": True, "sort_order": 5},
+            {"slot": "03:00 PM", "label": "3:00 PM - 5:00 PM", "active": True, "sort_order": 6},
+            {"slot": "04:00 PM", "label": "4:00 PM - 6:00 PM", "active": True, "sort_order": 7},
+            {"slot": "05:00 PM", "label": "5:00 PM - 7:00 PM", "active": True, "sort_order": 8}
+        ],
+        "working_days": {
+            "monday": True, "tuesday": True, "wednesday": True,
+            "thursday": True, "friday": True, "saturday": True, "sunday": False
+        },
+        "booking_statuses": [
+            {"key": "requested", "label": "Requested", "color": "amber", "sort_order": 1},
+            {"key": "confirmed", "label": "Confirmed", "color": "emerald", "sort_order": 2},
+            {"key": "rescheduled", "label": "Rescheduled", "color": "sky", "sort_order": 3},
+            {"key": "completed", "label": "Completed", "color": "slate", "sort_order": 4},
+            {"key": "cancelled", "label": "Cancelled", "color": "red", "sort_order": 5}
+        ],
+        "order_statuses": [
+            {"key": "requested", "label": "Requested", "color": "amber", "sort_order": 1},
+            {"key": "confirmed", "label": "Confirmed", "color": "emerald", "sort_order": 2},
+            {"key": "in_progress", "label": "In Progress", "color": "sky", "sort_order": 3},
+            {"key": "completed", "label": "Completed", "color": "slate", "sort_order": 4},
+            {"key": "cancelled", "label": "Cancelled", "color": "red", "sort_order": 5}
+        ],
+        "payment_methods": [
+            {"key": "cod", "label": "Cash on Delivery", "active": True},
+            {"key": "upi", "label": "UPI Payment", "active": True}
+        ],
+        "product_categories": [
+            {"key": "food", "label": "Fish Food", "sort_order": 1},
+            {"key": "equipment", "label": "Equipment", "sort_order": 2},
+            {"key": "decor", "label": "Decorations", "sort_order": 3},
+            {"key": "medicine", "label": "Medicine & Treatments", "sort_order": 4},
+            {"key": "accessories", "label": "Accessories", "sort_order": 5},
+            {"key": "general", "label": "General", "sort_order": 6}
+        ],
+        "faq_responses": {
+            "cycle": "New tanks need 4-6 weeks to cycle. Add fish slowly, test water weekly. Consider booking our setup service.",
+            "dying": "Check water temperature, ammonia levels, and recent changes. For serious issues, book a maintenance visit with us.",
+            "feeding": "Feed 1-2 times daily, only what fish can consume in 2-3 minutes. Overfeeding is common and harmful.",
+            "tank size": "General rule: 1 inch of fish per gallon for small fish. Goldfish need 20+ gallons each.",
+            "water change": "Change 10-25% water weekly. Use a dechlorinator and match temperature.",
+            "filter": "Clean filter media monthly in old tank water. Never use tap water directly.",
+            "plants": "Live plants help water quality. Start with hardy species like Java Fern or Anubias."
+        },
+        "business_info": {
+            "name": "Aquaworld Nature Gallery",
+            "tagline": "Professional Aquarium Service",
+            "location": "Hiranandani, Thane",
+            "whatsapp": "",
+            "instagram": "",
+            "email": ""
+        }
+    }
+
+
+async def get_business_config():
+    """Get business configuration from database with defaults."""
+    config = await db.settings.find_one({"type": "business_config"}, {"_id": 0})
+    if not config:
+        return get_default_business_config()
+    # Merge with defaults to ensure all keys exist
+    defaults = get_default_business_config()
+    for key in defaults:
+        if key not in config:
+            config[key] = defaults[key]
+    return config
+
+
+# ============== PUBLIC CONFIG ==============
+@router.get("/config/public")
+async def get_public_config():
+    """Get public configuration (no auth required)."""
+    config = await get_business_config()
+    return {
+        "tank_sizes": config.get("tank_sizes", []),
+        "time_slots": config.get("time_slots", []),
+        "working_days": config.get("working_days", {}),
+        "payment_methods": config.get("payment_methods", []),
+        "product_categories": config.get("product_categories", []),
+        "business_info": config.get("business_info", {})
+    }
+
+
+@router.get("/config/business")
+async def get_business_config_endpoint():
+    """Get business config (auth required)."""
+    config = await get_business_config()
+    return {
+        "tank_sizes": config.get("tank_sizes", []),
+        "time_slots": config.get("time_slots", []),
+        "payment_methods": config.get("payment_methods", []),
+        "product_categories": config.get("product_categories", []),
+        "business_info": config.get("business_info", {})
+    }
+
+
+# ============== ADMIN CONFIG ==============
+@router.get("/admin/config/business")
+async def get_business_config_admin(current_user: dict = Depends(get_admin_user)):
+    """Get full business configuration (admin)."""
+    return await get_business_config()
+
+
+@router.put("/admin/config/business")
+async def update_business_config(
+    update_data: dict,
+    current_user: dict = Depends(get_super_admin)
+):
+    """Update business configuration (Super Admin only)."""
+    current = await get_business_config()
+    
+    for key, value in update_data.items():
+        if key != "_id" and key != "type":
+            current[key] = value
+    
+    current["type"] = "business_config"
+    current["updated_at"] = datetime.now(timezone.utc).isoformat()
+    current["updated_by"] = current_user["user_id"]
+    
+    await db.settings.update_one(
+        {"type": "business_config"},
+        {"$set": current},
+        upsert=True
+    )
+    
+    current.pop("_id", None)
+    return current
+
+
+@router.put("/admin/config/business/tank-sizes")
+async def update_tank_sizes(
+    tank_sizes: List[dict],
+    current_user: dict = Depends(get_admin_user)
+):
+    """Update tank sizes configuration."""
+    await db.settings.update_one(
+        {"type": "business_config"},
+        {"$set": {"tank_sizes": tank_sizes, "updated_at": datetime.now(timezone.utc).isoformat()}},
+        upsert=True
+    )
+    return {"success": True, "tank_sizes": tank_sizes}
+
+
+@router.put("/admin/config/business/time-slots")
+async def update_time_slots_config(
+    time_slots: List[dict],
+    current_user: dict = Depends(get_admin_user)
+):
+    """Update time slots configuration."""
+    await db.settings.update_one(
+        {"type": "business_config"},
+        {"$set": {"time_slots": time_slots, "updated_at": datetime.now(timezone.utc).isoformat()}},
+        upsert=True
+    )
+    return {"success": True, "time_slots": time_slots}
+
+
+@router.put("/admin/config/business/categories")
+async def update_product_categories(
+    product_categories: List[dict],
+    current_user: dict = Depends(get_admin_user)
+):
+    """Update product categories configuration."""
+    await db.settings.update_one(
+        {"type": "business_config"},
+        {"$set": {"product_categories": product_categories, "updated_at": datetime.now(timezone.utc).isoformat()}},
+        upsert=True
+    )
+    return {"success": True, "product_categories": product_categories}
+
+
+@router.put("/admin/config/business/faq")
+async def update_faq_responses(
+    faq_responses: dict,
+    current_user: dict = Depends(get_super_admin)
+):
+    """Update FAQ responses (Super Admin only - affects AI)."""
+    await db.settings.update_one(
+        {"type": "business_config"},
+        {"$set": {"faq_responses": faq_responses, "updated_at": datetime.now(timezone.utc).isoformat()}},
+        upsert=True
+    )
+    return {"success": True, "faq_responses": faq_responses}
+
+
+@router.put("/admin/config/business/info")
+async def update_business_info(
+    business_info: dict,
+    current_user: dict = Depends(get_admin_user)
+):
+    """Update business information (name, tagline, contact)."""
+    await db.settings.update_one(
+        {"type": "business_config"},
+        {"$set": {"business_info": business_info, "updated_at": datetime.now(timezone.utc).isoformat()}},
+        upsert=True
+    )
+    return {"success": True, "business_info": business_info}
+
+
+# ============== SOCIAL LINKS ==============
+@router.get("/settings/social")
+async def get_social_links():
+    """Get social media links (public)."""
+    settings = await db.settings.find_one({"type": "social_links"}, {"_id": 0})
+    return settings or {"whatsapp": "", "instagram": "", "facebook": "", "youtube": ""}
+
+
+@router.put("/admin/settings/social")
+async def update_social_links(links: dict, current_user: dict = Depends(get_admin_user)):
+    """Update social media links."""
+    social = {
+        "type": "social_links",
+        "whatsapp": links.get("whatsapp", ""),
+        "instagram": links.get("instagram", ""),
+        "facebook": links.get("facebook", ""),
+        "youtube": links.get("youtube", ""),
+        "updated_at": datetime.now(timezone.utc).isoformat()
+    }
+    await db.settings.update_one({"type": "social_links"}, {"$set": social}, upsert=True)
+    return social
+
+
+# ============== APP CONFIG (Admin Control Center) ==============
+@router.get("/admin/config")
+async def get_app_config(current_user: dict = Depends(get_admin_user)):
+    """Get app configuration."""
+    config = await db.settings.find_one({"type": "app_config"}, {"_id": 0})
+    return config or {
+        "admin_phone": "9221802706",
+        "ai_enabled": True,
+        "ai_daily_limit": 3,
+        "reschedule_restriction_enabled": False,
+        "reschedule_restriction_hours": 24,
+        "min_product_order_value": 500
+    }
+
+
+@router.put("/admin/config")
+async def update_app_config(config_data: dict, current_user: dict = Depends(get_super_admin)):
+    """Update app configuration (Super Admin only)."""
+    current = await db.settings.find_one({"type": "app_config"}, {"_id": 0})
+    if not current:
+        current = {
+            "admin_phone": "9221802706",
+            "ai_enabled": True,
+            "ai_daily_limit": 3,
+            "reschedule_restriction_enabled": False,
+            "reschedule_restriction_hours": 24,
+            "min_product_order_value": 500
+        }
+    
+    for key, value in config_data.items():
+        if value is not None and key not in ["_id", "type"]:
+            current[key] = value
+    
+    current["type"] = "app_config"
+    current["updated_at"] = datetime.now(timezone.utc).isoformat()
+    await db.settings.update_one({"type": "app_config"}, {"$set": current}, upsert=True)
+    return current
+
+
+# ============== UPI SETTINGS ==============
+@router.get("/admin/upi-settings")
+async def get_upi_settings(current_user: dict = Depends(get_admin_user)):
+    """Get UPI payment settings."""
+    settings = await db.settings.find_one({"type": "upi_settings"}, {"_id": 0})
+    return settings or {"upi_enabled": False, "upi_id": "", "upi_number": "", "upi_qr_url": ""}
+
+
+@router.put("/admin/upi-settings")
+async def update_upi_settings(settings: dict, current_user: dict = Depends(get_admin_user)):
+    """Update UPI payment settings."""
+    upi = {
+        "type": "upi_settings",
+        "upi_enabled": settings.get("upi_enabled", False),
+        "upi_id": settings.get("upi_id", ""),
+        "upi_number": settings.get("upi_number", ""),
+        "upi_qr_url": settings.get("upi_qr_url", ""),
+        "updated_at": datetime.now(timezone.utc).isoformat()
+    }
+    await db.settings.update_one({"type": "upi_settings"}, {"$set": upi}, upsert=True)
+    return upi

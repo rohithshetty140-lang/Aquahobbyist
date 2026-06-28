@@ -19,6 +19,7 @@ import AdminUsersPage from "@/pages/AdminUsersPage";
 import ProfilePage from "@/pages/ProfilePage";
 import StaffRequestsPage from "@/pages/StaffRequestsPage";
 import ShopRequestsPage from "@/pages/ShopRequestsPage";
+import BusinessConfigPage from "@/pages/BusinessConfigPage";
 import "@/App.css";
 
 const ProtectedRoute = ({ children, requiredRoles = [], staffOnly = false, adminOnly = false }) => {
@@ -149,6 +150,11 @@ function AppRoutes() {
       <Route path="/admin/shop-requests" element={
         <ProtectedRoute requiredRoles={[ROLE_SUPER_ADMIN]}>
           <ShopRequestsPage />
+        </ProtectedRoute>
+      } />
+      <Route path="/admin/business-config" element={
+        <ProtectedRoute requiredRoles={[ROLE_SHOP_ADMIN, ROLE_SUPER_ADMIN]}>
+          <BusinessConfigPage />
         </ProtectedRoute>
       } />
       <Route path="/gallery" element={

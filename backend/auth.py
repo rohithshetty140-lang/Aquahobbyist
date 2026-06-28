@@ -31,13 +31,14 @@ def get_default_roles(phone: str) -> list:
     return [ROLE_CUSTOMER]
 
 
-def create_token(user_id: str, phone: str, is_admin: bool, roles: list = None) -> str:
+def create_token(user_id: str, phone: str, is_admin: bool, roles: list = None, active_role: str = None) -> str:
     """Create JWT token with role information."""
     payload = {
         "user_id": user_id,
         "phone": phone,
         "is_admin": is_admin,
         "roles": roles or [ROLE_CUSTOMER],
+        "active_role": active_role or (roles[0] if roles else ROLE_CUSTOMER),
         "exp": datetime.now(timezone.utc).timestamp() + 86400 * 7  # 7 days
     }
     return jwt.encode(payload, JWT_SECRET, algorithm=JWT_ALGORITHM)

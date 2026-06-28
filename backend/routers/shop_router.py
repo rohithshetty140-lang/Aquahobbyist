@@ -1,0 +1,374 @@
+"""Shop router - Shops, role requests, notifications."""
+from fastapi import APIRouter, HTTPException, Depends, Query
+from database import db
+from auth import (
+    get_current_user, get_admin_user, get_super_admin,
+    ROLE_CUSTOMER, ROLE_EMPLOYEE, ROLE_SHOP_ADMIN, ROLE_SUPER_ADMIN
+)
+from datetime import datetime, timezone
+from typing import Optional
+import uuid
+
+router = APIRouter(tags=["shops"])
+
+
+# ============== SHOPS ==============
+@router.get("/shops")
+async def get_active_shops(current_user: dict = Depends(get_current_user)):
+    """Get all active shops."""
+    shops = await db.shops.find({"status": "active"}, {"_id": 0}).to_list(100)
+    return shops
+
+
+@router.get("/shops/search")
+async def search_shops(q: str = Query("", min_length=0), current_user: dict = Depends(get_current_user)):
+    """Search shops by name."""
+    if not q.strip():
+        shops = await db.shops.find({"status": "active"}, {"_id": 0}).to_list(50)
+    else:
+        shops = await db.shops.find(
+            {"status": "active", "name": {"$regex": q, "$options": "i"}},
+            {"_id": 0}
+        ).to_list(50)
+    return shops
+
+
+@router.get("/shops/{shop_id}")
+async def get_shop(shop_id: str, current_user: dict = Depends(get_current_user)):
+    """Get shop details."""
+    shop = await db.shops.find_one({"id": shop_id}, {"_id": 0})
+    if not shop:
+        raise HTTPException(status_code=404, detail="Shop not found")
+    return shop
+
+
+@router.get("/my-shop")
+async def get_my_shop(current_user: dict = Depends(get_admin_user)):
+    """Get the current admin's shop."""
+    shop = await db.shops.find_one({"owner_id": current_user["user_id"], "status": "active"}, {"_id": 0})
+    return shop
+
+
+# ============== ROLE REQUESTS ==============
+async def create_notification(user_id: str, title: str, message: str, notif_type: str = "info", link: str = None):
+    """Create a notification for a user."""
+    notif = {
+        "id": str(uuid.uuid4()),
+        "user_id": user_id,
+        "title": title,
+        "message": message,
+        "type": notif_type,
+        "link": link,
+        "read": False,
+        "created_at": datetime.now(timezone.utc).isoformat()
+    }
+    await db.notifications.insert_one(notif)
+    return notif
+
+
+@router.post("/role-requests")
+async def create_role_request(request_data: dict, current_user: dict = Depends(get_current_user)):
+    """Create a role request (shop_admin or employee)."""
+    user = await db.users.find_one({"id": current_user["user_id"]}, {"_id": 0})
+    if not user:
+        raise HTTPException(status_code=404, detail="User not found")
+    
+    requested_role = request_data.get("requested_role")
+    if requested_role not in [ROLE_SHOP_ADMIN, ROLE_EMPLOYEE]:
+        raise HTTPException(status_code=400, detail="Invalid role request. Can only request shop_admin or employee.")
+    
+    # Check if already has the role
+    if requested_role in user.get("roles", []):
+        raise HTTPException(status_code=400, detail=f"You already have the {requested_role} role.")
+    
+    # Check for existing pending request
+    existing = await db.role_requests.find_one({
+        "user_id": current_user["user_id"],
+        "requested_role": requested_role,
+        "status": "pending"
+    })
+    if existing:
+        raise HTTPException(status_code=400, detail="You already have a pending request for this role.")
+    
+    now = datetime.now(timezone.utc).isoformat()
+    request_id = str(uuid.uuid4())
+    
+    if requested_role == ROLE_SHOP_ADMIN:
+        # Shop owner request - create shop first
+        shop_details = request_data.get("shop_details", {})
+        if not shop_details or not shop_details.get("name"):
+            raise HTTPException(status_code=400, detail="Shop details required for shop_admin request")
+        
+        shop_id = str(uuid.uuid4())
+        shop = {
+            "id": shop_id,
+            "name": shop_details.get("name"),
+            "address": shop_details.get("address", ""),
+            "city": shop_details.get("city", "Thane"),
+            "pincode": shop_details.get("pincode", ""),
+            "gst_number": shop_details.get("gst_number", ""),
+            "business_phone": shop_details.get("business_phone", user["phone"]),
+            "description": shop_details.get("description", ""),
+            "owner_id": current_user["user_id"],
+            "owner_name": user["name"],
+            "owner_phone": user["phone"],
+            "status": "pending",
+            "created_at": now
+        }
+        await db.shops.insert_one(shop)
+        
+        role_request = {
+            "id": request_id,
+            "user_id": current_user["user_id"],
+            "user_name": user["name"],
+            "user_phone": user["phone"],
+            "requested_role": ROLE_SHOP_ADMIN,
+            "shop_id": shop_id,
+            "shop_name": shop["name"],
+            "status": "pending",
+            "created_at": now
+        }
+        await db.role_requests.insert_one(role_request)
+        
+        # Notify super admins
+        super_admins = await db.users.find({"roles": ROLE_SUPER_ADMIN}, {"_id": 0, "id": 1}).to_list(50)
+        for admin in super_admins:
+            await create_notification(
+                admin["id"],
+                "New Shop Registration",
+                f"{user['name']} has applied to register '{shop['name']}' as a shop.",
+                "info",
+                "/admin/shop-requests"
+            )
+        
+        role_request.pop("_id", None)
+        return {"message": "Shop registration submitted for approval", "request": role_request, "shop": shop}
+    
+    else:  # ROLE_EMPLOYEE
+        target_shop_id = request_data.get("target_shop_id")
+        if not target_shop_id:
+            raise HTTPException(status_code=400, detail="target_shop_id required for employee request")
+        
+        shop = await db.shops.find_one({"id": target_shop_id, "status": "active"}, {"_id": 0})
+        if not shop:
+            raise HTTPException(status_code=404, detail="Shop not found or not active")
+        
+        role_request = {
+            "id": request_id,
+            "user_id": current_user["user_id"],
+            "user_name": user["name"],
+            "user_phone": user["phone"],
+            "requested_role": ROLE_EMPLOYEE,
+            "target_shop_id": target_shop_id,
+            "shop_name": shop["name"],
+            "status": "pending",
+            "created_at": now
+        }
+        await db.role_requests.insert_one(role_request)
+        
+        # Notify shop owner
+        if shop.get("owner_id"):
+            await create_notification(
+                shop["owner_id"],
+                "New Staff Request",
+                f"{user['name']} has requested to join your shop '{shop['name']}' as staff.",
+                "info",
+                "/admin/staff-requests"
+            )
+        
+        role_request.pop("_id", None)
+        return {"message": "Staff request submitted for approval", "request": role_request}
+
+
+@router.get("/role-requests/my")
+async def get_my_role_requests(current_user: dict = Depends(get_current_user)):
+    """Get current user's role requests."""
+    requests = await db.role_requests.find(
+        {"user_id": current_user["user_id"]}, {"_id": 0}
+    ).sort("created_at", -1).to_list(50)
+    return requests
+
+
+@router.get("/admin/role-requests/shop")
+async def get_shop_role_requests(current_user: dict = Depends(get_super_admin)):
+    """Get all shop registration requests (Super Admin)."""
+    requests = await db.role_requests.find(
+        {"requested_role": ROLE_SHOP_ADMIN}, {"_id": 0}
+    ).sort("created_at", -1).to_list(100)
+    return requests
+
+
+@router.get("/shop-owner/staff-requests")
+async def get_staff_requests(current_user: dict = Depends(get_admin_user)):
+    """Get staff requests for shops owned by this admin."""
+    # Find shops owned by this user
+    shops = await db.shops.find({"owner_id": current_user["user_id"]}, {"_id": 0, "id": 1}).to_list(50)
+    shop_ids = [s["id"] for s in shops]
+    
+    requests = await db.role_requests.find(
+        {"requested_role": ROLE_EMPLOYEE, "target_shop_id": {"$in": shop_ids}}, {"_id": 0}
+    ).sort("created_at", -1).to_list(100)
+    return requests
+
+
+@router.patch("/admin/role-requests/{request_id}")
+async def review_shop_request(
+    request_id: str,
+    review_data: dict,
+    current_user: dict = Depends(get_super_admin)
+):
+    """Review a shop registration request (Super Admin)."""
+    role_request = await db.role_requests.find_one({"id": request_id}, {"_id": 0})
+    if not role_request:
+        raise HTTPException(status_code=404, detail="Request not found")
+    if role_request["requested_role"] != ROLE_SHOP_ADMIN:
+        raise HTTPException(status_code=400, detail="This endpoint is for shop requests only")
+    if role_request["status"] != "pending":
+        raise HTTPException(status_code=400, detail="Request already reviewed")
+    
+    action = review_data.get("action")
+    if action not in ["approve", "reject"]:
+        raise HTTPException(status_code=400, detail="Action must be 'approve' or 'reject'")
+    
+    now = datetime.now(timezone.utc).isoformat()
+    
+    if action == "approve":
+        # Update request
+        await db.role_requests.update_one(
+            {"id": request_id},
+            {"$set": {"status": "approved", "reviewed_at": now, "reviewed_by": current_user["user_id"]}}
+        )
+        # Update shop status
+        await db.shops.update_one(
+            {"id": role_request["shop_id"]},
+            {"$set": {"status": "active", "approved_at": now}}
+        )
+        # Add shop_admin role to user
+        await db.users.update_one(
+            {"id": role_request["user_id"]},
+            {"$addToSet": {"roles": ROLE_SHOP_ADMIN}, "$set": {"associated_shop_id": role_request["shop_id"]}}
+        )
+        # Notify user
+        await create_notification(
+            role_request["user_id"],
+            "Shop Registration Approved",
+            f"Congratulations! Your shop '{role_request['shop_name']}' has been approved.",
+            "success"
+        )
+        return {"message": "Shop request approved", "status": "approved"}
+    else:
+        remarks = review_data.get("remarks", "")
+        await db.role_requests.update_one(
+            {"id": request_id},
+            {"$set": {"status": "rejected", "remarks": remarks, "reviewed_at": now, "reviewed_by": current_user["user_id"]}}
+        )
+        await db.shops.update_one(
+            {"id": role_request["shop_id"]},
+            {"$set": {"status": "rejected", "rejection_remarks": remarks}}
+        )
+        await create_notification(
+            role_request["user_id"],
+            "Shop Registration Rejected",
+            f"Your shop registration for '{role_request['shop_name']}' was not approved. {remarks}",
+            "error"
+        )
+        return {"message": "Shop request rejected", "status": "rejected"}
+
+
+@router.patch("/shop-owner/staff-requests/{request_id}")
+async def review_staff_request(
+    request_id: str,
+    review_data: dict,
+    current_user: dict = Depends(get_admin_user)
+):
+    """Review a staff request (Shop Owner)."""
+    role_request = await db.role_requests.find_one({"id": request_id}, {"_id": 0})
+    if not role_request:
+        raise HTTPException(status_code=404, detail="Request not found")
+    if role_request["requested_role"] != ROLE_EMPLOYEE:
+        raise HTTPException(status_code=400, detail="This endpoint is for staff requests only")
+    if role_request["status"] != "pending":
+        raise HTTPException(status_code=400, detail="Request already reviewed")
+    
+    # Verify ownership
+    shop = await db.shops.find_one({"id": role_request["target_shop_id"], "owner_id": current_user["user_id"]})
+    if not shop:
+        raise HTTPException(status_code=403, detail="You don't own this shop")
+    
+    action = review_data.get("action")
+    if action not in ["approve", "reject"]:
+        raise HTTPException(status_code=400, detail="Action must be 'approve' or 'reject'")
+    
+    now = datetime.now(timezone.utc).isoformat()
+    
+    if action == "approve":
+        await db.role_requests.update_one(
+            {"id": request_id},
+            {"$set": {"status": "approved", "reviewed_at": now, "reviewed_by": current_user["user_id"]}}
+        )
+        await db.users.update_one(
+            {"id": role_request["user_id"]},
+            {"$addToSet": {"roles": ROLE_EMPLOYEE}, "$set": {"associated_shop_id": role_request["target_shop_id"]}}
+        )
+        await create_notification(
+            role_request["user_id"],
+            "Staff Request Approved",
+            f"You've been approved as staff at '{role_request['shop_name']}'.",
+            "success"
+        )
+        return {"message": "Staff request approved", "status": "approved"}
+    else:
+        remarks = review_data.get("remarks", "")
+        await db.role_requests.update_one(
+            {"id": request_id},
+            {"$set": {"status": "rejected", "remarks": remarks, "reviewed_at": now, "reviewed_by": current_user["user_id"]}}
+        )
+        await create_notification(
+            role_request["user_id"],
+            "Staff Request Rejected",
+            f"Your request to join '{role_request['shop_name']}' was not approved. {remarks}",
+            "error"
+        )
+        return {"message": "Staff request rejected", "status": "rejected"}
+
+
+# ============== NOTIFICATIONS ==============
+@router.get("/notifications")
+async def get_notifications(current_user: dict = Depends(get_current_user)):
+    """Get user's notifications."""
+    notifications = await db.notifications.find(
+        {"user_id": current_user["user_id"]}, {"_id": 0}
+    ).sort("created_at", -1).to_list(50)
+    return notifications
+
+
+@router.get("/notifications/unread-count")
+async def get_unread_count(current_user: dict = Depends(get_current_user)):
+    """Get count of unread notifications."""
+    count = await db.notifications.count_documents({
+        "user_id": current_user["user_id"],
+        "read": False
+    })
+    return {"count": count}
+
+
+@router.patch("/notifications/{notification_id}/read")
+async def mark_notification_read(notification_id: str, current_user: dict = Depends(get_current_user)):
+    """Mark a notification as read."""
+    result = await db.notifications.update_one(
+        {"id": notification_id, "user_id": current_user["user_id"]},
+        {"$set": {"read": True}}
+    )
+    if result.modified_count == 0:
+        raise HTTPException(status_code=404, detail="Notification not found")
+    return {"success": True}
+
+
+@router.post("/notifications/mark-all-read")
+async def mark_all_read(current_user: dict = Depends(get_current_user)):
+    """Mark all notifications as read."""
+    await db.notifications.update_many(
+        {"user_id": current_user["user_id"], "read": False},
+        {"$set": {"read": True}}
+    )
+    return {"success": True}
