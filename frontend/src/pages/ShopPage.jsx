@@ -166,7 +166,9 @@ const ShopPage = () => {
     return matchesCategory && matchesSearch;
   });
 
-  const topProducts = products.slice(0, 6);
+  // Show filtered products when searching, otherwise show top 6
+  const displayProducts = searchQuery ? filteredProducts : products.slice(0, 6);
+  const isSearching = searchQuery.length > 0;
 
   const openProductDetail = (product) => {
     setSelectedProduct(product);
@@ -484,84 +486,55 @@ const ShopPage = () => {
       </header>
 
       <div className="max-w-2xl mx-auto p-4 space-y-6">
-        {/* Quick Access: Cart & Order History */}
-        <div className="grid grid-cols-2 gap-3">
-          <motion.button
-            whileTap={{ scale: 0.98 }}
-            onClick={() => setCartOpen(true)}
-            data-testid="cart-quick-access"
-            className="bg-white rounded-xl p-4 border border-slate-100 shadow-sm flex items-center gap-3"
-          >
-            <div className="w-10 h-10 bg-purple-100 rounded-xl flex items-center justify-center">
-              <ShoppingCart className="w-5 h-5 text-purple-600" />
-            </div>
-            <div className="text-left">
-              <p className="text-sm font-semibold text-slate-800">Cart</p>
-              <p className="text-xs text-slate-400">{cartCount} items</p>
-            </div>
-          </motion.button>
-
-          <motion.button
-            whileTap={{ scale: 0.98 }}
-            onClick={() => navigate('/store/orders')}
-            data-testid="order-history-quick-access"
-            className="bg-white rounded-xl p-4 border border-slate-100 shadow-sm flex items-center gap-3"
-          >
-            <div className="w-10 h-10 bg-orange-100 rounded-xl flex items-center justify-center">
-              <Clock className="w-5 h-5 text-orange-600" />
-            </div>
-            <div className="text-left">
-              <p className="text-sm font-semibold text-slate-800">Order History</p>
-              <p className="text-xs text-slate-400">View all orders</p>
-            </div>
-          </motion.button>
-        </div>
-
-        {/* Shop by Category */}
-        <section>
-          <div className="flex items-center justify-between mb-3">
-            <h2 className="text-base font-bold text-slate-800">Shop by Category</h2>
-          </div>
-          
-          {isLoading ? (
-            <div className="grid grid-cols-4 gap-3">
-              {[1,2,3,4,5,6,7,8].map(i => (
-                <Skeleton key={i} className="aspect-square rounded-xl" />
-              ))}
-            </div>
-          ) : categories.length === 0 ? (
-            <div className="text-center py-8 text-slate-500">No categories available</div>
-          ) : (
-            <div className="grid grid-cols-4 gap-3">
-              {categories.map((cat, index) => {
-                const Icon = getCategoryIcon(cat);
-                return (
-                  <motion.button
-                    key={cat}
-                    initial={{ opacity: 0, scale: 0.9 }}
-                    animate={{ opacity: 1, scale: 1 }}
-                    transition={{ delay: index * 0.05 }}
-                    onClick={() => setSelectedCategory(cat)}
-                    data-testid={`category-${cat.toLowerCase().replace(/\s/g, '-')}`}
-                    className="flex flex-col items-center gap-2 p-3 bg-white rounded-xl border border-slate-100 shadow-sm hover:shadow-md hover:border-purple-200 transition-all active:scale-95"
-                  >
-                    <div className="w-12 h-12 bg-purple-50 rounded-xl flex items-center justify-center">
-                      <Icon className="w-6 h-6 text-purple-600" />
-                    </div>
-                    <span className="text-xs font-medium text-slate-700 text-center line-clamp-1">{cat}</span>
-                  </motion.button>
-                );
-              })}
-            </div>
-          )}
-        </section>
-
-        {/* Top Products */}
-        {topProducts.length > 0 && (
+        {/* Categories - Hide when searching */}
+        {!isSearching && (
           <section>
-            <h2 className="text-base font-bold text-slate-800 mb-3">Top Products</h2>
+            <div className="flex items-center justify-between mb-3">
+              <h2 className="text-base font-bold text-slate-800">Shop by Category</h2>
+            </div>
+            
+            {isLoading ? (
+              <div className="grid grid-cols-4 gap-3">
+                {[1,2,3,4,5,6,7,8].map(i => (
+                  <Skeleton key={i} className="aspect-square rounded-xl" />
+                ))}
+              </div>
+            ) : categories.length === 0 ? (
+              <div className="text-center py-8 text-slate-500">No categories available</div>
+            ) : (
+              <div className="grid grid-cols-4 gap-3">
+                {categories.map((cat, index) => {
+                  const Icon = getCategoryIcon(cat);
+                  return (
+                    <motion.button
+                      key={cat}
+                      initial={{ opacity: 0, scale: 0.9 }}
+                      animate={{ opacity: 1, scale: 1 }}
+                      transition={{ delay: index * 0.05 }}
+                      onClick={() => setSelectedCategory(cat)}
+                      data-testid={`category-${cat.toLowerCase().replace(/\s/g, '-')}`}
+                      className="flex flex-col items-center gap-2 p-3 bg-white rounded-xl border border-slate-100 shadow-sm hover:shadow-md hover:border-purple-200 transition-all active:scale-95"
+                    >
+                      <div className="w-12 h-12 bg-purple-50 rounded-xl flex items-center justify-center">
+                        <Icon className="w-6 h-6 text-purple-600" />
+                      </div>
+                      <span className="text-xs font-medium text-slate-700 text-center line-clamp-1">{cat}</span>
+                    </motion.button>
+                  );
+                })}
+              </div>
+            )}
+          </section>
+        )}
+
+        {/* Products */}
+        {displayProducts.length > 0 && (
+          <section>
+            <h2 className="text-base font-bold text-slate-800 mb-3">
+              {isSearching ? `Results for "${searchQuery}"` : 'Top Products'}
+            </h2>
             <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-              {topProducts.map((product, index) => (
+              {displayProducts.map((product, index) => (
                 <motion.div
                   key={product.id}
                   initial={{ opacity: 0, y: 20 }}
@@ -622,9 +595,9 @@ const ShopPage = () => {
   function renderCartSheet() {
     return (
       <Sheet open={cartOpen} onOpenChange={setCartOpen}>
-        <SheetContent side="bottom" className="rounded-t-3xl max-h-[80vh] p-0">
+        <SheetContent side="bottom" className="rounded-t-3xl max-h-[70vh] p-0 z-[200000]">
           {/* Header */}
-          <div className="sticky top-0 bg-white px-4 pt-4 pb-3 border-b border-slate-100">
+          <div className="sticky top-0 bg-white px-4 pt-4 pb-3 border-b border-slate-100 rounded-t-3xl">
             <div className="w-10 h-1 bg-slate-200 rounded-full mx-auto mb-3" />
             <div className="flex items-center justify-between">
               <h2 className="text-base font-bold text-slate-900 flex items-center gap-2">
@@ -635,9 +608,9 @@ const ShopPage = () => {
           </div>
           
           {cartItems.length > 0 ? (
-            <div className="flex flex-col h-full">
+            <div className="flex flex-col">
               {/* Cart Items - Scrollable */}
-              <div className="flex-1 overflow-y-auto px-4 py-3 space-y-2" style={{ maxHeight: '35vh' }}>
+              <div className="overflow-y-auto px-4 py-3 space-y-2" style={{ maxHeight: '30vh' }}>
                 {cartItems.map((item) => (
                   <div key={item.product.id} className="flex items-center gap-2 p-2 bg-slate-50 rounded-xl">
                     <LazyImage
@@ -674,12 +647,12 @@ const ShopPage = () => {
                 ))}
               </div>
               
-              {/* Footer - Fixed at bottom */}
-              <div className="bg-white border-t border-slate-100 px-4 py-3 space-y-2">
+              {/* Footer with Checkout - Always visible */}
+              <div className="bg-white border-t border-slate-100 px-4 py-4 space-y-3">
                 {/* Summary */}
                 <div className="flex justify-between items-center text-sm">
                   <span className="text-slate-500">Subtotal ({cartCount} items)</span>
-                  <span className="font-semibold">₹{cartTotal}</span>
+                  <span className="font-bold text-lg">₹{cartTotal}</span>
                 </div>
                 
                 {/* Minimum Order Message */}
@@ -697,25 +670,19 @@ const ShopPage = () => {
                   </div>
                 )}
 
-                {/* Total & Checkout */}
-                <div className="flex items-center justify-between pt-2 border-t border-slate-100">
-                  <div>
-                    <p className="text-xs text-slate-400">Total</p>
-                    <p className="text-xl font-bold text-purple-600">₹{cartTotal}</p>
-                  </div>
-                  <Button
-                    data-testid="proceed-checkout-btn"
-                    onClick={handleCheckout}
-                    disabled={!canCheckout}
-                    className={`h-11 px-6 rounded-xl font-semibold ${
-                      canCheckout 
-                        ? 'bg-purple-600 hover:bg-purple-700' 
-                        : 'bg-slate-300 cursor-not-allowed'
-                    }`}
-                  >
-                    Checkout
-                  </Button>
-                </div>
+                {/* Checkout Button - Full Width */}
+                <Button
+                  data-testid="proceed-checkout-btn"
+                  onClick={handleCheckout}
+                  disabled={!canCheckout}
+                  className={`w-full h-12 rounded-xl font-semibold text-base ${
+                    canCheckout 
+                      ? 'bg-purple-600 hover:bg-purple-700' 
+                      : 'bg-slate-300 cursor-not-allowed'
+                  }`}
+                >
+                  Proceed to Checkout
+                </Button>
               </div>
             </div>
           ) : (
