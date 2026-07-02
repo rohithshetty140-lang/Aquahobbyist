@@ -93,103 +93,191 @@ Build a simple, clean, mobile-first application for an aquarium service business
 
 ### Priority 7: Unified Work Assignment Engine 🚧 IN PROGRESS (July 2026)
 
-#### Phase A: Backend Core ✅ COMPLETED
-The Work Assignment Engine provides a unified operational workflow for managing all customer activities.
+#### Phase A: Backend Core ✅ COMPLETED + ENTERPRISE FEATURES
+
+The Work Assignment Engine provides a unified operational workflow for managing all customer activities with enterprise-grade features.
 
 **New Collections:**
 - `work_items` - Central work unit referencing bookings, orders, AMC visits
 - `staff_availability` - Staff status, workload, leave tracking
 - `merge_suggestions` - Suggested work item merges for same customer
+- `counters` - Sequential ID generation (WI-000001, WI-000002...)
+- `notifications` - Work item event notifications
 
-**Work Item Model:**
-```
+**Work Item Model (Enterprise):**
+```json
 {
-  id, customer_id, customer_name, customer_phone, customer_address, customer_area,
-  shop_id,
-  booking_ids: [],      // References only - no data duplication
-  order_ids: [],        // References only
-  amc_visit_ids: [],    // References only
-  staff_assignments: [{staff_id, staff_name, role, status, assigned_at}],
-  schedule_date, time_slot, priority (low/normal/high/urgent),
-  status (created → pending_assignment → assigned → confirmed → in_progress → completed → review_pending → closed),
-  completion_photos: [], completion_notes, review_status, review_rating,
-  created_at, updated_at
+  "id": "uuid",
+  "work_item_number": "WI-000001",      // Human-readable sequential ID
+  "sequence_number": 1,
+  "version": 3,                          // Optimistic locking
+  "is_archived": false,                  // Soft delete flag
+  
+  "customer_id": "uuid",
+  "customer_name": "string",
+  "customer_phone": "string",
+  "customer_address": "string",
+  "customer_area": "400",                // Pincode prefix for Daily Planner
+  "shop_id": "uuid",
+  
+  "booking_ids": [],                     // References only - no duplication
+  "order_ids": [],
+  "amc_visit_ids": [],
+  
+  "staff_assignments": [{
+    "staff_id": "uuid",
+    "staff_name": "string",
+    "staff_phone": "string",
+    "role": "service|delivery|both",
+    "status": "assigned|confirmed|started|completed",
+    "assigned_at": "ISO datetime",
+    "assigned_by": "uuid"
+  }],
+  
+  "staff_assignment_history": [{         // Never deleted - audit trail
+    "staff_id": "uuid",
+    "staff_name": "string",
+    "role": "string",
+    "action": "assigned|reassigned|removed",
+    "timestamp": "ISO datetime",
+    "performed_by": "uuid",
+    "performed_by_name": "string",
+    "reason": "string"
+  }],
+  
+  "activity_log": [{                     // Complete timeline/audit trail
+    "action": "created|assignment|reassignment|status_change|merge|split|archive|restore|completion",
+    "timestamp": "ISO datetime",
+    "user_id": "uuid",
+    "user_name": "string",
+    "user_role": "string",
+    "old_value": "any",
+    "new_value": "any",
+    "details": "string",
+    "ip_address": "string",
+    "user_agent": "string"
+  }],
+  
+  "schedule_date": "YYYY-MM-DD",
+  "time_slot": "string",
+  "priority": "low|normal|high|urgent",
+  "status": "created|pending_assignment|assigned|confirmed|in_progress|waiting_customer|completed|review_pending|closed|cancelled",
+  "notes": "string",
+  
+  "completion_photos": [],
+  "completion_notes": "string",
+  "review_status": "string",
+  "review_rating": "number",
+  
+  "created_by": "uuid",
+  "created_at": "ISO datetime",
+  "updated_at": "ISO datetime",
+  "archived_at": "ISO datetime",
+  "archived_by": "uuid",
+  "archive_reason": "string"
 }
 ```
 
 **Status Flow:**
 ```
 Created → Pending Assignment → Assigned → Confirmed → In Progress → Completed → Review Pending → Closed
-                                  ↓
-                              Cancelled
+                                  ↓              ↓          ↓
+                              Cancelled    Waiting Customer  Cancelled
 ```
 
-**Key Features Implemented:**
-1. **Work Item CRUD** - Create, list, update with status validation
-2. **Merge Logic** - Auto-suggest merge for same customer within configurable window (default 3 days)
-3. **Split Logic** - Split tasks from one work item into a new one
-4. **Staff Availability Engine** - Track free/busy/fully_occupied/on_leave status
-5. **Smart Staff Recommendations** - Score based on availability, workload, customer history, location
-6. **Multi-Staff Assignment** - Assign multiple staff with different roles (service, delivery)
-7. **Daily Planner** - Group work items by area/location for route planning
-8. **Staff Dashboard APIs** - Get assigned work, start/complete work, view performance
+**Enterprise Features Implemented:**
+1. ✅ **Human-Readable IDs** - WI-000001, WI-000002... (never changes after creation)
+2. ✅ **Optimistic Locking** - `version` field prevents concurrent edit conflicts (HTTP 409)
+3. ✅ **Complete Audit Trail** - User, role, timestamp, old/new values, IP, user agent
+4. ✅ **Soft Delete Only** - Archive/restore, never permanent delete
+5. ✅ **Timeline** - GET /api/work-items/{id}/timeline returns complete activity log
+6. ✅ **Unique Constraint** - One booking/order/AMC can only belong to ONE active work item
+7. ✅ **Notifications** - Triggers for staff, shop admin, customer (status changes, assignments)
+8. ✅ **Paginated APIs** - All list endpoints support page, page_size, search, filters, sorting
+9. ✅ **Staff Assignment History** - Preserved forever (never overwritten)
+10. ✅ **Backward Compatibility** - No changes to existing Customer/Booking/Order/AMC flows
 
-**New API Endpoints:**
+**API Endpoints (Full List):**
 ```
-# Work Items
-POST   /api/work-items                    # Create work item
-GET    /api/work-items                    # List with filters
-GET    /api/work-items/merge-suggestions  # Get merge suggestions
-GET    /api/work-items/{id}               # Get with task hydration
-PATCH  /api/work-items/{id}               # Update
-PATCH  /api/work-items/{id}/status        # Update status
-POST   /api/work-items/merge              # Execute merge
-POST   /api/work-items/{id}/split         # Split tasks
+# Work Items CRUD
+POST   /api/work-items                              # Create (returns merge suggestion if applicable)
+GET    /api/work-items                              # List with pagination, search, filters, sorting
+GET    /api/work-items/merge-suggestions            # Get pending merge suggestions
+GET    /api/work-items/{id}                         # Get with task hydration
+GET    /api/work-items/{id}/timeline                # Get complete activity timeline
+PATCH  /api/work-items/{id}                         # Update (requires version for locking)
+PATCH  /api/work-items/{id}/status                  # Update status with validation
 
-# Staff Assignment
-GET    /api/work-items/{id}/staff-recommendations  # Smart recommendations
-POST   /api/work-items/{id}/assign                 # Assign staff
-DELETE /api/work-items/{id}/assign/{staff_id}      # Remove staff
+# Soft Delete / Archive
+POST   /api/work-items/{id}/archive                 # Archive (soft delete)
+POST   /api/work-items/{id}/restore                 # Restore from archive
 
-# Staff Availability
-GET    /api/staff/availability                    # All staff status
-GET    /api/staff/{id}/availability               # Single staff
-PATCH  /api/staff/{id}/availability               # Update (leave, max jobs)
-GET    /api/staff/{id}/performance                # Performance metrics
+# Merge / Split
+POST   /api/work-items/merge                        # Merge source into target
+POST   /api/work-items/{id}/split                   # Split tasks to new work item
+DELETE /api/merge-suggestions/{id}                  # Dismiss merge suggestion
 
-# Daily Planner
-GET    /api/daily-planner?date=YYYY-MM-DD         # Grouped by area
+# Task Management
+POST   /api/work-items/{id}/tasks                   # Add booking/order/AMC to work item
 
-# Staff Dashboard
-GET    /api/staff/my-work                         # Assigned work items
-GET    /api/staff/my-work/{id}                    # Detail view
-PATCH  /api/staff/my-work/{id}/start              # Start work
-PATCH  /api/staff/my-work/{id}/complete           # Complete work
-GET    /api/staff/my-availability                 # My availability
-GET    /api/staff/my-performance                  # My performance
+# Staff Assignment (with audit trail)
+GET    /api/work-items/{id}/staff-recommendations   # Smart recommendations with scores
+POST   /api/work-items/{id}/assign                  # Assign staff (version for locking)
+DELETE /api/work-items/{id}/assign/{staff_id}       # Remove staff (version for locking)
+
+# Staff Availability (paginated)
+GET    /api/staff/availability                      # All staff status with pagination
+GET    /api/staff/{id}/availability                 # Single staff
+PATCH  /api/staff/{id}/availability                 # Update (leave, max jobs)
+GET    /api/staff/{id}/performance                  # Performance metrics
+
+# Daily Planner (paginated)
+GET    /api/daily-planner?date=YYYY-MM-DD           # Grouped by area with summary
+
+# Staff Dashboard (paginated)
+GET    /api/staff/my-work                           # Assigned work items
+GET    /api/staff/my-work/{id}                      # Detail view with customer context
+PATCH  /api/staff/my-work/{id}/start                # Mark as in_progress
+PATCH  /api/staff/my-work/{id}/complete             # Mark as completed with photos/notes
+GET    /api/staff/my-availability                   # My availability
+GET    /api/staff/my-performance                    # My performance metrics
 
 # Configuration
-GET    /api/work-config                           # Engine config
-PUT    /api/work-config                           # Update config
+GET    /api/work-config                             # Engine configuration
+PUT    /api/work-config                             # Update configuration
 ```
 
-**Backend Files Created:**
-- `/app/backend/models/work_item.py` - Pydantic models and status transitions
-- `/app/backend/services/work_assignment_engine.py` - Core business logic
-- `/app/backend/services/staff_availability_engine.py` - Staff management
-- `/app/backend/routers/work_item_router.py` - API endpoints
+**Query Parameters for List Endpoints:**
+- `page` (int, default 1)
+- `page_size` (int, default 20, max 100)
+- `search` (string, searches work_item_number, customer_name, phone, notes)
+- `status` (string)
+- `priority` (string)
+- `date` / `date_from` / `date_to` (YYYY-MM-DD)
+- `customer_id` (uuid)
+- `staff_id` (uuid)
+- `include_archived` (bool, default false)
+- `sort_by` (string, default "created_at")
+- `sort_order` ("asc" or "desc", default "desc")
 
-#### Phase B: Shop Dashboard Redesign 🔜 NEXT
+**Backend Files:**
+- `/app/backend/models/work_item.py` - Pydantic models, enums, status transitions
+- `/app/backend/services/work_assignment_engine.py` - Core business logic + audit
+- `/app/backend/services/staff_availability_engine.py` - Staff management + recommendations
+- `/app/backend/routers/work_item_router.py` - API endpoints with optimistic locking
+
+#### Phase B: Shop Dashboard Redesign 🔜 AWAITING APPROVAL
 - Replace separate booking/order thinking with Work Items
 - Today's Work Queue with status filters
-- Daily Planner with area grouping
-- Staff assignment UI with recommendations
+- Daily Planner with area grouping (route optimization ready)
+- Staff assignment UI with smart recommendations
+- Timeline view for each work item
 - Pending Reviews section
 
 #### Phase C: Staff Dashboard Redesign 🔜 UPCOMING
 - Unified work cards instead of separate bookings/orders
-- Customer context view (tank, history, notes)
-- Completion workflow with photo upload
+- Customer context view (tank, history, notes, photos)
+- Completion workflow with photo upload and audit
 
 #### Phase D: Review & Polish 🔜 FUTURE
 - Review workflow automation

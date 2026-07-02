@@ -1,4 +1,12 @@
-"""Work Item models and schemas for the Unified Work Assignment Engine."""
+"""
+Work Item models and schemas for the Unified Work Assignment Engine.
+
+Enterprise Features:
+- Human-readable sequential IDs (WI-000001)
+- Optimistic locking (version field)
+- Complete audit trail (activity_log)
+- Soft delete (is_archived)
+"""
 from pydantic import BaseModel, Field
 from typing import Optional, List, Dict, Any
 from enum import Enum
@@ -35,6 +43,39 @@ class StaffStatus(str, Enum):
     OFFLINE = "offline"
 
 
+class AuditAction(str, Enum):
+    """Audit trail action types."""
+    CREATED = "created"
+    ASSIGNMENT = "assignment"
+    REASSIGNMENT = "reassignment"
+    UNASSIGNMENT = "unassignment"
+    STATUS_CHANGE = "status_change"
+    MERGE = "merge"
+    SPLIT = "split"
+    NOTES_UPDATED = "notes_updated"
+    SCHEDULE_CHANGE = "schedule_change"
+    PRIORITY_CHANGE = "priority_change"
+    TASK_ADDED = "task_added"
+    TASK_REMOVED = "task_removed"
+    COMPLETION = "completion"
+    ARCHIVE = "archive"
+    RESTORE = "restore"
+
+
+class ActivityLogEntry(BaseModel):
+    """Single entry in the activity log (audit trail)."""
+    action: str
+    timestamp: str
+    user_id: str
+    user_name: str
+    user_role: str
+    old_value: Optional[Any] = None
+    new_value: Optional[Any] = None
+    details: Optional[str] = None
+    ip_address: Optional[str] = None
+    user_agent: Optional[str] = None
+
+
 class StaffAssignment(BaseModel):
     """Staff assignment within a work item."""
     staff_id: str
@@ -42,7 +83,19 @@ class StaffAssignment(BaseModel):
     staff_phone: str
     role: str = "service"  # service, delivery, both
     assigned_at: str
+    assigned_by: Optional[str] = None
     status: str = "assigned"  # assigned, confirmed, started, completed
+
+
+class StaffAssignmentHistory(BaseModel):
+    """Historical record of staff assignment (for audit)."""
+    staff_id: str
+    staff_name: str
+    role: str
+    action: str  # assigned, reassigned, removed
+    timestamp: str
+    performed_by: str
+    reason: Optional[str] = None
 
 
 class TaskReference(BaseModel):
@@ -75,7 +128,7 @@ class WorkItemUpdate(BaseModel):
     schedule_date: Optional[str] = None
     time_slot: Optional[str] = None
     notes: Optional[str] = None
-    staff_assignments: Optional[List[Dict[str, Any]]] = None
+    version: int  # Required for optimistic locking
 
 
 class StaffAssignmentRequest(BaseModel):
@@ -106,6 +159,7 @@ class StaffAvailabilityUpdate(BaseModel):
 class WorkItemResponse(BaseModel):
     """Response schema for work item."""
     id: str
+    work_item_number: str  # Human-readable: WI-000001
     customer_id: str
     customer_name: str
     customer_phone: str
@@ -122,6 +176,7 @@ class WorkItemResponse(BaseModel):
     
     # Assignment
     staff_assignments: List[Dict[str, Any]] = []
+    staff_assignment_history: List[Dict[str, Any]] = []
     
     # Schedule
     schedule_date: Optional[str] = None
@@ -136,9 +191,25 @@ class WorkItemResponse(BaseModel):
     completion_photos: List[str] = []
     review_status: Optional[str] = None
     
+    # Enterprise fields
+    version: int = 1  # Optimistic locking
+    is_archived: bool = False  # Soft delete
+    activity_log: List[Dict[str, Any]] = []  # Timeline
+    
     # Metadata
     created_at: str
     updated_at: str
+
+
+class PaginatedResponse(BaseModel):
+    """Paginated response wrapper."""
+    items: List[Any]
+    total: int
+    page: int
+    page_size: int
+    total_pages: int
+    has_next: bool
+    has_prev: bool
 
 
 # Status transition rules
@@ -164,3 +235,8 @@ def can_transition(current_status: str, new_status: str) -> bool:
         return new in VALID_STATUS_TRANSITIONS.get(current, [])
     except ValueError:
         return False
+
+
+def format_work_item_number(seq: int) -> str:
+    """Format sequential number to human-readable ID."""
+    return f"WI-{seq:06d}"

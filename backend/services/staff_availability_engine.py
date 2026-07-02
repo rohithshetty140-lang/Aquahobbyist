@@ -1,18 +1,18 @@
 """
 Staff Availability Engine - Manages staff status, workload, and availability.
 
-Features:
+Enterprise Features:
 1. Track staff availability (free, busy, fully occupied, on leave)
 2. Calculate current workload
-3. Smart staff recommendations based on:
-   - Availability
-   - Current workload
-   - Location proximity (future-ready)
-   - Customer history
+3. Smart staff recommendations
+4. Complete audit trail for assignments
+5. Assignment history preservation
 """
 from database import db
 from datetime import datetime, timezone, timedelta
 from typing import Optional, List, Dict, Any, Tuple
+from models.work_item import AuditAction
+import uuid
 import logging
 
 logger = logging.getLogger(__name__)
@@ -24,31 +24,75 @@ DEFAULT_MAX_DAILY_JOBS = 8
 class StaffAvailabilityEngine:
     """Engine for managing staff availability and smart recommendations."""
     
+    # ============== AUDIT HELPERS ==============
+    
+    @staticmethod
+    def create_assignment_history_entry(
+        staff_id: str,
+        staff_name: str,
+        role: str,
+        action: str,  # assigned, reassigned, removed
+        performed_by_user: Dict[str, Any],
+        reason: str = None
+    ) -> Dict[str, Any]:
+        """Create a staff assignment history entry."""
+        return {
+            "staff_id": staff_id,
+            "staff_name": staff_name,
+            "role": role,
+            "action": action,
+            "timestamp": datetime.now(timezone.utc).isoformat(),
+            "performed_by": performed_by_user.get("user_id", "system"),
+            "performed_by_name": performed_by_user.get("user_name", "System"),
+            "reason": reason
+        }
+    
+    @staticmethod
+    def create_audit_entry(
+        action: str,
+        user_id: str,
+        user_name: str,
+        user_role: str,
+        old_value: Any = None,
+        new_value: Any = None,
+        details: str = None,
+        ip_address: str = None,
+        user_agent: str = None
+    ) -> Dict[str, Any]:
+        """Create an audit log entry."""
+        return {
+            "action": action,
+            "timestamp": datetime.now(timezone.utc).isoformat(),
+            "user_id": user_id,
+            "user_name": user_name,
+            "user_role": user_role,
+            "old_value": old_value,
+            "new_value": new_value,
+            "details": details,
+            "ip_address": ip_address,
+            "user_agent": user_agent
+        }
+    
+    # ============== AVAILABILITY ==============
+    
     @staticmethod
     async def get_staff_availability(staff_id: str, date: Optional[str] = None) -> Dict[str, Any]:
         """
         Get staff availability status for a specific date.
-        
-        Returns:
-            Dict with status, assigned_count, max_jobs, availability details
         """
         from auth import ROLE_EMPLOYEE, ROLE_SHOP_ADMIN
         
-        # Get staff user
         staff = await db.users.find_one({"id": staff_id}, {"_id": 0})
         if not staff:
             raise ValueError(f"Staff not found: {staff_id}")
         
-        # Verify is staff
         roles = staff.get("roles", [])
         if ROLE_EMPLOYEE not in roles and ROLE_SHOP_ADMIN not in roles:
             raise ValueError(f"User is not staff: {staff_id}")
         
-        # Get or create staff availability record
         availability = await db.staff_availability.find_one({"staff_id": staff_id}, {"_id": 0})
         
         if not availability:
-            # Initialize default availability
             availability = {
                 "staff_id": staff_id,
                 "status": "free",
@@ -63,7 +107,6 @@ class StaffAvailabilityEngine:
             await db.staff_availability.insert_one(availability)
             availability.pop("_id", None)
         
-        # Check if on leave
         check_date = date or datetime.now(timezone.utc).strftime("%Y-%m-%d")
         is_on_leave = await StaffAvailabilityEngine._check_leave(
             availability.get("leave_start"),
@@ -75,14 +118,12 @@ class StaffAvailabilityEngine:
             availability["status"] = "on_leave"
             return availability
         
-        # Count assigned work items for the date
         assigned_count = await StaffAvailabilityEngine._count_assigned_jobs(staff_id, check_date)
         max_jobs = availability.get("max_daily_jobs", DEFAULT_MAX_DAILY_JOBS)
         
-        # Calculate status based on workload
         if assigned_count >= max_jobs:
             status = "fully_occupied"
-        elif assigned_count >= max_jobs * 0.7:  # 70% threshold
+        elif assigned_count >= max_jobs * 0.7:
             status = "busy"
         else:
             status = "free"
@@ -116,7 +157,8 @@ class StaffAvailabilityEngine:
         count = await db.work_items.count_documents({
             "staff_assignments.staff_id": staff_id,
             "schedule_date": date,
-            "status": {"$nin": ["cancelled", "closed"]}
+            "status": {"$nin": ["cancelled", "closed"]},
+            "is_archived": {"$ne": True}
         })
         return count
     
@@ -169,17 +211,21 @@ class StaffAvailabilityEngine:
     async def get_all_staff_status(
         shop_id: Optional[str] = None,
         date: Optional[str] = None,
-        include_offline: bool = False
-    ) -> List[Dict[str, Any]]:
-        """Get availability status for all staff members."""
+        include_offline: bool = False,
+        page: int = 1,
+        page_size: int = 50
+    ) -> Dict[str, Any]:
+        """Get availability status for all staff members with pagination."""
         from auth import ROLE_EMPLOYEE
         
-        # Get all staff users
         query = {"roles": ROLE_EMPLOYEE}
         if shop_id:
             query["associated_shop_id"] = shop_id
         
-        staff_users = await db.users.find(query, {"_id": 0, "id": 1, "name": 1, "phone": 1}).to_list(100)
+        total = await db.users.count_documents(query)
+        skip = (page - 1) * page_size
+        
+        staff_users = await db.users.find(query, {"_id": 0, "id": 1, "name": 1, "phone": 1}).skip(skip).limit(page_size).to_list(page_size)
         
         result = []
         check_date = date or datetime.now(timezone.utc).strftime("%Y-%m-%d")
@@ -203,26 +249,28 @@ class StaffAvailabilityEngine:
             except Exception as e:
                 logger.error(f"Error getting availability for {staff['id']}: {e}")
         
-        # Sort by available slots (most available first)
         result.sort(key=lambda x: x["available_slots"], reverse=True)
         
-        return result
+        return {
+            "staff": result,
+            "date": check_date,
+            "pagination": {
+                "page": page,
+                "page_size": page_size,
+                "total": total,
+                "total_pages": (total + page_size - 1) // page_size if total > 0 else 1
+            }
+        }
+    
+    # ============== RECOMMENDATIONS ==============
     
     @staticmethod
     async def get_staff_recommendations(
         work_item_id: str,
-        role: str = "service",  # service, delivery, both
+        role: str = "service",
         limit: int = 5
     ) -> List[Dict[str, Any]]:
-        """
-        Get smart staff recommendations for a work item.
-        
-        Ranking factors:
-        1. Availability (not on leave, not fully occupied)
-        2. Current workload (prefer less busy)
-        3. Customer history (bonus if served this customer before)
-        4. Location proximity (future: GPS-based)
-        """
+        """Get smart staff recommendations for a work item."""
         from auth import ROLE_EMPLOYEE
         
         work_item = await db.work_items.find_one({"id": work_item_id}, {"_id": 0})
@@ -233,7 +281,6 @@ class StaffAvailabilityEngine:
         customer_id = work_item.get("customer_id")
         customer_area = work_item.get("customer_area")
         
-        # Get all available staff
         query = {"roles": ROLE_EMPLOYEE}
         staff_users = await db.users.find(query, {"_id": 0, "id": 1, "name": 1, "phone": 1}).to_list(100)
         
@@ -243,14 +290,12 @@ class StaffAvailabilityEngine:
             try:
                 availability = await StaffAvailabilityEngine.get_staff_availability(staff["id"], schedule_date)
                 
-                # Skip unavailable staff
                 if availability.get("status") in ["on_leave", "fully_occupied", "offline"]:
                     continue
                 
                 score = 0.0
                 reasons = []
                 
-                # Base score for being available
                 status = availability.get("status", "unknown")
                 if status == "free":
                     score += 50
@@ -259,7 +304,6 @@ class StaffAvailabilityEngine:
                     score += 20
                     reasons.append("🟡 Busy but available")
                 
-                # Workload score (prefer less loaded staff)
                 assigned = availability.get("assigned_count", 0)
                 max_jobs = availability.get("max_daily_jobs", DEFAULT_MAX_DAILY_JOBS)
                 workload_ratio = assigned / max_jobs if max_jobs > 0 else 1
@@ -268,34 +312,32 @@ class StaffAvailabilityEngine:
                 if workload_ratio < 0.3:
                     reasons.append(f"Light workload ({assigned}/{max_jobs})")
                 
-                # Customer history bonus
                 customer_history = await db.work_items.count_documents({
                     "customer_id": customer_id,
                     "staff_assignments.staff_id": staff["id"],
                     "status": "completed"
                 })
                 if customer_history > 0:
-                    score += min(customer_history * 5, 20)  # Max 20 points
+                    score += min(customer_history * 5, 20)
                     reasons.append(f"Served this customer {customer_history}x before")
                 
-                # Location proximity (future: use GPS)
-                # For now, use area code matching
                 staff_current_items = await db.work_items.find({
                     "staff_assignments.staff_id": staff["id"],
                     "schedule_date": schedule_date,
-                    "status": {"$nin": ["cancelled", "closed", "completed"]}
+                    "status": {"$nin": ["cancelled", "closed", "completed"]},
+                    "is_archived": {"$ne": True}
                 }, {"_id": 0, "customer_area": 1}).to_list(10)
                 
                 if customer_area and any(item.get("customer_area") == customer_area for item in staff_current_items):
                     score += 15
                     reasons.append("Already visiting same area")
                 
-                # Same customer visit bonus
                 same_customer_today = await db.work_items.count_documents({
                     "customer_id": customer_id,
                     "staff_assignments.staff_id": staff["id"],
                     "schedule_date": schedule_date,
-                    "id": {"$ne": work_item_id}
+                    "id": {"$ne": work_item_id},
+                    "is_archived": {"$ne": True}
                 })
                 if same_customer_today > 0:
                     score += 25
@@ -315,25 +357,36 @@ class StaffAvailabilityEngine:
             except Exception as e:
                 logger.error(f"Error evaluating staff {staff['id']}: {e}")
         
-        # Sort by score descending
         recommendations.sort(key=lambda x: x["score"], reverse=True)
         
         return recommendations[:limit]
+    
+    # ============== ASSIGNMENT WITH AUDIT ==============
     
     @staticmethod
     async def assign_staff_to_work_item(
         work_item_id: str,
         staff_id: str,
-        role: str = "service",
-        assigned_by: str = None
+        role: str,
+        assigned_by_user: Dict[str, Any],
+        expected_version: int = None,
+        ip_address: str = None,
+        user_agent: str = None
     ) -> Dict[str, Any]:
-        """Assign a staff member to a work item."""
-        # Verify work item exists
+        """Assign a staff member to a work item with full audit trail."""
         work_item = await db.work_items.find_one({"id": work_item_id}, {"_id": 0})
         if not work_item:
             raise ValueError(f"Work item not found: {work_item_id}")
         
-        # Verify staff exists and is available
+        if work_item.get("is_archived"):
+            raise ValueError("Cannot assign staff to archived work item")
+        
+        # Optimistic locking
+        if expected_version is not None:
+            current_version = work_item.get("version", 1)
+            if current_version != expected_version:
+                raise ValueError("Conflict: Work item was modified. Please refresh.")
+        
         staff = await db.users.find_one({"id": staff_id}, {"_id": 0})
         if not staff:
             raise ValueError(f"Staff not found: {staff_id}")
@@ -346,21 +399,65 @@ class StaffAvailabilityEngine:
         
         now = datetime.now(timezone.utc).isoformat()
         
-        # Check if already assigned
         existing_assignments = work_item.get("staff_assignments", [])
-        for assignment in existing_assignments:
+        assignment_history = work_item.get("staff_assignment_history", [])
+        
+        # Check if already assigned
+        existing_assignment = None
+        for idx, assignment in enumerate(existing_assignments):
             if assignment.get("staff_id") == staff_id:
-                # Update role if different
-                if assignment.get("role") != role:
-                    assignment["role"] = role
-                    assignment["updated_at"] = now
-                    await db.work_items.update_one(
-                        {"id": work_item_id},
-                        {"$set": {"staff_assignments": existing_assignments, "updated_at": now}}
-                    )
+                existing_assignment = (idx, assignment)
+                break
+        
+        if existing_assignment:
+            idx, old_assignment = existing_assignment
+            if old_assignment.get("role") != role:
+                # Update role - this is a reassignment
+                history_entry = StaffAvailabilityEngine.create_assignment_history_entry(
+                    staff_id=staff_id,
+                    staff_name=staff.get("name", "Unknown"),
+                    role=role,
+                    action="reassigned",
+                    performed_by_user=assigned_by_user,
+                    reason=f"Role changed from {old_assignment.get('role')} to {role}"
+                )
+                assignment_history.append(history_entry)
+                
+                existing_assignments[idx]["role"] = role
+                existing_assignments[idx]["updated_at"] = now
+                
+                audit_entry = StaffAvailabilityEngine.create_audit_entry(
+                    action=AuditAction.REASSIGNMENT.value,
+                    user_id=assigned_by_user.get("user_id", "system"),
+                    user_name=assigned_by_user.get("user_name", "System"),
+                    user_role=assigned_by_user.get("user_role", "system"),
+                    old_value={"staff_id": staff_id, "role": old_assignment.get("role")},
+                    new_value={"staff_id": staff_id, "role": role},
+                    details=f"Staff {staff.get('name')} role changed to {role}",
+                    ip_address=ip_address,
+                    user_agent=user_agent
+                )
+                
+                await db.work_items.update_one(
+                    {"id": work_item_id},
+                    {
+                        "$set": {
+                            "staff_assignments": existing_assignments,
+                            "staff_assignment_history": assignment_history,
+                            "updated_at": now
+                        },
+                        "$push": {"activity_log": audit_entry},
+                        "$inc": {"version": 1}
+                    }
+                )
+                
+                result = await db.work_items.find_one({"id": work_item_id}, {"_id": 0})
+                return result
+            else:
+                # Already assigned with same role
                 return await db.work_items.find_one({"id": work_item_id}, {"_id": 0})
         
-        # Add new assignment
+        # New assignment
         assignment = {
             "staff_id": staff_id,
             "staff_name": staff.get("name", "Unknown"),
@@ -368,39 +465,156 @@ class StaffAvailabilityEngine:
             "role": role,
             "status": "assigned",
             "assigned_at": now,
-            "assigned_by": assigned_by
+            "assigned_by": assigned_by_user.get("user_id")
         }
         
         existing_assignments.append(assignment)
         
-        # Update work item
+        # Add to history
+        history_entry = StaffAvailabilityEngine.create_assignment_history_entry(
+            staff_id=staff_id,
+            staff_name=staff.get("name", "Unknown"),
+            role=role,
+            action="assigned",
+            performed_by_user=assigned_by_user
+        )
+        assignment_history.append(history_entry)
+        
+        # Create audit entry
+        audit_entry = StaffAvailabilityEngine.create_audit_entry(
+            action=AuditAction.ASSIGNMENT.value,
+            user_id=assigned_by_user.get("user_id", "system"),
+            user_name=assigned_by_user.get("user_name", "System"),
+            user_role=assigned_by_user.get("user_role", "system"),
+            old_value=None,
+            new_value={"staff_id": staff_id, "staff_name": staff.get("name"), "role": role},
+            details=f"Staff {staff.get('name')} assigned as {role}",
+            ip_address=ip_address,
+            user_agent=user_agent
+        )
+        
         update_data = {
             "staff_assignments": existing_assignments,
+            "staff_assignment_history": assignment_history,
             "updated_at": now
         }
         
         # Auto-advance status if was pending_assignment
         if work_item.get("status") == "pending_assignment":
             update_data["status"] = "assigned"
-        
-        await db.work_items.update_one({"id": work_item_id}, {"$set": update_data})
+            
+            # Add status change audit to activity_log
+            status_audit = StaffAvailabilityEngine.create_audit_entry(
+                action=AuditAction.STATUS_CHANGE.value,
+                user_id=assigned_by_user.get("user_id", "system"),
+                user_name=assigned_by_user.get("user_name", "System"),
+                user_role=assigned_by_user.get("user_role", "system"),
+                old_value="pending_assignment",
+                new_value="assigned",
+                details="Status auto-updated on staff assignment",
+                ip_address=ip_address,
+                user_agent=user_agent
+            )
+            # Append both audits
+            await db.work_items.update_one(
+                {"id": work_item_id},
+                {
+                    "$set": update_data,
+                    "$push": {"activity_log": {"$each": [audit_entry, status_audit]}},
+                    "$inc": {"version": 1}
+                }
+            )
+        else:
+            await db.work_items.update_one(
+                {"id": work_item_id},
+                {
+                    "$set": update_data,
+                    "$push": {"activity_log": audit_entry},
+                    "$inc": {"version": 1}
+                }
+            )
         
         result = await db.work_items.find_one({"id": work_item_id}, {"_id": 0})
+        
+        # Trigger notification
+        from services.work_assignment_engine import WorkAssignmentEngine
+        await WorkAssignmentEngine._notify(
+            result,
+            "staff_assigned",
+            f"You have been assigned to Work Item {result.get('work_item_number')}",
+            notify_customer=True
+        )
+        
         return result
     
     @staticmethod
-    async def remove_staff_from_work_item(work_item_id: str, staff_id: str) -> Dict[str, Any]:
-        """Remove a staff member from a work item."""
+    async def remove_staff_from_work_item(
+        work_item_id: str,
+        staff_id: str,
+        removed_by_user: Dict[str, Any],
+        reason: str = "",
+        expected_version: int = None,
+        ip_address: str = None,
+        user_agent: str = None
+    ) -> Dict[str, Any]:
+        """Remove a staff member from a work item with audit trail."""
         work_item = await db.work_items.find_one({"id": work_item_id}, {"_id": 0})
         if not work_item:
             raise ValueError(f"Work item not found: {work_item_id}")
         
+        if work_item.get("is_archived"):
+            raise ValueError("Cannot modify archived work item")
+        
+        # Optimistic locking
+        if expected_version is not None:
+            current_version = work_item.get("version", 1)
+            if current_version != expected_version:
+                raise ValueError("Conflict: Work item was modified. Please refresh.")
+        
         existing_assignments = work_item.get("staff_assignments", [])
-        new_assignments = [a for a in existing_assignments if a.get("staff_id") != staff_id]
+        assignment_history = work_item.get("staff_assignment_history", [])
+        
+        # Find the staff to remove
+        removed_staff = None
+        new_assignments = []
+        for assignment in existing_assignments:
+            if assignment.get("staff_id") == staff_id:
+                removed_staff = assignment
+            else:
+                new_assignments.append(assignment)
+        
+        if not removed_staff:
+            return work_item  # Staff wasn't assigned
         
         now = datetime.now(timezone.utc).isoformat()
+        
+        # Add to history
+        history_entry = StaffAvailabilityEngine.create_assignment_history_entry(
+            staff_id=staff_id,
+            staff_name=removed_staff.get("staff_name", "Unknown"),
+            role=removed_staff.get("role", "unknown"),
+            action="removed",
+            performed_by_user=removed_by_user,
+            reason=reason
+        )
+        assignment_history.append(history_entry)
+        
+        # Create audit entry
+        audit_entry = StaffAvailabilityEngine.create_audit_entry(
+            action=AuditAction.UNASSIGNMENT.value,
+            user_id=removed_by_user.get("user_id", "system"),
+            user_name=removed_by_user.get("user_name", "System"),
+            user_role=removed_by_user.get("user_role", "system"),
+            old_value={"staff_id": staff_id, "staff_name": removed_staff.get("staff_name"), "role": removed_staff.get("role")},
+            new_value=None,
+            details=reason or f"Staff {removed_staff.get('staff_name')} removed from work item",
+            ip_address=ip_address,
+            user_agent=user_agent
+        )
+        
         update_data = {
             "staff_assignments": new_assignments,
+            "staff_assignment_history": assignment_history,
             "updated_at": now
         }
         
@@ -408,19 +622,33 @@ class StaffAvailabilityEngine:
         if not new_assignments and work_item.get("status") == "assigned":
             update_data["status"] = "pending_assignment"
         
-        await db.work_items.update_one({"id": work_item_id}, {"$set": update_data})
+        await db.work_items.update_one(
+            {"id": work_item_id},
+            {
+                "$set": update_data,
+                "$push": {"activity_log": audit_entry},
+                "$inc": {"version": 1}
+            }
+        )
         
         result = await db.work_items.find_one({"id": work_item_id}, {"_id": 0})
         return result
+    
+    # ============== STAFF WORK ITEMS ==============
     
     @staticmethod
     async def get_staff_work_items(
         staff_id: str,
         date: Optional[str] = None,
-        status: Optional[str] = None
-    ) -> List[Dict[str, Any]]:
-        """Get work items assigned to a specific staff member."""
-        query = {"staff_assignments.staff_id": staff_id}
+        status: Optional[str] = None,
+        page: int = 1,
+        page_size: int = 20
+    ) -> Dict[str, Any]:
+        """Get work items assigned to a specific staff member with pagination."""
+        query = {
+            "staff_assignments.staff_id": staff_id,
+            "is_archived": {"$ne": True}
+        }
         
         if date:
             query["schedule_date"] = date
@@ -428,31 +656,39 @@ class StaffAvailabilityEngine:
         if status:
             query["status"] = status
         else:
-            # Default: active items only
             query["status"] = {"$nin": ["cancelled", "closed"]}
         
-        items = await db.work_items.find(query, {"_id": 0}).sort("schedule_date", 1).to_list(100)
-        return items
+        total = await db.work_items.count_documents(query)
+        skip = (page - 1) * page_size
+        
+        items = await db.work_items.find(query, {"_id": 0}).sort("schedule_date", 1).skip(skip).limit(page_size).to_list(page_size)
+        
+        return {
+            "items": items,
+            "total": total,
+            "page": page,
+            "page_size": page_size,
+            "total_pages": (total + page_size - 1) // page_size if total > 0 else 1,
+            "has_next": page < ((total + page_size - 1) // page_size if total > 0 else 1),
+            "has_prev": page > 1
+        }
     
     @staticmethod
     async def get_staff_performance(staff_id: str, days: int = 30) -> Dict[str, Any]:
         """Get staff performance metrics."""
         from_date = (datetime.now(timezone.utc) - timedelta(days=days)).strftime("%Y-%m-%d")
         
-        # Completed work items
         completed = await db.work_items.count_documents({
             "staff_assignments.staff_id": staff_id,
             "status": "completed",
             "completed_at": {"$gte": from_date}
         })
         
-        # Total assigned
         total_assigned = await db.work_items.count_documents({
             "staff_assignments.staff_id": staff_id,
             "created_at": {"$gte": from_date}
         })
         
-        # Average rating
         rated_items = await db.work_items.find({
             "staff_assignments.staff_id": staff_id,
             "review_rating": {"$exists": True, "$ne": None}
@@ -463,19 +699,19 @@ class StaffAvailabilityEngine:
             ratings = [item["review_rating"] for item in rated_items if item.get("review_rating")]
             avg_rating = sum(ratings) / len(ratings) if ratings else 0
         
-        # Today's tasks
         today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
         todays_tasks = await db.work_items.count_documents({
             "staff_assignments.staff_id": staff_id,
             "schedule_date": today,
-            "status": {"$nin": ["cancelled", "closed"]}
+            "status": {"$nin": ["cancelled", "closed"]},
+            "is_archived": {"$ne": True}
         })
         
-        # Delayed jobs (past schedule_date but not completed)
         delayed = await db.work_items.count_documents({
             "staff_assignments.staff_id": staff_id,
             "schedule_date": {"$lt": today},
-            "status": {"$nin": ["completed", "closed", "cancelled"]}
+            "status": {"$nin": ["completed", "closed", "cancelled"]},
+            "is_archived": {"$ne": True}
         })
         
         return {
