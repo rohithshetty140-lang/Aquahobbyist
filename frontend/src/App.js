@@ -153,6 +153,11 @@ function AppRoutes() {
           <CustomerProfilePage />
         </ProtectedRoute>
       } />
+      <Route path="/profile-roles" element={
+        <ProtectedRoute>
+          <ProfilePage />
+        </ProtectedRoute>
+      } />
       
       {/* Staff Dashboard Routes */}
       <Route path="/staff" element={

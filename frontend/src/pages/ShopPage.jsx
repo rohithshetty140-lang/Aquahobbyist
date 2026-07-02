@@ -30,9 +30,7 @@ import {
   Check,
   X,
   Package,
-  CreditCard,
-  ClipboardList,
-  Clock
+  CreditCard
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import axios from 'axios';
@@ -96,15 +94,13 @@ const ShopPage = () => {
   const [orderSuccess, setOrderSuccess] = useState(false);
   const [currentOrder, setCurrentOrder] = useState(null);
   
-  // My Orders
-  const [showOrders, setShowOrders] = useState(false);
+  // My Orders - removed from shop, now in bottom nav
   const [myOrders, setMyOrders] = useState([]);
   const [loadingOrders, setLoadingOrders] = useState(false);
 
   useEffect(() => {
     fetchProducts();
     fetchConfig();
-    fetchMyOrders();
   }, []);
 
   const fetchProducts = async () => {
@@ -276,7 +272,7 @@ const ShopPage = () => {
             variant="ghost"
             size="icon"
             data-testid="back-btn"
-            onClick={() => navigate('/')}
+            onClick={() => navigate('/customer')}
             className="text-slate-600 shrink-0"
           >
             <ArrowLeft className="w-5 h-5" />
@@ -287,16 +283,6 @@ const ShopPage = () => {
             </div>
             <h1 className="font-heading text-lg font-bold text-slate-900 truncate">Shop</h1>
           </div>
-          <button
-            data-testid="my-orders-toggle-btn"
-            onClick={() => setShowOrders(!showOrders)}
-            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full text-sm font-medium transition-all ${
-              showOrders ? 'bg-purple-600 text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
-            }`}
-          >
-            <ClipboardList className="w-4 h-4" />
-            {showOrders ? 'Shop' : 'My Orders'}
-          </button>
         </div>
       </header>
 
@@ -321,98 +307,8 @@ const ShopPage = () => {
       </AnimatePresence>
 
       <div className="max-w-4xl mx-auto p-4">
-        {showOrders ? (
-          /* My Orders View */
-          <div className="space-y-4">
-            <h2 className="font-heading text-lg font-semibold text-slate-900">My Orders</h2>
-            {loadingOrders ? (
-              <div className="text-center py-12 text-slate-500">Loading orders...</div>
-            ) : myOrders.length === 0 ? (
-              <div className="text-center py-12">
-                <Package className="w-16 h-16 mx-auto text-slate-300 mb-4" />
-                <h3 className="text-lg font-medium text-slate-600 mb-2">No orders yet</h3>
-                <p className="text-sm text-slate-400 mb-4">Your product orders will appear here</p>
-                <Button
-                  data-testid="start-shopping-btn"
-                  onClick={() => setShowOrders(false)}
-                  className="bg-purple-600 hover:bg-purple-700 rounded-full"
-                >
-                  Start Shopping
-                </Button>
-              </div>
-            ) : (
-              myOrders.map((order) => (
-                <motion.div
-                  key={order.id}
-                  initial={{ opacity: 0, y: 10 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  data-testid={`my-order-${order.id}`}
-                  className="bg-white rounded-2xl p-4 border border-slate-100 shadow-sm"
-                >
-                  <div className="flex items-center justify-between mb-3">
-                    <div className="flex items-center gap-2">
-                      <Badge className={`capitalize ${
-                        order.status === 'delivered' ? 'bg-emerald-100 text-emerald-700' :
-                        order.status === 'shipped' ? 'bg-sky-100 text-sky-700' :
-                        order.status === 'confirmed' ? 'bg-blue-100 text-blue-700' :
-                        order.status === 'cancelled' ? 'bg-red-100 text-red-700' :
-                        'bg-amber-100 text-amber-700'
-                      }`}>
-                        {order.status}
-                      </Badge>
-                      {order.payment_status && order.payment_status !== 'pending' && (
-                        <Badge className={`capitalize text-xs ${
-                          order.payment_status === 'paid' ? 'bg-emerald-50 text-emerald-600' :
-                          order.payment_status === 'pending_verification' ? 'bg-amber-50 text-amber-600' :
-                          'bg-slate-50 text-slate-600'
-                        }`}>
-                          {order.payment_status === 'pending_verification' ? 'Verifying' : order.payment_status}
-                        </Badge>
-                      )}
-                    </div>
-                    <p className="text-xl font-bold text-purple-600">₹{order.total}</p>
-                  </div>
-                  
-                  <div className="space-y-1">
-                    {order.items?.map((item, idx) => (
-                      <div key={idx} className="flex items-center justify-between text-sm">
-                        <span className="text-slate-700">{item.name} x{item.quantity}</span>
-                        <span className="text-slate-500">₹{item.subtotal}</span>
-                      </div>
-                    ))}
-                  </div>
-                  
-                  <div className="mt-3 pt-3 border-t border-slate-100 flex items-center justify-between">
-                    <p className="text-xs text-slate-400">
-                      <Clock className="w-3 h-3 inline mr-1" />
-                      {new Date(order.created_at).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}
-                    </p>
-                    {order.payment_status === 'pending' && upiSettings.enabled && (
-                      <Button
-                        size="sm"
-                        data-testid={`mark-paid-${order.id}-btn`}
-                        onClick={async () => {
-                          try {
-                            await axios.patch(`${API}/orders/${order.id}/mark-paid`, {}, { headers: getAuthHeaders() });
-                            toast.success('Payment marked! Admin will verify.');
-                            fetchMyOrders();
-                          } catch (e) {
-                            toast.error('Failed to update');
-                          }
-                        }}
-                        className="bg-emerald-600 hover:bg-emerald-700 text-white rounded-full text-xs"
-                      >
-                        <Check className="w-3 h-3 mr-1" /> I Have Paid
-                      </Button>
-                    )}
-                  </div>
-                </motion.div>
-              ))
-            )}
-          </div>
-        ) : (
-          /* Shop Products View */
-          <div>
+        {/* Shop Products View */}
+        <div>
         {/* Categories */}
         {categories.length > 1 && (
           <div className="flex gap-2 mb-4 overflow-x-auto pb-2 -mx-4 px-4 scrollbar-hide">
@@ -498,8 +394,7 @@ const ShopPage = () => {
             </p>
           </div>
         )}
-          </div>
-        )}
+        </div>
       </div>
 
       {/* Product Detail Sheet */}

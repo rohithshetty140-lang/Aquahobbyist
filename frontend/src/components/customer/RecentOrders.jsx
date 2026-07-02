@@ -102,16 +102,16 @@ const RecentOrders = () => {
           <div className="w-16 h-16 bg-slate-100 rounded-full flex items-center justify-center mx-auto mb-4">
             <ShoppingBag className="w-8 h-8 text-slate-300" />
           </div>
-          <h3 className="text-base font-semibold text-slate-700 mb-1">No product orders yet</h3>
+          <h3 className="text-base font-semibold text-slate-700 mb-1">No Orders Yet</h3>
           <p className="text-sm text-slate-400 mb-5">
-            Browse our collection of aquarium supplies and fish care products.
+            Browse our aquarium products and place your first order.
           </p>
           <button
             onClick={() => navigate('/store')}
-            data-testid="shop-products-cta"
+            data-testid="browse-products-cta"
             className="bg-slate-900 text-white px-6 py-3 rounded-full text-sm font-semibold hover:bg-slate-800 transition-colors active:scale-95"
           >
-            Shop Products
+            Browse Products
           </button>
         </motion.div>
       ) : (

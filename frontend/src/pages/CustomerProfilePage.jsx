@@ -171,7 +171,7 @@ const CustomerProfilePage = () => {
       icon: UserPlus,
       iconBg: 'bg-purple-100',
       iconColor: 'text-purple-600',
-      action: () => navigate('/profile/role-request')
+      action: () => navigate('/profile-roles')
     },
     {
       id: 'help',

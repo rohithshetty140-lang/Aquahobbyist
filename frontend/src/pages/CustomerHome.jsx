@@ -24,7 +24,7 @@ const CustomerHome = () => {
   };
 
   return (
-    <div className="min-h-screen bg-[#F8FAFC] pb-40 relative max-w-md mx-auto">
+    <div className="min-h-screen bg-[#F8FAFC] pb-28 relative max-w-md mx-auto">
       {/* Header */}
       <motion.header
         initial={{ opacity: 0, y: -20 }}
@@ -88,6 +88,9 @@ const CustomerHome = () => {
       {/* Connect With Your Shop */}
       <ConnectWithShop />
 
+      {/* AI Assistant Section */}
+      <AIAssistantPill />
+
       {/* Footer */}
       <motion.footer
         initial={{ opacity: 0 }}
@@ -100,9 +103,6 @@ const CustomerHome = () => {
         </p>
         <p className="text-[10px] text-slate-300 mt-1">Shop ID: {shopInfo.id}</p>
       </motion.footer>
-
-      {/* AI Assistant Pill */}
-      <AIAssistantPill />
 
       {/* Bottom Navigation */}
       <BottomNav />
