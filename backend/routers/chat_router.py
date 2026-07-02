@@ -65,12 +65,14 @@ async def get_chat_usage(current_user: dict = Depends(get_current_user)):
     usage = await db.ai_usage.find_one({"user_id": current_user["user_id"], "date": today})
     used = usage.get("count", 0) if usage else 0
     limit = config.get("ai_daily_limit", 3)
+    ai_enabled = config.get("ai_enabled", True)
     
     return {
         "used": used,
         "limit": limit,
         "remaining": max(0, limit - used),
-        "enabled": config.get("ai_enabled", True)
+        "enabled": ai_enabled,
+        "ai_enabled": ai_enabled  # For frontend compatibility
     }
 
 

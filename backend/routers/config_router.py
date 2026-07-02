@@ -97,11 +97,13 @@ async def get_public_config():
     """Get public configuration (no auth required)."""
     config = await get_business_config()
     
-    # Also get app config for min order value
+    # Also get app config for min order value and AI settings
     app_config = await db.settings.find_one({"type": "app_config"}, {"_id": 0})
     min_order = 0  # Default to 0 (no minimum)
+    ai_enabled = True  # Default to enabled
     if app_config:
         min_order = app_config.get("min_product_order_value", 0)
+        ai_enabled = app_config.get("ai_enabled", True)
     
     # Get UPI settings
     upi_settings = await db.settings.find_one({"type": "upi_settings"}, {"_id": 0})
@@ -114,6 +116,7 @@ async def get_public_config():
         "product_categories": config.get("product_categories", []),
         "business_info": config.get("business_info", {}),
         "min_product_order_value": min_order,
+        "ai_enabled": ai_enabled,
         "upi_enabled": upi_settings.get("upi_enabled", False) if upi_settings else False,
         "upi_id": upi_settings.get("upi_id", "") if upi_settings else "",
         "upi_number": upi_settings.get("upi_number", "") if upi_settings else "",

@@ -301,7 +301,7 @@ const ShopPage = () => {
       <div className="min-h-screen bg-slate-50 pb-24">
         {/* Header */}
         <header className="sticky top-0 bg-white border-b border-slate-100 z-30">
-          <div className="px-4 py-3 flex items-center gap-3">
+          <div className="max-w-2xl mx-auto px-4 py-3 flex items-center gap-3">
             <button
               onClick={() => setSelectedCategory(null)}
               data-testid="back-to-categories"
@@ -326,7 +326,7 @@ const ShopPage = () => {
         </header>
 
         {/* Products Grid */}
-        <div className="p-4">
+        <div className="max-w-2xl mx-auto p-4">
           {filteredProducts.length === 0 ? (
             <div className="text-center py-16">
               <Package className="w-16 h-16 mx-auto text-slate-300 mb-4" />
@@ -438,7 +438,7 @@ const ShopPage = () => {
     <div className="min-h-screen bg-slate-50 pb-24">
       {/* Header */}
       <header className="sticky top-0 bg-white border-b border-slate-100 z-30">
-        <div className="px-4 py-3 flex items-center gap-3">
+        <div className="max-w-2xl mx-auto px-4 py-3 flex items-center gap-3">
           <button
             onClick={() => navigate(-1)}
             data-testid="back-btn"
@@ -469,7 +469,7 @@ const ShopPage = () => {
         </div>
 
         {/* Search Bar */}
-        <div className="px-4 pb-3">
+        <div className="max-w-2xl mx-auto px-4 pb-3">
           <div className="relative">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
             <Input
@@ -483,7 +483,7 @@ const ShopPage = () => {
         </div>
       </header>
 
-      <div className="p-4 space-y-6">
+      <div className="max-w-2xl mx-auto p-4 space-y-6">
         {/* Quick Access: Cart & Order History */}
         <div className="grid grid-cols-2 gap-3">
           <motion.button
@@ -560,7 +560,7 @@ const ShopPage = () => {
         {topProducts.length > 0 && (
           <section>
             <h2 className="text-base font-bold text-slate-800 mb-3">Top Products</h2>
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
               {topProducts.map((product, index) => (
                 <motion.div
                   key={product.id}
@@ -572,23 +572,23 @@ const ShopPage = () => {
                 >
                   <div 
                     onClick={() => openProductDetail(product)}
-                    className="aspect-square cursor-pointer"
+                    className="aspect-[4/3] cursor-pointer overflow-hidden"
                   >
                     <LazyImage src={product.image_url} alt={product.name} className="w-full h-full" />
                   </div>
-                  <div className="p-3">
+                  <div className="p-2.5">
                     <h3 
                       onClick={() => openProductDetail(product)}
-                      className="font-medium text-slate-900 text-sm line-clamp-2 cursor-pointer hover:text-purple-600 min-h-[40px]"
+                      className="font-medium text-slate-900 text-xs line-clamp-2 cursor-pointer hover:text-purple-600 min-h-[32px]"
                     >
                       {product.name}
                     </h3>
-                    <p className="text-lg font-bold text-purple-600 mt-1">₹{product.price}</p>
+                    <p className="text-base font-bold text-purple-600 mt-1">₹{product.price}</p>
                     <Button
                       size="sm"
                       onClick={() => addToCart(product, 1)}
                       disabled={product.stock <= 0}
-                      className="w-full mt-2 h-8 bg-purple-600 hover:bg-purple-700 text-xs rounded-lg"
+                      className="w-full mt-2 h-7 bg-purple-600 hover:bg-purple-700 text-[11px] rounded-lg"
                     >
                       Add to Cart
                     </Button>
@@ -732,56 +732,58 @@ const ShopPage = () => {
   function renderProductDetailSheet() {
     return (
       <Sheet open={detailOpen} onOpenChange={setDetailOpen}>
-        <SheetContent side="bottom" className="rounded-t-3xl max-h-[85vh]">
+        <SheetContent side="bottom" className="rounded-t-3xl max-h-[70vh] pb-24">
           {selectedProduct && (
-            <div className="space-y-4">
-              <div className="w-12 h-1 bg-slate-200 rounded-full mx-auto" />
+            <div className="space-y-3">
+              <div className="w-10 h-1 bg-slate-200 rounded-full mx-auto" />
               
-              <div className="flex gap-4">
+              <div className="flex gap-3">
                 <LazyImage
                   src={selectedProduct.image_url}
                   alt={selectedProduct.name}
-                  className="w-24 h-24 rounded-xl shrink-0"
+                  className="w-20 h-20 rounded-xl shrink-0"
                 />
                 <div className="flex-1 min-w-0">
-                  <h2 className="text-lg font-bold text-slate-900">{selectedProduct.name}</h2>
-                  <p className="text-2xl font-bold text-purple-600 mt-1">₹{selectedProduct.price}</p>
+                  <h2 className="text-base font-bold text-slate-900 line-clamp-2">{selectedProduct.name}</h2>
+                  <p className="text-xl font-bold text-purple-600 mt-1">₹{selectedProduct.price}</p>
                   {selectedProduct.stock > 0 ? (
-                    <Badge variant="secondary" className="mt-2 bg-emerald-50 text-emerald-700">
+                    <Badge variant="secondary" className="mt-1 bg-emerald-50 text-emerald-700 text-xs">
                       {selectedProduct.stock} in stock
                     </Badge>
                   ) : (
-                    <Badge variant="destructive" className="mt-2">Out of stock</Badge>
+                    <Badge variant="destructive" className="mt-1 text-xs">Out of stock</Badge>
                   )}
                 </div>
               </div>
               
-              <p className="text-slate-600 text-sm leading-relaxed">
-                {selectedProduct.description || 'No description available'}
-              </p>
+              {selectedProduct.description && (
+                <p className="text-slate-500 text-sm line-clamp-2">
+                  {selectedProduct.description}
+                </p>
+              )}
               
               {selectedProduct.stock > 0 && (
                 <>
-                  <div className="flex items-center justify-center gap-4 py-3 bg-slate-50 rounded-xl">
+                  <div className="flex items-center justify-center gap-4 py-2 bg-slate-50 rounded-xl">
                     <button
                       onClick={() => setDetailQuantity(Math.max(1, detailQuantity - 1))}
-                      className="w-10 h-10 rounded-full bg-white border border-slate-200 flex items-center justify-center"
+                      className="w-9 h-9 rounded-full bg-white border border-slate-200 flex items-center justify-center"
                     >
-                      <Minus className="w-5 h-5" />
+                      <Minus className="w-4 h-4" />
                     </button>
-                    <span className="text-2xl font-bold w-12 text-center">{detailQuantity}</span>
+                    <span className="text-xl font-bold w-10 text-center">{detailQuantity}</span>
                     <button
                       onClick={() => setDetailQuantity(Math.min(selectedProduct.stock, detailQuantity + 1))}
-                      className="w-10 h-10 rounded-full bg-white border border-slate-200 flex items-center justify-center"
+                      className="w-9 h-9 rounded-full bg-white border border-slate-200 flex items-center justify-center"
                     >
-                      <Plus className="w-5 h-5" />
+                      <Plus className="w-4 h-4" />
                     </button>
                   </div>
                   
                   <Button
                     data-testid="add-to-cart-detail-btn"
                     onClick={addFromDetail}
-                    className="w-full h-12 bg-purple-600 hover:bg-purple-700 text-white rounded-xl text-base font-semibold"
+                    className="w-full h-11 bg-purple-600 hover:bg-purple-700 text-white rounded-xl font-semibold"
                   >
                     <ShoppingCart className="w-5 h-5 mr-2" />
                     Add to Cart - ₹{selectedProduct.price * detailQuantity}
