@@ -48,6 +48,16 @@ async def create_indexes():
         await db.notifications.create_index([("created_at", -1)])
         await db.audit_logs.create_index([("created_at", -1)])
         await db.audit_logs.create_index("entity_type")
+        # Work Assignment Engine indexes
+        await db.work_items.create_index("customer_id")
+        await db.work_items.create_index("status")
+        await db.work_items.create_index("schedule_date")
+        await db.work_items.create_index("staff_assignments.staff_id")
+        await db.work_items.create_index([("customer_id", 1), ("status", 1)])
+        await db.work_items.create_index([("schedule_date", 1), ("status", 1)])
+        await db.staff_availability.create_index("staff_id", unique=True)
+        await db.merge_suggestions.create_index("source_work_item_id")
+        await db.merge_suggestions.create_index("target_work_item_id")
         logger.info("MongoDB indexes created successfully")
     except Exception as e:
         logger.warning(f"Index creation note: {e}")

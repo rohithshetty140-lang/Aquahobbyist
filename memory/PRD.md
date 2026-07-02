@@ -59,7 +59,7 @@ Build a simple, clean, mobile-first application for an aquarium service business
 - **Common Header**: Role Switcher, Notification Bell, Profile, Settings (role-based)
 - **Settings Cleanup**: Social Links moved from Slots to Shop Settings
 
-### Priority 6: Customer Experience Redesign ✅ COMPLETED (July 2026)
+### Priority 6: Customer Experience Redesign ✅ COMPLETED & FROZEN (July 2026)
 - **CustomerHome Redesign**:
   - Auto-sliding gallery carousel with swipe and pause-on-touch
   - Compact My Activities (max 3, priority-based: Running Booking > Upcoming > AMC > Delivery)
@@ -70,11 +70,11 @@ Build a simple, clean, mobile-first application for an aquarium service business
   - Logout icon in header
 - **Shop Page Redesign**:
   - Search bar + Cart + Order History icons in header
-  - Quick access cards for Cart and Order History
   - Shop by Category grid with icons
-  - Top Products grid
+  - Top Products grid with search filter
   - Minimum order validation with dynamic message
   - Checkout blocked when cart < minimum order value
+  - Cart Sheet with proper z-index above BottomNav ✅ TESTED
 - **Order History** (`/store/orders`):
   - Filters: All, Active, Delivered, Cancelled
   - Compact order cards with tracking progress
@@ -90,6 +90,111 @@ Build a simple, clean, mobile-first application for an aquarium service business
 - **Navigation Fixes**:
   - All back buttons use navigate(-1) for proper history
   - No duplicate My Orders buttons
+
+### Priority 7: Unified Work Assignment Engine 🚧 IN PROGRESS (July 2026)
+
+#### Phase A: Backend Core ✅ COMPLETED
+The Work Assignment Engine provides a unified operational workflow for managing all customer activities.
+
+**New Collections:**
+- `work_items` - Central work unit referencing bookings, orders, AMC visits
+- `staff_availability` - Staff status, workload, leave tracking
+- `merge_suggestions` - Suggested work item merges for same customer
+
+**Work Item Model:**
+```
+{
+  id, customer_id, customer_name, customer_phone, customer_address, customer_area,
+  shop_id,
+  booking_ids: [],      // References only - no data duplication
+  order_ids: [],        // References only
+  amc_visit_ids: [],    // References only
+  staff_assignments: [{staff_id, staff_name, role, status, assigned_at}],
+  schedule_date, time_slot, priority (low/normal/high/urgent),
+  status (created → pending_assignment → assigned → confirmed → in_progress → completed → review_pending → closed),
+  completion_photos: [], completion_notes, review_status, review_rating,
+  created_at, updated_at
+}
+```
+
+**Status Flow:**
+```
+Created → Pending Assignment → Assigned → Confirmed → In Progress → Completed → Review Pending → Closed
+                                  ↓
+                              Cancelled
+```
+
+**Key Features Implemented:**
+1. **Work Item CRUD** - Create, list, update with status validation
+2. **Merge Logic** - Auto-suggest merge for same customer within configurable window (default 3 days)
+3. **Split Logic** - Split tasks from one work item into a new one
+4. **Staff Availability Engine** - Track free/busy/fully_occupied/on_leave status
+5. **Smart Staff Recommendations** - Score based on availability, workload, customer history, location
+6. **Multi-Staff Assignment** - Assign multiple staff with different roles (service, delivery)
+7. **Daily Planner** - Group work items by area/location for route planning
+8. **Staff Dashboard APIs** - Get assigned work, start/complete work, view performance
+
+**New API Endpoints:**
+```
+# Work Items
+POST   /api/work-items                    # Create work item
+GET    /api/work-items                    # List with filters
+GET    /api/work-items/merge-suggestions  # Get merge suggestions
+GET    /api/work-items/{id}               # Get with task hydration
+PATCH  /api/work-items/{id}               # Update
+PATCH  /api/work-items/{id}/status        # Update status
+POST   /api/work-items/merge              # Execute merge
+POST   /api/work-items/{id}/split         # Split tasks
+
+# Staff Assignment
+GET    /api/work-items/{id}/staff-recommendations  # Smart recommendations
+POST   /api/work-items/{id}/assign                 # Assign staff
+DELETE /api/work-items/{id}/assign/{staff_id}      # Remove staff
+
+# Staff Availability
+GET    /api/staff/availability                    # All staff status
+GET    /api/staff/{id}/availability               # Single staff
+PATCH  /api/staff/{id}/availability               # Update (leave, max jobs)
+GET    /api/staff/{id}/performance                # Performance metrics
+
+# Daily Planner
+GET    /api/daily-planner?date=YYYY-MM-DD         # Grouped by area
+
+# Staff Dashboard
+GET    /api/staff/my-work                         # Assigned work items
+GET    /api/staff/my-work/{id}                    # Detail view
+PATCH  /api/staff/my-work/{id}/start              # Start work
+PATCH  /api/staff/my-work/{id}/complete           # Complete work
+GET    /api/staff/my-availability                 # My availability
+GET    /api/staff/my-performance                  # My performance
+
+# Configuration
+GET    /api/work-config                           # Engine config
+PUT    /api/work-config                           # Update config
+```
+
+**Backend Files Created:**
+- `/app/backend/models/work_item.py` - Pydantic models and status transitions
+- `/app/backend/services/work_assignment_engine.py` - Core business logic
+- `/app/backend/services/staff_availability_engine.py` - Staff management
+- `/app/backend/routers/work_item_router.py` - API endpoints
+
+#### Phase B: Shop Dashboard Redesign 🔜 NEXT
+- Replace separate booking/order thinking with Work Items
+- Today's Work Queue with status filters
+- Daily Planner with area grouping
+- Staff assignment UI with recommendations
+- Pending Reviews section
+
+#### Phase C: Staff Dashboard Redesign 🔜 UPCOMING
+- Unified work cards instead of separate bookings/orders
+- Customer context view (tank, history, notes)
+- Completion workflow with photo upload
+
+#### Phase D: Review & Polish 🔜 FUTURE
+- Review workflow automation
+- Performance metrics visualization
+- Testing all flows
 
 ---
 
@@ -126,10 +231,17 @@ Build a simple, clean, mobile-first application for an aquarium service business
 ## Backend Architecture
 ```
 /app/backend/
-├── server.py              # Main app (120 lines) - imports all routers
+├── server.py              # Main app - imports all routers
 ├── auth.py                # JWT and role-based auth
-├── database.py            # MongoDB connection
+├── database.py            # MongoDB connection + indexes
 ├── websocket_manager.py   # WebSocket for real-time updates
+├── models/
+│   ├── schemas.py         # Pydantic models for existing features
+│   └── work_item.py       # Work Item models and status transitions
+├── services/
+│   ├── helpers.py         # Shared helpers (slots, pricing)
+│   ├── work_assignment_engine.py   # Work Item business logic
+│   └── staff_availability_engine.py # Staff management
 └── routers/
     ├── auth_router.py     # Login, profile, role management
     ├── booking_router.py  # Bookings, availability, staff assignments
@@ -143,7 +255,8 @@ Build a simple, clean, mobile-first application for an aquarium service business
     ├── gallery_router.py  # Photo gallery
     ├── service_router.py  # Services, extra charges
     ├── amc_router.py      # AMC plans
-    └── upload_router.py   # File uploads
+    ├── upload_router.py   # File uploads
+    └── work_item_router.py # Work Assignment Engine APIs
 ```
 
 ---
@@ -160,7 +273,10 @@ Build a simple, clean, mobile-first application for an aquarium service business
 - `role_requests`: Role request submissions
 - `notifications`: In-app notifications
 - `business_config`: Dynamic configuration (min_product_order_value, etc.)
-- `settings`: type: social_links (whatsapp_number, whatsapp_link, instagram_link)
+- `settings`: type: social_links, work_config, app_config
+- `work_items`: Unified work units (Priority 7) - references bookings, orders, AMC visits
+- `staff_availability`: Staff status, workload, leave tracking
+- `merge_suggestions`: Suggested work item merges
 
 ---
 
