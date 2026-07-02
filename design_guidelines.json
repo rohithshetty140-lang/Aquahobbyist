@@ -1,179 +1,102 @@
 {
-  "identity": {
-    "name": "E1",
-    "role": "Anti-AI Designer",
-    "principles": [
-      "Fusion over Imitation",
-      "Emotion First",
-      "Content is King",
-      "Zoom In",
-      "Negative Space",
-      "Contrast"
-    ]
-  },
-  "project": {
-    "name": "AquaHobbyist",
-    "context": "Service Booking & AI Care for Aquariums",
-    "city": "Thane",
-    "platform": "Mobile-First Web App"
-  },
-  "theme": {
-    "mode": "light",
-    "emotional_archetype": "Organic & Earthy (Water Variant)",
-    "vibe": "Calm, Intelligent, Trustworthy, Fluid"
+  "theme": "Light",
+  "archetype": "Archetype 1 (Organic & Earthy with Apple Material minimal execution)",
+  "design_philosophy": "Mobile-first, Apple Material inspired. Generous whitespace, massive corner radii (3xl), and 'crystal' glassmorphism overlays. Zero clutter. Shadows are ambient and soft, paired with 1px sharp inner borders for tactile reality.",
+  "typography": {
+    "headings_font": "Outfit",
+    "body_font": "Manrope",
+    "rules": {
+      "h1": "text-4xl tracking-tighter font-black text-slate-900",
+      "h2": "text-2xl tracking-tight font-bold text-slate-800",
+      "h3": "text-lg tracking-tight font-semibold text-slate-800",
+      "body": "text-base font-medium leading-relaxed text-slate-600",
+      "label": "text-xs tracking-[0.15em] uppercase font-bold text-slate-400"
+    }
   },
   "colors": {
-    "palette": {
-      "primary": {
-        "name": "Deep Ocean",
-        "hex": "#0284c7",
-        "tailwind": "bg-sky-600",
-        "usage": "Primary Buttons, Active States, Key Icons"
-      },
-      "secondary": {
-        "name": "Abyssal Text",
-        "hex": "#0f172a",
-        "tailwind": "text-slate-900",
-        "usage": "Headings, Main Text"
-      },
-      "background": {
-        "name": "Sea Foam",
-        "hex": "#f8fafc",
-        "tailwind": "bg-slate-50",
-        "usage": "App Background"
-      },
-      "surface": {
-        "name": "Crystal Water",
-        "hex": "#ffffff",
-        "tailwind": "bg-white",
-        "usage": "Cards, Modals, Input Fields"
-      },
-      "accent": {
-        "name": "Bioluminescence",
-        "hex": "#38bdf8",
-        "tailwind": "text-sky-400",
-        "usage": "Highlights, decorative elements"
-      },
-      "muted": {
-        "name": "Sand",
-        "hex": "#94a3b8",
-        "tailwind": "text-slate-400",
-        "usage": "Subtitles, inactive icons"
-      }
-    },
-    "gradients": {
-      "primary_action": "bg-gradient-to-r from-sky-600 to-blue-700",
-      "subtle_wash": "bg-gradient-to-b from-slate-50 to-sky-50"
-    },
-    "rules": [
-      "Never use pure black (#000000). Use Slate-900.",
-      "Avoid 'Tech Teal' (#1B93A4). Use Sky or Blue.",
-      "Backgrounds should not be flat white; use Slate-50 or subtle gradients."
-    ]
+    "background_app": "bg-[#F8FAFC]",
+    "surface_card": "bg-white",
+    "primary": "bg-[#0F172A]",
+    "primary_text": "text-[#0F172A]",
+    "primary_hover": "hover:bg-[#1E293B]",
+    "accent_water": "bg-[#0EA5E9]",
+    "accent_coral": "bg-[#F43F5E]",
+    "border_subtle": "border-slate-200"
   },
-  "typography": {
-    "headings": {
-      "font_family": "Outfit, sans-serif",
-      "weights": ["600", "700"],
-      "tracking": "tracking-tight",
-      "usage": "H1, H2, H3, Hero Text"
-    },
-    "body": {
-      "font_family": "DM Sans, sans-serif",
-      "weights": ["400", "500"],
-      "tracking": "tracking-normal",
-      "usage": "Paragraphs, UI Labels, Inputs"
-    },
-    "import_url": "https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;500;700&family=Outfit:wght@400;600;700&display=swap"
+  "spacing_and_layout": {
+    "mobile_container": "w-full max-w-md mx-auto min-h-screen bg-slate-50 pb-32 relative overflow-x-hidden",
+    "section_padding": "py-8 px-6",
+    "card_padding": "p-6",
+    "gap_large": "gap-8",
+    "gap_small": "gap-3"
   },
-  "layout": {
-    "grid_system": "Bento Grid (Mode A)",
-    "spacing": {
-      "container_padding": "p-6 md:p-8",
-      "section_gap": "gap-6 md:gap-8",
-      "internal_padding": "p-6"
+  "component_guidelines": {
+    "bottom_navigation": {
+      "structure": "Fixed bottom. 4 tabs only.",
+      "style": "backdrop-blur-2xl bg-white/70 border-t border-white/40 shadow-[0_-8px_30px_rgba(0,0,0,0.04)] pb-safe pt-2 px-6 flex justify-between items-center z-50",
+      "icons": "lucide-react (Home, Wrench, Package, User). Stroke width 2.5 for active, 1.5 for inactive."
     },
-    "strategies": [
-      "Mobile-First: Start with grid-cols-1.",
-      "The 'Tetris' Grid for Home: Hero (Book) takes 2/3, AI takes 1/3.",
-      "Wizard Layout for Booking: Step-by-step, focused single column."
-    ]
-  },
-  "components": {
-    "buttons": {
-      "style": "Pill-shaped (rounded-full)",
-      "animation": "hover:scale-105 active:scale-95 transition-all duration-200",
-      "shadow": "shadow-lg shadow-sky-900/20"
+    "ai_assistant_pill": {
+      "structure": "Floating pill directly above the bottom nav.",
+      "style": "absolute bottom-24 left-6 right-6 backdrop-blur-xl bg-[#0F172A]/90 text-white rounded-full p-4 flex items-center justify-between shadow-[0_12px_40px_rgba(15,23,42,0.2)] border border-white/10 z-40 cursor-pointer",
+      "typography": "text-sm font-semibold tracking-wide",
+      "icon": "Sparkles icon in #0EA5E9 (Sky blue) to indicate AI."
     },
-    "cards": {
-      "style": "Glassmorphism Lite",
-      "classes": "bg-white/80 backdrop-blur-md border border-white/20 shadow-sm hover:shadow-md transition-all duration-300",
-      "radius": "rounded-2xl"
+    "cards_universal": {
+      "style": "bg-white rounded-3xl p-6 shadow-[0_8px_30px_rgba(0,0,0,0.03)] border border-slate-100",
+      "interaction": "active:scale-[0.98] transition-transform duration-200"
     },
-    "inputs": {
-      "style": "Clean & Tall",
-      "classes": "h-12 bg-slate-50 border-slate-200 focus:ring-2 focus:ring-sky-100 focus:border-sky-400 rounded-xl"
+    "shop_gallery_carousel": {
+      "layout": "Full bleed. flex overflow-x-auto snap-x snap-mandatory hide-scrollbar pl-6 pr-6 gap-4",
+      "card": "w-[85vw] max-w-[320px] h-[220px] shrink-0 snap-center rounded-[2rem] overflow-hidden relative shadow-md",
+      "overlay": "absolute inset-0 bg-gradient-to-t from-black/60 via-black/20 to-transparent p-6 flex flex-col justify-end text-white"
     },
-    "navigation": {
-      "style": "Bottom Tab Bar (Mobile) / Floating Header (Desktop)",
-      "classes": "bg-white/90 backdrop-blur-lg border-t border-slate-100"
+    "activities_list": {
+      "layout": "Vertical stack, max 3 items. gap-4",
+      "card_style": "Flex items-center gap-4 bg-white rounded-2xl p-4 border border-slate-100 shadow-sm relative overflow-hidden",
+      "status_indicator": "w-1.5 h-full absolute left-0 top-0 bg-green-500 (Green for running, Sky for AMC, Orange for Delivery)"
+    },
+    "my_tanks_section": {
+      "layout": "Horizontal scroll in Profile. gap-4",
+      "card_style": "w-[200px] h-[160px] shrink-0 rounded-3xl p-5 bg-gradient-to-br from-white to-sky-50 border border-sky-100 shadow-sm flex flex-col justify-between"
     }
   },
-  "visual_enhancers": {
-    "textures": [
-      "Subtle noise overlay (opacity 0.02) on backgrounds to reduce digital flatness.",
-      "Soft, large gradient blobs (blur-3xl) in the background (Sky-100, Blue-100) to simulate water depth."
-    ],
-    "icons": {
-      "library": "lucide-react",
-      "style": "Stroke width 1.5px or 2px. Rounded linecaps.",
-      "color": "text-sky-700"
+  "image_urls": [
+    {
+      "category": "Shop Gallery - Planted Aquarium Offer",
+      "url": "https://images.unsplash.com/photo-1636045466232-539c7bd7817e?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjA1OTV8MHwxfHNlYXJjaHwyfHxiZWF1dGlmdWwlMjBwbGFudGVkJTIwYXF1YXJpdW0lMjBhcXVhc2NhcGluZ3xlbnwwfHx8fDE3ODMwMjQwMjd8MA&ixlib=rb-4.1.0&q=85",
+      "description": "Vibrant green planted tank for 'Aquascaping Masterclass' or 'Premium Plants' banner."
     },
-    "motion": {
-      "library": "framer-motion",
-      "types": [
-        "Fade In Up (for cards)",
-        "Stagger Children (for lists)",
-        "Scale Tap (for buttons)"
-      ]
+    {
+      "category": "Shop Gallery - Reef Tank Feature",
+      "url": "https://images.unsplash.com/photo-1759827769158-bd8c86693d90?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjA2MjJ8MHwxfHNlYXJjaHw0fHxyZWVmJTIwdGFuayUyMGNvcmFscyUyMHVuZGVyd2F0ZXJ8ZW58MHx8fHwxNzgzMDI0MDI3fDA&ixlib=rb-4.1.0&q=85",
+      "description": "Colorful reef corals for saltwater fish or coral offers."
+    },
+    {
+      "category": "Service Booking Banner",
+      "url": "https://images.unsplash.com/photo-1691387824643-227cc84127cf?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjA1OTV8MHwxfHNlYXJjaHwxfHxiZWF1dGlmdWwlMjBwbGFudGVkJTIwYXF1YXJpdW0lMjBhcXVhc2NhcGluZ3xlbnwwfHx8fDE3ODMwMjQwMjd8MA&ixlib=rb-4.1.0&q=85",
+      "description": "Clean fish tank background for the Book Service tab hero section."
     }
+  ],
+  "motion_and_interaction": {
+    "transitions": "transition-all duration-300 cubic-bezier(0.16, 1, 0.3, 1)",
+    "page_load": "Framer motion stagger children. Y-axis slide up (20px) and fade in.",
+    "button_press": "active:scale-95 transition-transform"
   },
-  "image_strategy": {
-    "note": "Image selector tool failed. Use high-quality placeholders or search specifically for these terms if possible.",
-    "placeholders": [
-      {
-        "category": "hero",
-        "description": "Pristine planted aquarium with neon tetras, bright lighting, white sand.",
-        "search_term": "planted aquarium minimalist"
-      },
-      {
-        "category": "service",
-        "description": "Professional cleaning aquarium glass, hands with tools, clean water.",
-        "search_term": "aquarium maintenance"
-      },
-      {
-        "category": "ai_avatar",
-        "description": "Close up of a Betta fish or Discus, colorful, high contrast, looking at camera.",
-        "search_term": "betta fish macro"
-      }
-    ]
+  "accessibility": {
+    "data_testid_requirement": "MANDATORY. Every button, tab, card, and input MUST have a kebab-case data-testid (e.g., data-testid='nav-home-button', data-testid='order-card-1234').",
+    "contrast": "Text over gallery images MUST use a text-shadow or gradient overlay. Minimum 4.5:1 ratio."
   },
   "instructions_to_main_agent": [
-    "1. INSTALL FONTS: Add the Google Fonts import to index.css immediately.",
-    "2. SETUP TAILWIND: Update tailwind.config.js to include the 'Outfit' and 'DM Sans' font families and the custom colors (Sky/Slate palette).",
-    "3. CREATE LAYOUT: Build a 'Layout.jsx' that handles the mobile-first container and navigation.",
-    "4. HOME PAGE: Implement the Bento Grid. The 'Book Service' card should be the largest and most inviting.",
-    "5. BOOKING FLOW: Use a multi-step form (Wizard) rather than a long scrolling page. Step 1: Service, Step 2: Date, Step 3: Details.",
-    "6. AI CHAT: Make the chat interface feel like a messaging app (iMessage style bubbles). User: Blue, AI: Gray.",
-    "7. ADMIN: Keep the Admin dashboard dense (Mode B Grid). Use tables from Shadcn.",
-    "8. CRITICAL: Do not use default Shadcn radius. Set radius to '0.75rem' or '1rem' for a softer, friendlier feel.",
-    "9. DATA-TESTID: Add data-testid to all interactive elements (buttons, inputs, cards)."
-  ],
-  "universal_guidelines": [
-    "Avoid generic 'AI slop' designs. No centered text blocks without purpose.",
-    "Use 2-3x more spacing than typical. p-6 is the new p-4.",
-    "Micro-animations are mandatory for every interaction.",
-    "Never use pure black. Always tint with blue.",
-    "Use 'sonner' for toasts."
+    "Use pure HTML/Tailwind for main layouts (Home page, Gallery, Profile grid) for maximum creative freedom.",
+    "Use Shadcn UI customized components for Tabs (Book Service), Dialogs, and Forms.",
+    "Enforce mobile-first constraints: restrict max-width to 448px (max-w-md) mx-auto centered on desktop to mimic a mobile app view.",
+    "Do not use generic 'Inter' or 'Roboto' fonts. Implement Outfit for headings and Manrope for body text.",
+    "Ensure 'My Activities' hard-caps at 3 items, and 'Recent Orders' hard-caps at 2 items.",
+    "The AI Assistant must be a floating 'Glassmorphism' pill element positioned just above the bottom navigation.",
+    "Integrate lucide-react for all iconography. Use 2px stroke width.",
+    "All Shop Data must be mocked using a 'shopId' architecture, ready for multi-shop backend filtering.",
+    "Empty states MUST look beautiful: Use large faint icons (lucide-react), soft text, and a clear call-to-action button. Never leave an empty list blank.",
+    "Remember: You are working with .js / .jsx files, NOT .tsx files. Do not generate TypeScript code or interfaces."
   ]
 }
