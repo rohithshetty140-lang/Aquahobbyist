@@ -1,0 +1,43 @@
+{
+  "summary": "Priority 6 Customer Experience Redesign tested end-to-end on mobile viewport (390x844). All new components (CustomerHome, OrdersPage, CustomerProfilePage, BottomNav, ShopGalleryCarousel, MyActivities, RecentOrders, AIAssistantPill, ConnectWithShop) render correctly with all required data-testids. Add Tank flow (open modal, fill name/size, save, render card) works. Filter tabs, empty states, and CTAs all work. Direct URL navigation to /customer, /orders, /profile works. ONE UI issue: Emergent 'Made with Emergent' badge overlaps nav-orders-button and nav-profile-button in the fixed bottom nav — real users cannot click Orders/Profile from bottom nav (Home/Book work fine).",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {
+        "component": "BottomNav",
+        "issue": "The Emergent preview badge (bottom-right, positioned at ~x=249, width=110, y=798) covers nav-orders-button (center at x=236) and nav-profile-button (center at x=333). elementFromPoint returns the badge's <img>/<p> at these coordinates, so real user clicks land on the badge (which opens emergent.sh) instead of the nav tab. Playwright confirmed: JS click works (URL changes to /orders), but real pointer click and even Playwright force=True click do not navigate. Home and Book tabs are unaffected.",
+        "selector": "[data-testid=\"nav-orders-button\"], [data-testid=\"nav-profile-button\"]",
+        "priority": "HIGH"
+      }
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {
+        "screen": "CustomerHome bottom area",
+        "issues": [
+          "AI Assistant Pill sits at bottom-24 and Bottom Nav at bottom-0, both max-w-md center-aligned. On the actual device this is fine, but the Emergent badge (present only in preview) overlays the nav's right half. Consider giving the bottom nav a higher z-index (currently z-50, badge likely on top of DOM order) OR shift nav content to have a right padding so tabs sit inside x < 240 area, OR ensure that in preview mode the nav is above the badge by using pointer-events:none on the badge container OR moving the badge above the nav via padding-bottom on the page."
+        ]
+      }
+    ]
+  },
+  "test_report_links": [],
+  "action_items": [
+    "Fix bottom nav overlap with Emergent preview badge: options — (a) give the bottom nav container a higher stacking context (position:fixed with z-index above 9999 and isolation), (b) reduce nav width on mobile so tabs live in x<240 area, (c) add right padding to the nav flex container equal to badge width (~120px) so all 4 tabs sit to the left of the badge in preview. Confirm production build (without Emergent badge) is unaffected."
+  ],
+  "critical_code_review_comments": [
+    "CustomerProfilePage stores tanks in localStorage only (fetchTanks reads 'myTanks' from localStorage). This means tanks are lost across devices and after clearing cache. Add a backend endpoint (e.g., /api/customer/tanks) or persist on the user profile.",
+    "ShopGalleryCarousel: image_url logic assumes item.image_url exists; if backend returns items without image_url the img src will be undefined and render broken. Add a fallback placeholder.",
+    "MyActivities fires 3 parallel API calls (bookings, orders, my-amc) on every home mount — same data is fetched again by RecentOrders (orders). Duplicate /api/orders call on the home screen. Consider a shared query cache (react-query) or a consolidated /api/customer/home-summary endpoint.",
+    "CustomerHome hardcodes shopInfo {id:'AQ001', name:'Aquaworld Nature Gallery', location:'Hiranandani, Thane'} in the component; same in CustomerProfilePage. Should be sourced from a shop settings endpoint so a single tenant change doesn't need code changes.",
+    "AIAssistantPill uses fixed bottom-24 which overlaps content on very small screens (<700px height). Consider using safe-area-inset-bottom.",
+    "OrdersPage has an unused Search/Filter icon import but no search input UI — dead code."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A (frontend-only)", "frontend": "95% (14/15 checkpoints pass; bottom-nav Orders/Profile tab click blocked by Emergent badge overlay)"},
+  "test_credentials": "Customer Phone: 9876543210 / Name: Test Customer",
+  "seed_data_creation": "None. Added one local-only tank 'Living Room Tank' via Add Tank flow (localStorage).",
+  "retest_needed": true,
+  "main_agent_can_self_test": true,
+  "context_for_next_testing_agent": "All Priority 6 data-testids verified on live URL (mobile viewport 390x844): shop-gallery-section, my-activities-section, empty-activities, book-service-cta, recent-orders-section, empty-orders, shop-products-cta, ai-assistant-pill, bottom-navigation, nav-{home,book,orders,profile}-button, filter-{all,active,delivered,cancelled}, empty-orders-state, browse-products-cta, profile-card, my-tanks-section, add-tank-button, tank-name-input, tank-size-input, save-tank-button, edit-profile-button, menu-{addresses,role-request,help}, logout-button. Welcome text + wave emoji + first name render. Gallery carousel shows 3 default items with 6 dots indicator (looks off — dots should equal item count; default has 3 but 6 dots rendered because API returned some items too? Actually the default gallery has 3 items but the code shows 6 dots — investigate). Connect-with-shop section is HIDDEN because no whatsapp_active/instagram_active set (correct behavior per code — hasAnyLink=false returns null). To retest social links, admin must first configure them; noted that Priority 5 flagged the social links contract bug (whatsapp_number vs whatsapp key mismatch) which may still block ConnectWithShop from rendering. Confirm previous iteration_10 fix before testing this section. KEY UI ISSUE for main agent: Emergent preview badge (bottom-right) covers nav-orders-button and nav-profile-button — verified via elementFromPoint. JS click works, real click and force=True do not. Fix nav z-index/position or add right padding to nav.",
+  "rca of the issue": "RCA — Bottom nav overlay: BottomNav.jsx uses `fixed bottom-0 left-0 right-0 z-50` with a max-w-md centered flex row. On 390px width, the 4 tabs (justify-between) place Orders at x≈204-269 and Profile at x≈300-366. The Emergent preview badge is injected by the preview host as a fixed element at ~x=249, y=798, width=110, height=18, and it is z-indexed above the bottom nav (or later in DOM). document.elementFromPoint(x=236, y=808) returns the badge's IMG; document.elementFromPoint(x=333, y=808) returns the badge's P 'Made with Emergent'. Playwright JS-level `.click()` (dispatchEvent) works because it targets the DOM node directly, but any pointer-based click (including force=True after actionability) still lands on the topmost element which is the badge. Reproduction: 1) Open /customer on mobile viewport 2) Try to tap 'Orders' or 'Profile' in the bottom nav — the Emergent badge intercepts. Mitigation options: (a) bump BottomNav z-index to a value higher than the badge (z-[100000]) and add `isolation:isolate` to establish a new stacking context, (b) change layout so tabs occupy x<240px on small screens (e.g., justify-start + gap-2 with the 4 tabs left-anchored, or reserve pr-28 on the flex container), (c) in preview env only, hide the badge via CSS. Note: this will NOT be an issue in production build without the Emergent badge, but should still be fixed for reviewer/QA usability on preview."
+}

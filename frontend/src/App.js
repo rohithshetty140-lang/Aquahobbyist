@@ -3,6 +3,9 @@ import { Toaster } from "@/components/ui/sonner";
 import { AuthProvider, useAuth, ROLE_SHOP_ADMIN, ROLE_SUPER_ADMIN, ROLE_EMPLOYEE, ROLE_CUSTOMER } from "@/context/AuthContext";
 import LoginPage from "@/pages/LoginPage";
 import HomePage from "@/pages/HomePage";
+import CustomerHome from "@/pages/CustomerHome";
+import CustomerProfilePage from "@/pages/CustomerProfilePage";
+import OrdersPage from "@/pages/OrdersPage";
 import BookServicePage from "@/pages/BookServicePage";
 import AskAIPage from "@/pages/AskAIPage";
 import AddressPage from "@/pages/AddressPage";
@@ -83,7 +86,7 @@ const RoleBasedLanding = () => {
       return <Navigate to="/staff" replace />;
     case ROLE_CUSTOMER:
     default:
-      return <HomePage />;
+      return <CustomerHome />;
   }
 };
 
@@ -112,7 +115,7 @@ function AppRoutes() {
       {/* Customer Routes */}
       <Route path="/customer" element={
         <ProtectedRoute>
-          <HomePage />
+          <CustomerHome />
         </ProtectedRoute>
       } />
       <Route path="/book" element={
@@ -140,9 +143,14 @@ function AppRoutes() {
           <GalleryPage />
         </ProtectedRoute>
       } />
+      <Route path="/orders" element={
+        <ProtectedRoute>
+          <OrdersPage />
+        </ProtectedRoute>
+      } />
       <Route path="/profile" element={
         <ProtectedRoute>
-          <ProfilePage />
+          <CustomerProfilePage />
         </ProtectedRoute>
       } />
       
