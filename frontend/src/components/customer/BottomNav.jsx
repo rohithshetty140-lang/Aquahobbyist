@@ -20,7 +20,7 @@ const BottomNav = () => {
 
   return (
     <nav 
-      className="fixed bottom-0 left-0 right-0 z-50 backdrop-blur-2xl bg-white/70 border-t border-white/40 shadow-[0_-8px_30px_rgba(0,0,0,0.04)] pb-safe"
+      className="fixed bottom-0 left-0 right-0 z-[100000] backdrop-blur-2xl bg-white/70 border-t border-white/40 shadow-[0_-8px_30px_rgba(0,0,0,0.04)] pb-safe isolate"
       data-testid="bottom-navigation"
     >
       <div className="max-w-md mx-auto pt-2 pb-2 px-6 flex justify-between items-center">
