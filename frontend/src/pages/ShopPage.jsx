@@ -272,7 +272,7 @@ const ShopPage = () => {
             variant="ghost"
             size="icon"
             data-testid="back-btn"
-            onClick={() => navigate('/customer')}
+            onClick={() => navigate(-1)}
             className="text-slate-600 shrink-0"
           >
             <ArrowLeft className="w-5 h-5" />

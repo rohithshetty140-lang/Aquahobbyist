@@ -1,5 +1,5 @@
 import { useNavigate, useLocation } from 'react-router-dom';
-import { Home, Wrench, Package, User } from 'lucide-react';
+import { Home, ShoppingBag, Wrench, User } from 'lucide-react';
 import { motion } from 'framer-motion';
 
 const BottomNav = () => {
@@ -8,8 +8,8 @@ const BottomNav = () => {
   
   const tabs = [
     { id: 'home', label: 'Home', icon: Home, path: '/customer' },
+    { id: 'shop', label: 'Shop', icon: ShoppingBag, path: '/store' },
     { id: 'book', label: 'Book', icon: Wrench, path: '/book' },
-    { id: 'orders', label: 'Orders', icon: Package, path: '/orders' },
     { id: 'profile', label: 'Profile', icon: User, path: '/profile' },
   ];
   
@@ -20,11 +20,11 @@ const BottomNav = () => {
 
   return (
     <nav 
-      className="fixed bottom-0 left-0 right-0 z-[100000] bg-white/95 backdrop-blur-xl border-t border-slate-100 shadow-[0_-4px_20px_rgba(0,0,0,0.05)]"
-      style={{ paddingBottom: 'env(safe-area-inset-bottom, 8px)' }}
+      className="fixed bottom-0 left-0 right-0 z-[100000] bg-white border-t border-slate-100 shadow-[0_-2px_10px_rgba(0,0,0,0.03)]"
+      style={{ paddingBottom: 'env(safe-area-inset-bottom, 4px)' }}
       data-testid="bottom-navigation"
     >
-      <div className="max-w-md mx-auto px-4 sm:px-6 py-2">
+      <div className="max-w-md mx-auto px-2 py-1.5">
         <div className="flex justify-around items-center">
           {tabs.map((tab) => {
             const active = isActive(tab.path);
@@ -32,20 +32,26 @@ const BottomNav = () => {
               <motion.button
                 key={tab.id}
                 onClick={() => navigate(tab.path)}
-                whileTap={{ scale: 0.9 }}
+                whileTap={{ scale: 0.92 }}
                 data-testid={`nav-${tab.id}-button`}
-                className={`flex flex-col items-center gap-0.5 py-2 px-3 sm:px-5 rounded-xl transition-all duration-200 min-w-[60px] ${
+                className={`flex flex-col items-center justify-center py-1.5 px-4 rounded-lg transition-colors min-w-[64px] ${
                   active 
-                    ? 'bg-slate-900 text-white shadow-lg shadow-slate-900/20' 
-                    : 'text-slate-400 hover:text-slate-600 hover:bg-slate-50'
+                    ? 'text-slate-900' 
+                    : 'text-slate-400'
                 }`}
               >
                 <tab.icon 
-                  className={`w-5 h-5 ${active ? 'stroke-[2.5]' : 'stroke-[1.5]'}`}
+                  className={`w-5 h-5 mb-0.5 ${active ? 'stroke-[2.5]' : 'stroke-[1.5]'}`}
                 />
-                <span className={`text-[10px] font-semibold tracking-wide ${active ? 'text-white' : ''}`}>
+                <span className={`text-[10px] font-medium ${active ? 'font-semibold' : ''}`}>
                   {tab.label}
                 </span>
+                {active && (
+                  <motion.div 
+                    layoutId="activeTab"
+                    className="absolute -bottom-0.5 w-8 h-0.5 bg-slate-900 rounded-full"
+                  />
+                )}
               </motion.button>
             );
           })}

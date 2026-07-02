@@ -86,38 +86,35 @@ const OrdersPage = () => {
   };
 
   return (
-    <div className="min-h-screen bg-[#F8FAFC] pb-32 max-w-md mx-auto">
+    <div className="min-h-screen bg-[#F8FAFC] pb-24 max-w-md mx-auto">
       {/* Header */}
       <motion.header
         initial={{ opacity: 0, y: -20 }}
         animate={{ opacity: 1, y: 0 }}
-        className="sticky top-0 z-50 bg-[#F8FAFC]/90 backdrop-blur-xl border-b border-slate-100/50"
+        className="sticky top-0 z-50 bg-[#F8FAFC]/95 backdrop-blur-xl border-b border-slate-100"
       >
-        <div className="px-6 py-4 flex items-center gap-4">
+        <div className="px-4 py-3 flex items-center gap-3">
           <button
-            onClick={() => navigate('/customer')}
+            onClick={() => navigate(-1)}
             data-testid="orders-back-button"
-            className="w-10 h-10 flex items-center justify-center text-slate-600 hover:text-slate-800 rounded-xl hover:bg-slate-100 transition-colors"
+            className="w-9 h-9 flex items-center justify-center text-slate-600 hover:text-slate-800 rounded-lg hover:bg-slate-100 transition-colors"
           >
             <ArrowLeft className="w-5 h-5" />
           </button>
-          <div className="flex-1">
-            <h1 className="text-xl font-bold text-slate-900 tracking-tight">My Orders</h1>
-            <p className="text-xs text-slate-400">Track your product orders</p>
-          </div>
+          <h1 className="text-lg font-bold text-slate-900">My Orders</h1>
         </div>
 
         {/* Filters */}
-        <div className="px-6 pb-3 flex gap-2 overflow-x-auto hide-scrollbar">
+        <div className="px-4 pb-2 flex gap-2 overflow-x-auto hide-scrollbar">
           {filters.map((filter) => (
             <button
               key={filter.id}
               onClick={() => setActiveFilter(filter.id)}
               data-testid={`filter-${filter.id}`}
-              className={`px-4 py-2 rounded-full text-sm font-semibold whitespace-nowrap transition-all ${
+              className={`px-3 py-1.5 rounded-full text-sm font-medium whitespace-nowrap transition-all ${
                 activeFilter === filter.id
                   ? 'bg-slate-900 text-white'
-                  : 'bg-white text-slate-600 border border-slate-200 hover:border-slate-300'
+                  : 'bg-white text-slate-600 border border-slate-200'
               }`}
             >
               {filter.label}
@@ -127,7 +124,7 @@ const OrdersPage = () => {
       </motion.header>
 
       {/* Content */}
-      <div className="px-6 py-6">
+      <div className="px-4 py-4">
         {isLoading ? (
           <div className="space-y-4">
             {[1, 2, 3].map((i) => (

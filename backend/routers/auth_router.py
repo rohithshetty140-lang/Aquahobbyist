@@ -189,3 +189,88 @@ async def get_staff_users(current_user: dict = Depends(get_admin_user)):
         {"_id": 0}
     ).sort("created_at", -1).to_list(500)
     return staff
+
+
+
+# ===========================================
+# MY TANKS (Customer Tank Management)
+# ===========================================
+
+@router.get("/auth/tanks")
+async def get_my_tanks(current_user: dict = Depends(get_current_user)):
+    """Get current user's tanks."""
+    tanks = await db.user_tanks.find(
+        {"user_id": current_user["user_id"]},
+        {"_id": 0}
+    ).sort("created_at", -1).to_list(10)
+    return tanks
+
+
+@router.post("/auth/tanks")
+async def create_tank(tank_data: dict, current_user: dict = Depends(get_current_user)):
+    """Add a new tank (max 10 per user)."""
+    # Check tank limit
+    existing_count = await db.user_tanks.count_documents({"user_id": current_user["user_id"]})
+    if existing_count >= 10:
+        raise HTTPException(status_code=400, detail="Maximum 10 tanks allowed per user")
+    
+    tank = {
+        "id": str(uuid.uuid4()),
+        "user_id": current_user["user_id"],
+        "name": tank_data.get("name", "My Tank"),
+        "size": tank_data.get("size", ""),
+        "fish": tank_data.get("fish", ""),
+        "plants": tank_data.get("plants", ""),
+        "filter": tank_data.get("filter", ""),
+        "lights": tank_data.get("lights", ""),
+        "notes": tank_data.get("notes", ""),
+        "image_url": tank_data.get("image_url", ""),
+        "created_at": datetime.now(timezone.utc).isoformat(),
+        "updated_at": datetime.now(timezone.utc).isoformat()
+    }
+    await db.user_tanks.insert_one(tank)
+    tank.pop("_id", None)
+    return tank
+
+
+@router.put("/auth/tanks/{tank_id}")
+async def update_tank(tank_id: str, tank_data: dict, current_user: dict = Depends(get_current_user)):
+    """Update a tank."""
+    result = await db.user_tanks.find_one_and_update(
+        {"id": tank_id, "user_id": current_user["user_id"]},
+        {"$set": {
+            "name": tank_data.get("name"),
+            "size": tank_data.get("size"),
+            "fish": tank_data.get("fish"),
+            "plants": tank_data.get("plants"),
+            "filter": tank_data.get("filter"),
+            "lights": tank_data.get("lights"),
+            "notes": tank_data.get("notes"),
+            "image_url": tank_data.get("image_url"),
+            "updated_at": datetime.now(timezone.utc).isoformat()
+        }},
+        return_document=True
+    )
+    if not result:
+        raise HTTPException(status_code=404, detail="Tank not found")
+    result.pop("_id", None)
+    return result
+
+
+@router.delete("/auth/tanks/{tank_id}")
+async def delete_tank(tank_id: str, current_user: dict = Depends(get_current_user)):
+    """Delete a tank."""
+    result = await db.user_tanks.delete_one({"id": tank_id, "user_id": current_user["user_id"]})
+    if result.deleted_count == 0:
+        raise HTTPException(status_code=404, detail="Tank not found")
+    return {"message": "Tank deleted"}
+
+
+@router.get("/admin/user/{user_id}/tanks")
+async def get_user_tanks_admin(user_id: str, current_user: dict = Depends(get_admin_user)):
+    """Get a specific user's tanks (for shop admin/staff during service)."""
+    tanks = await db.user_tanks.find(
+        {"user_id": user_id},
+        {"_id": 0}
+    ).to_list(10)
+    return tanks

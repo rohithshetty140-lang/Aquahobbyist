@@ -1,4 +1,3 @@
-import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '@/context/AuthContext';
 import BottomNav from '@/components/customer/BottomNav';
@@ -9,11 +8,11 @@ import RecentOrders from '@/components/customer/RecentOrders';
 import ConnectWithShop from '@/components/customer/ConnectWithShop';
 import NotificationBell from '@/components/NotificationBell';
 import RoleSwitcher from '@/components/RoleSwitcher';
-import { Droplets, Settings, MapPin } from 'lucide-react';
+import { Droplets, Settings, LogOut, MapPin } from 'lucide-react';
 import { motion } from 'framer-motion';
 
 const CustomerHome = () => {
-  const { user, isAdmin } = useAuth();
+  const { user, isAdmin, logout } = useAuth();
   const navigate = useNavigate();
 
   // Shop info (future: will be fetched from user's associated shop)
@@ -23,23 +22,28 @@ const CustomerHome = () => {
     location: 'Hiranandani, Thane'
   };
 
+  const handleLogout = () => {
+    logout();
+    navigate('/login');
+  };
+
   return (
-    <div className="min-h-screen bg-[#F8FAFC] pb-28 relative max-w-md mx-auto">
+    <div className="min-h-screen bg-[#F8FAFC] pb-24 relative max-w-md mx-auto">
       {/* Header */}
       <motion.header
         initial={{ opacity: 0, y: -20 }}
         animate={{ opacity: 1, y: 0 }}
-        className="sticky top-0 z-50 bg-[#F8FAFC]/90 backdrop-blur-xl border-b border-slate-100/50"
+        className="sticky top-0 z-50 bg-[#F8FAFC]/95 backdrop-blur-xl border-b border-slate-100"
       >
-        <div className="px-6 py-4 flex items-center justify-between">
+        <div className="px-4 py-3 flex items-center justify-between">
           {/* Logo & Shop Info */}
-          <div className="flex items-center gap-3">
-            <div className="w-11 h-11 bg-slate-900 rounded-2xl flex items-center justify-center shadow-lg">
+          <div className="flex items-center gap-2.5">
+            <div className="w-10 h-10 bg-slate-900 rounded-xl flex items-center justify-center">
               <Droplets className="w-5 h-5 text-white" />
             </div>
             <div>
-              <h1 className="text-base font-bold text-slate-900 tracking-tight">{shopInfo.name}</h1>
-              <div className="flex items-center gap-1 text-xs text-slate-400">
+              <h1 className="text-sm font-bold text-slate-900 leading-tight">{shopInfo.name}</h1>
+              <div className="flex items-center gap-1 text-[11px] text-slate-400">
                 <MapPin className="w-3 h-3" />
                 {shopInfo.location}
               </div>
@@ -47,18 +51,25 @@ const CustomerHome = () => {
           </div>
           
           {/* Right Actions */}
-          <div className="flex items-center gap-1">
+          <div className="flex items-center">
             <RoleSwitcher />
             <NotificationBell />
             {isAdmin() && (
               <button
                 onClick={() => navigate('/admin/settings')}
                 data-testid="header-admin-settings"
-                className="w-10 h-10 flex items-center justify-center text-slate-400 hover:text-slate-600 rounded-xl hover:bg-slate-100 transition-colors"
+                className="w-9 h-9 flex items-center justify-center text-slate-400 hover:text-slate-600 rounded-lg hover:bg-slate-100 transition-colors"
               >
-                <Settings className="w-5 h-5" />
+                <Settings className="w-[18px] h-[18px]" />
               </button>
             )}
+            <button
+              onClick={handleLogout}
+              data-testid="header-logout"
+              className="w-9 h-9 flex items-center justify-center text-slate-400 hover:text-red-500 rounded-lg hover:bg-red-50 transition-colors"
+            >
+              <LogOut className="w-[18px] h-[18px]" />
+            </button>
           </div>
         </div>
       </motion.header>
@@ -68,10 +79,10 @@ const CustomerHome = () => {
         initial={{ opacity: 0, y: 10 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ delay: 0.1 }}
-        className="px-6 pt-6 pb-2"
+        className="px-6 pt-5 pb-1"
       >
-        <p className="text-xs tracking-[0.15em] uppercase font-bold text-slate-400">Welcome back</p>
-        <h2 className="text-2xl tracking-tight font-bold text-slate-800 mt-1">
+        <p className="text-[11px] tracking-widest uppercase font-semibold text-slate-400">Welcome back</p>
+        <h2 className="text-xl font-bold text-slate-800 mt-0.5">
           {user?.name?.split(' ')[0] || 'there'} 👋
         </h2>
       </motion.div>
@@ -90,19 +101,6 @@ const CustomerHome = () => {
 
       {/* AI Assistant Section */}
       <AIAssistantPill />
-
-      {/* Footer */}
-      <motion.footer
-        initial={{ opacity: 0 }}
-        animate={{ opacity: 1 }}
-        transition={{ delay: 0.5 }}
-        className="px-6 py-8 text-center"
-      >
-        <p className="text-[10px] text-slate-400 tracking-wide">
-          {shopInfo.name} • {shopInfo.location}
-        </p>
-        <p className="text-[10px] text-slate-300 mt-1">Shop ID: {shopInfo.id}</p>
-      </motion.footer>
 
       {/* Bottom Navigation */}
       <BottomNav />

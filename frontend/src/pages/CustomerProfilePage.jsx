@@ -27,7 +27,9 @@ import {
   Fish,
   Leaf,
   Zap,
-  Clock
+  Clock,
+  ShoppingBag,
+  Camera
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import axios from 'axios';
@@ -51,8 +53,10 @@ const CustomerProfilePage = () => {
     filter: '',
     lights: '',
     age: '',
-    notes: ''
+    notes: '',
+    image_url: ''
   });
+  const [uploadingImage, setUploadingImage] = useState(false);
 
   // Shop info (future: will be fetched from user's associated shop)
   const shopInfo = {
@@ -94,51 +98,94 @@ const CustomerProfilePage = () => {
 
   const fetchTanks = async () => {
     try {
-      // For now, tanks are stored locally. In future, this will be an API call
-      const savedTanks = localStorage.getItem('myTanks');
-      if (savedTanks) {
-        setTanks(JSON.parse(savedTanks));
-      }
+      const response = await axios.get(`${API}/auth/tanks`, { headers: getAuthHeaders() });
+      setTanks(response.data || []);
     } catch (error) {
       console.error('Error fetching tanks:', error);
+      setTanks([]);
     }
   };
 
-  const saveTank = () => {
+  const handleImageUpload = async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    // Validate file type
+    if (!file.type.startsWith('image/')) {
+      toast.error('Please select an image file');
+      return;
+    }
+
+    // Validate file size (max 5MB)
+    if (file.size > 5 * 1024 * 1024) {
+      toast.error('Image size should be less than 5MB');
+      return;
+    }
+
+    setUploadingImage(true);
+    try {
+      const formData = new FormData();
+      formData.append('file', file);
+      
+      const response = await axios.post(`${API}/upload/image`, formData, {
+        headers: {
+          ...getAuthHeaders(),
+          'Content-Type': 'multipart/form-data'
+        }
+      });
+      
+      setTankForm({ ...tankForm, image_url: response.data.url });
+      toast.success('Image uploaded!');
+    } catch (error) {
+      console.error('Error uploading image:', error);
+      toast.error('Failed to upload image');
+    }
+    setUploadingImage(false);
+  };
+
+  const saveTank = async () => {
     if (!tankForm.name || !tankForm.size) {
       toast.error('Please enter tank name and size');
       return;
     }
 
-    let updatedTanks;
-    if (editingTank) {
-      updatedTanks = tanks.map(t => 
-        t.id === editingTank.id ? { ...tankForm, id: editingTank.id } : t
-      );
-    } else {
-      if (tanks.length >= 10) {
-        toast.error('Maximum 10 tanks allowed');
-        return;
+    try {
+      if (editingTank) {
+        await axios.put(`${API}/auth/tanks/${editingTank.id}`, tankForm, { headers: getAuthHeaders() });
+        toast.success('Tank updated!');
+      } else {
+        if (tanks.length >= 10) {
+          toast.error('Maximum 10 tanks allowed');
+          return;
+        }
+        await axios.post(`${API}/auth/tanks`, tankForm, { headers: getAuthHeaders() });
+        toast.success('Tank added!');
       }
-      const newTank = { ...tankForm, id: Date.now().toString() };
-      updatedTanks = [...tanks, newTank];
+      
+      fetchTanks();
+      resetTankForm();
+      setShowTankModal(false);
+    } catch (error) {
+      console.error('Error saving tank:', error);
+      toast.error(error.response?.data?.detail || 'Failed to save tank');
     }
-
-    setTanks(updatedTanks);
-    localStorage.setItem('myTanks', JSON.stringify(updatedTanks));
-    toast.success(editingTank ? 'Tank updated!' : 'Tank added!');
-    resetTankForm();
   };
 
-  const deleteTank = (tankId) => {
-    const updatedTanks = tanks.filter(t => t.id !== tankId);
-    setTanks(updatedTanks);
-    localStorage.setItem('myTanks', JSON.stringify(updatedTanks));
-    toast.success('Tank removed');
+  const deleteTank = async (tankId) => {
+    if (!window.confirm('Are you sure you want to delete this tank?')) return;
+    
+    try {
+      await axios.delete(`${API}/auth/tanks/${tankId}`, { headers: getAuthHeaders() });
+      toast.success('Tank deleted');
+      fetchTanks();
+    } catch (error) {
+      console.error('Error deleting tank:', error);
+      toast.error('Failed to delete tank');
+    }
   };
 
   const resetTankForm = () => {
-    setTankForm({ name: '', size: '', fish: '', plants: '', filter: '', lights: '', age: '', notes: '' });
+    setTankForm({ name: '', size: '', fish: '', plants: '', filter: '', lights: '', age: '', notes: '', image_url: '' });
     setEditingTank(null);
     setShowTankModal(false);
   };
@@ -155,6 +202,15 @@ const CustomerProfilePage = () => {
   };
 
   const menuItems = [
+    {
+      id: 'orders',
+      title: 'My Orders',
+      subtitle: 'Track your product orders',
+      icon: ShoppingBag,
+      iconBg: 'bg-orange-100',
+      iconColor: 'text-orange-600',
+      action: () => navigate('/orders')
+    },
     {
       id: 'addresses',
       title: 'My Addresses',
@@ -193,70 +249,61 @@ const CustomerProfilePage = () => {
   }
 
   return (
-    <div className="min-h-screen bg-[#F8FAFC] pb-32 max-w-md mx-auto">
+    <div className="min-h-screen bg-[#F8FAFC] pb-24 max-w-md mx-auto">
       {/* Header */}
       <motion.header
         initial={{ opacity: 0, y: -20 }}
         animate={{ opacity: 1, y: 0 }}
-        className="sticky top-0 z-50 bg-[#F8FAFC]/90 backdrop-blur-xl border-b border-slate-100/50"
+        className="sticky top-0 z-50 bg-[#F8FAFC]/95 backdrop-blur-xl border-b border-slate-100"
       >
-        <div className="px-6 py-4 flex items-center gap-4">
+        <div className="px-4 py-3 flex items-center gap-3">
           <button
-            onClick={() => navigate('/customer')}
+            onClick={() => navigate(-1)}
             data-testid="profile-back-button"
-            className="w-10 h-10 flex items-center justify-center text-slate-600 hover:text-slate-800 rounded-xl hover:bg-slate-100 transition-colors"
+            className="w-9 h-9 flex items-center justify-center text-slate-600 hover:text-slate-800 rounded-lg hover:bg-slate-100 transition-colors"
           >
             <ArrowLeft className="w-5 h-5" />
           </button>
-          <div className="flex-1">
-            <h1 className="text-xl font-bold text-slate-900 tracking-tight">My Profile</h1>
-          </div>
+          <h1 className="text-lg font-bold text-slate-900">My Profile</h1>
         </div>
       </motion.header>
 
-      <div className="px-6 py-6 space-y-6">
+      <div className="px-4 py-4 space-y-4">
         {/* Profile Card */}
         <motion.div
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
-          className="bg-white rounded-3xl p-6 shadow-[0_8px_30px_rgba(0,0,0,0.03)] border border-slate-100"
+          className="bg-white rounded-2xl p-5 shadow-sm border border-slate-100"
           data-testid="profile-card"
         >
           <div className="flex items-center gap-4">
             {/* Avatar */}
-            <div className="w-16 h-16 bg-gradient-to-br from-slate-800 to-slate-900 rounded-2xl flex items-center justify-center shadow-lg">
-              <span className="text-2xl font-bold text-white">
+            <div className="w-14 h-14 bg-gradient-to-br from-slate-800 to-slate-900 rounded-xl flex items-center justify-center">
+              <span className="text-xl font-bold text-white">
                 {profile?.name?.charAt(0)?.toUpperCase() || 'U'}
               </span>
             </div>
             
             {/* Info */}
             <div className="flex-1">
-              <h2 className="text-lg font-bold text-slate-800">{profile?.name || 'User'}</h2>
-              <div className="flex items-center gap-1 text-sm text-slate-500 mt-0.5">
-                <Phone className="w-3 h-3" />
+              <h2 className="text-base font-bold text-slate-800">{profile?.name || 'User'}</h2>
+              <div className="flex items-center gap-1 text-sm text-slate-500">
+                <Phone className="w-3.5 h-3.5" />
                 {profile?.phone || 'No phone'}
               </div>
             </div>
-            
-            <button
-              onClick={() => navigate('/address')}
-              data-testid="edit-profile-button"
-              className="w-10 h-10 bg-slate-100 rounded-xl flex items-center justify-center text-slate-500 hover:bg-slate-200 transition-colors"
-            >
-              <Edit2 className="w-4 h-4" />
-            </button>
           </div>
 
-          {/* Shop ID Badge */}
-          <div className="mt-4 pt-4 border-t border-slate-100 flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <Store className="w-4 h-4 text-slate-400" />
-              <span className="text-sm text-slate-500">{shopInfo.name}</span>
-            </div>
-            <div className="flex items-center gap-1.5 px-3 py-1.5 bg-slate-100 rounded-full">
-              <Bookmark className="w-3 h-3 text-slate-600" />
-              <span className="text-xs font-bold text-slate-700">{shopInfo.id}</span>
+          {/* Shop Info */}
+          <div className="mt-4 pt-4 border-t border-slate-100">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <Store className="w-4 h-4 text-slate-400" />
+                <span className="text-sm text-slate-600">{shopInfo.name}</span>
+              </div>
+              <span className="text-xs font-semibold text-slate-500 bg-slate-100 px-2.5 py-1 rounded-md">
+                {shopInfo.id}
+              </span>
             </div>
           </div>
         </motion.div>
@@ -284,11 +331,55 @@ const CustomerProfilePage = () => {
                   Add Tank
                 </button>
               </DialogTrigger>
-              <DialogContent className="max-w-sm mx-4 rounded-3xl">
+              <DialogContent className="max-w-sm mx-4 rounded-3xl max-h-[85vh] overflow-y-auto">
                 <DialogHeader>
                   <DialogTitle>{editingTank ? 'Edit Tank' : 'Add New Tank'}</DialogTitle>
                 </DialogHeader>
                 <div className="space-y-4 py-4">
+                  {/* Tank Photo Upload */}
+                  <div className="space-y-2">
+                    <Label>Tank Photo</Label>
+                    <div className="flex items-center gap-3">
+                      {tankForm.image_url ? (
+                        <div className="relative w-20 h-20 rounded-xl overflow-hidden border border-slate-200">
+                          <img 
+                            src={tankForm.image_url.startsWith('/api') ? `${process.env.REACT_APP_BACKEND_URL}${tankForm.image_url}` : tankForm.image_url}
+                            alt="Tank"
+                            className="w-full h-full object-cover"
+                          />
+                          <button
+                            onClick={() => setTankForm({ ...tankForm, image_url: '' })}
+                            className="absolute top-1 right-1 w-5 h-5 bg-red-500 text-white rounded-full flex items-center justify-center text-xs"
+                          >
+                            ×
+                          </button>
+                        </div>
+                      ) : (
+                        <label className="w-20 h-20 border-2 border-dashed border-slate-300 rounded-xl flex flex-col items-center justify-center cursor-pointer hover:border-sky-400 hover:bg-sky-50 transition-colors">
+                          {uploadingImage ? (
+                            <div className="animate-spin w-6 h-6 border-2 border-sky-500 border-t-transparent rounded-full" />
+                          ) : (
+                            <>
+                              <Plus className="w-5 h-5 text-slate-400" />
+                              <span className="text-[10px] text-slate-400 mt-1">Photo</span>
+                            </>
+                          )}
+                          <input
+                            type="file"
+                            accept="image/*"
+                            onChange={handleImageUpload}
+                            className="hidden"
+                            data-testid="tank-image-input"
+                          />
+                        </label>
+                      )}
+                      <div className="text-xs text-slate-400 flex-1">
+                        <p>Upload a photo of your tank</p>
+                        <p>Max 5MB, JPG/PNG/WebP</p>
+                      </div>
+                    </div>
+                  </div>
+
                   <div className="space-y-2">
                     <Label>Tank Name *</Label>
                     <Input
@@ -394,9 +485,19 @@ const CustomerProfilePage = () => {
                 >
                   <div className="flex items-start justify-between">
                     <div className="flex items-center gap-3">
-                      <div className="w-10 h-10 bg-sky-100 rounded-xl flex items-center justify-center">
-                        <Droplet className="w-5 h-5 text-sky-600" />
-                      </div>
+                      {tank.image_url ? (
+                        <div className="w-12 h-12 rounded-xl overflow-hidden border border-slate-100">
+                          <img 
+                            src={tank.image_url.startsWith('/api') ? `${process.env.REACT_APP_BACKEND_URL}${tank.image_url}` : tank.image_url}
+                            alt={tank.name}
+                            className="w-full h-full object-cover"
+                          />
+                        </div>
+                      ) : (
+                        <div className="w-12 h-12 bg-sky-100 rounded-xl flex items-center justify-center">
+                          <Droplet className="w-5 h-5 text-sky-600" />
+                        </div>
+                      )}
                       <div>
                         <h4 className="font-semibold text-slate-800">{tank.name}</h4>
                         <p className="text-xs text-slate-400">{tank.size}</p>
