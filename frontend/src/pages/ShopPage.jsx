@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { useAuth } from '@/context/AuthContext';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
+import { Input } from '@/components/ui/input';
 import {
   Sheet,
   SheetContent,
@@ -30,12 +31,38 @@ import {
   Check,
   X,
   Package,
-  CreditCard
+  CreditCard,
+  Search,
+  Clock,
+  ChevronRight,
+  Star,
+  Fish,
+  Droplets,
+  Leaf,
+  Lightbulb,
+  Sparkles,
+  Pill
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import axios from 'axios';
+import BottomNav from '@/components/customer/BottomNav';
 
 const API = `${process.env.REACT_APP_BACKEND_URL}/api`;
+
+// Category icons mapping
+const categoryIcons = {
+  'Fish Food': Fish,
+  'Water Care': Droplets,
+  'Filters': Package,
+  'Air Pumps': Sparkles,
+  'Lights': Lightbulb,
+  'Plants': Leaf,
+  'Decorations': Sparkles,
+  'Medicines': Pill,
+  'General': Package,
+  'Dry': Package,
+  'Food': Fish,
+};
 
 // Lazy loaded image component
 const LazyImage = ({ src, alt, className }) => {
@@ -62,7 +89,7 @@ const LazyImage = ({ src, alt, className }) => {
         />
       ) : (
         <div className="w-full h-full bg-slate-100 flex items-center justify-center">
-          <Package className="w-12 h-12 text-slate-300" />
+          <Package className="w-8 h-8 text-slate-300" />
         </div>
       )}
     </div>
@@ -71,11 +98,12 @@ const LazyImage = ({ src, alt, className }) => {
 
 const ShopPage = () => {
   const navigate = useNavigate();
-  const { getAuthHeaders } = useAuth();
+  const { getAuthHeaders, user } = useAuth();
   const [isLoading, setIsLoading] = useState(true);
   const [products, setProducts] = useState([]);
   const [categories, setCategories] = useState([]);
-  const [selectedCategory, setSelectedCategory] = useState('All');
+  const [selectedCategory, setSelectedCategory] = useState(null);
+  const [searchQuery, setSearchQuery] = useState('');
   const [minOrderValue, setMinOrderValue] = useState(500);
   const [upiSettings, setUpiSettings] = useState({});
   
@@ -93,10 +121,6 @@ const ShopPage = () => {
   const [checkoutOpen, setCheckoutOpen] = useState(false);
   const [orderSuccess, setOrderSuccess] = useState(false);
   const [currentOrder, setCurrentOrder] = useState(null);
-  
-  // My Orders - removed from shop, now in bottom nav
-  const [myOrders, setMyOrders] = useState([]);
-  const [loadingOrders, setLoadingOrders] = useState(false);
 
   useEffect(() => {
     fetchProducts();
@@ -108,7 +132,7 @@ const ShopPage = () => {
     try {
       const response = await axios.get(`${API}/products`);
       setProducts(response.data);
-      const cats = ['All', ...new Set(response.data.map(p => p.category).filter(Boolean))];
+      const cats = [...new Set(response.data.map(p => p.category).filter(Boolean))];
       setCategories(cats);
     } catch (error) {
       console.error('Error fetching products:', error);
@@ -119,7 +143,8 @@ const ShopPage = () => {
   const fetchConfig = async () => {
     try {
       const response = await axios.get(`${API}/config/public`);
-      setMinOrderValue(response.data.min_product_order_value || 500);
+      const minOrder = response.data.min_product_order_value || 500;
+      setMinOrderValue(minOrder);
       setUpiSettings({
         enabled: response.data.upi_enabled,
         id: response.data.upi_id,
@@ -131,20 +156,15 @@ const ShopPage = () => {
     }
   };
 
-  const fetchMyOrders = async () => {
-    setLoadingOrders(true);
-    try {
-      const response = await axios.get(`${API}/orders`, { headers: getAuthHeaders() });
-      setMyOrders(response.data);
-    } catch (error) {
-      console.error('Error fetching orders:', error);
-    }
-    setLoadingOrders(false);
-  };
+  const filteredProducts = products.filter(p => {
+    const matchesCategory = !selectedCategory || p.category === selectedCategory;
+    const matchesSearch = !searchQuery || 
+      p.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      p.category?.toLowerCase().includes(searchQuery.toLowerCase());
+    return matchesCategory && matchesSearch;
+  });
 
-  const filteredProducts = selectedCategory === 'All' 
-    ? products 
-    : products.filter(p => p.category === selectedCategory);
+  const topProducts = products.slice(0, 6);
 
   const openProductDetail = (product) => {
     setSelectedProduct(product);
@@ -216,10 +236,11 @@ const ShopPage = () => {
   const cartTotal = cartItems.reduce((sum, item) => sum + (item.product.price * item.quantity), 0);
   const cartCount = cartItems.reduce((sum, item) => sum + item.quantity, 0);
   const canCheckout = minOrderValue === 0 || cartTotal >= minOrderValue;
+  const amountNeeded = minOrderValue - cartTotal;
 
   const handleCheckout = () => {
     if (!canCheckout) {
-      toast.error(`Minimum order: ₹${minOrderValue}`);
+      toast.error(`Minimum order: ₹${minOrderValue}. Add ₹${amountNeeded} more.`);
       return;
     }
     setCartOpen(false);
@@ -227,6 +248,12 @@ const ShopPage = () => {
   };
 
   const handlePlaceOrder = async () => {
+    // Final validation before placing order
+    if (!canCheckout) {
+      toast.error(`Minimum order: ₹${minOrderValue}. Add ₹${amountNeeded} more.`);
+      return;
+    }
+
     setIsOrdering(true);
     try {
       const response = await axios.post(`${API}/orders`, {
@@ -242,7 +269,6 @@ const ShopPage = () => {
       setCart({});
       setCheckoutOpen(false);
       setOrderSuccess(true);
-      fetchMyOrders();
     } catch (error) {
       console.error('Order error:', error);
       toast.error(error.response?.data?.detail || 'Order failed');
@@ -263,141 +289,443 @@ const ShopPage = () => {
     }
   };
 
+  const getCategoryIcon = (category) => {
+    return categoryIcons[category] || Package;
+  };
+
+  // If a category is selected, show product list view
+  if (selectedCategory) {
+    return (
+      <div className="min-h-screen bg-slate-50 pb-24">
+        {/* Header */}
+        <header className="sticky top-0 bg-white border-b border-slate-100 z-30">
+          <div className="px-4 py-3 flex items-center gap-3">
+            <button
+              onClick={() => setSelectedCategory(null)}
+              data-testid="back-to-categories"
+              className="w-9 h-9 flex items-center justify-center text-slate-600 hover:bg-slate-100 rounded-lg"
+            >
+              <ArrowLeft className="w-5 h-5" />
+            </button>
+            <h1 className="flex-1 text-lg font-bold text-slate-900">{selectedCategory}</h1>
+            <button
+              onClick={() => setCartOpen(true)}
+              data-testid="cart-btn-category"
+              className="relative w-9 h-9 flex items-center justify-center text-slate-600 hover:bg-slate-100 rounded-lg"
+            >
+              <ShoppingCart className="w-5 h-5" />
+              {cartCount > 0 && (
+                <span className="absolute -top-1 -right-1 w-5 h-5 bg-purple-600 text-white text-xs font-bold rounded-full flex items-center justify-center">
+                  {cartCount}
+                </span>
+              )}
+            </button>
+          </div>
+        </header>
+
+        {/* Products Grid */}
+        <div className="p-4">
+          {filteredProducts.length === 0 ? (
+            <div className="text-center py-16">
+              <Package className="w-16 h-16 mx-auto text-slate-300 mb-4" />
+              <h2 className="text-lg font-medium text-slate-600">No products in this category</h2>
+            </div>
+          ) : (
+            <div className="space-y-3">
+              {filteredProducts.map((product, index) => (
+                <motion.div
+                  key={product.id}
+                  initial={{ opacity: 0, y: 10 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ delay: index * 0.03 }}
+                  data-testid={`product-card-${product.id}`}
+                  className="bg-white rounded-xl p-3 border border-slate-100 shadow-sm flex gap-3"
+                >
+                  <div 
+                    onClick={() => openProductDetail(product)}
+                    className="w-20 h-20 rounded-lg overflow-hidden shrink-0 cursor-pointer"
+                  >
+                    <LazyImage src={product.image_url} alt={product.name} className="w-full h-full" />
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <h3 
+                      onClick={() => openProductDetail(product)}
+                      className="font-semibold text-slate-900 text-sm cursor-pointer hover:text-purple-600"
+                    >
+                      {product.name}
+                    </h3>
+                    {product.description && (
+                      <p className="text-xs text-slate-400 line-clamp-1">{product.description}</p>
+                    )}
+                    <div className="flex items-center gap-2 mt-1">
+                      <span className="text-lg font-bold text-purple-600">₹{product.price}</span>
+                      {product.stock > 0 ? (
+                        <span className="text-xs text-emerald-600 font-medium">In Stock</span>
+                      ) : (
+                        <span className="text-xs text-red-500 font-medium">Out of Stock</span>
+                      )}
+                    </div>
+                    <div className="mt-2">
+                      {cart[product.id] ? (
+                        <div className="flex items-center gap-2">
+                          <button
+                            onClick={() => updateQuantity(product.id, -1)}
+                            className="w-7 h-7 rounded-lg bg-slate-100 flex items-center justify-center"
+                          >
+                            <Minus className="w-4 h-4" />
+                          </button>
+                          <span className="w-8 text-center font-semibold text-sm">{cart[product.id].quantity}</span>
+                          <button
+                            onClick={() => updateQuantity(product.id, 1)}
+                            className="w-7 h-7 rounded-lg bg-slate-100 flex items-center justify-center"
+                          >
+                            <Plus className="w-4 h-4" />
+                          </button>
+                        </div>
+                      ) : (
+                        <Button
+                          size="sm"
+                          onClick={() => addToCart(product, 1)}
+                          disabled={product.stock <= 0}
+                          className="h-7 px-3 bg-purple-600 hover:bg-purple-700 text-xs rounded-lg"
+                        >
+                          Add to Cart
+                        </Button>
+                      )}
+                    </div>
+                  </div>
+                </motion.div>
+              ))}
+            </div>
+          )}
+        </div>
+
+        {/* Floating Cart Button */}
+        <AnimatePresence>
+          {cartCount > 0 && (
+            <motion.button
+              initial={{ scale: 0, opacity: 0 }}
+              animate={{ scale: 1, opacity: 1 }}
+              exit={{ scale: 0, opacity: 0 }}
+              data-testid="floating-cart-btn"
+              onClick={() => setCartOpen(true)}
+              className="fixed bottom-24 right-4 z-40 bg-purple-600 text-white px-4 py-3 rounded-full shadow-xl shadow-purple-600/40 flex items-center gap-2 hover:bg-purple-700 transition-colors"
+            >
+              <ShoppingCart className="w-5 h-5" />
+              <span className="font-semibold">₹{cartTotal}</span>
+              <span className="bg-white text-purple-600 text-xs font-bold w-5 h-5 rounded-full flex items-center justify-center">
+                {cartCount}
+              </span>
+            </motion.button>
+          )}
+        </AnimatePresence>
+
+        <BottomNav />
+        
+        {/* Sheets and Dialogs */}
+        {renderCartSheet()}
+        {renderProductDetailSheet()}
+        {renderCheckoutDialog()}
+        {renderOrderSuccessDialog()}
+      </div>
+    );
+  }
+
+  // Shop Home View (Categories + Top Products)
   return (
-    <div className="min-h-screen bg-slate-50">
+    <div className="min-h-screen bg-slate-50 pb-24">
       {/* Header */}
-      <header className="sticky top-0 bg-white/95 backdrop-blur-lg border-b border-slate-100 z-30">
-        <div className="max-w-4xl mx-auto px-4 py-3 flex items-center gap-3">
-          <Button
-            variant="ghost"
-            size="icon"
-            data-testid="back-btn"
+      <header className="sticky top-0 bg-white border-b border-slate-100 z-30">
+        <div className="px-4 py-3 flex items-center gap-3">
+          <button
             onClick={() => navigate(-1)}
-            className="text-slate-600 shrink-0"
+            data-testid="back-btn"
+            className="w-9 h-9 flex items-center justify-center text-slate-600 hover:bg-slate-100 rounded-lg"
           >
             <ArrowLeft className="w-5 h-5" />
-          </Button>
-          <div className="flex items-center gap-2 flex-1 min-w-0">
-            <div className="w-9 h-9 bg-purple-600 rounded-xl flex items-center justify-center shadow-lg shadow-purple-600/30 shrink-0">
-              <ShoppingBag className="w-5 h-5 text-white" />
-            </div>
-            <h1 className="font-heading text-lg font-bold text-slate-900 truncate">Shop</h1>
+          </button>
+          <h1 className="flex-1 text-lg font-bold text-slate-900">Shop</h1>
+          <button
+            onClick={() => setCartOpen(true)}
+            data-testid="cart-btn-header"
+            className="relative w-9 h-9 flex items-center justify-center text-slate-600 hover:bg-slate-100 rounded-lg"
+          >
+            <ShoppingCart className="w-5 h-5" />
+            {cartCount > 0 && (
+              <span className="absolute -top-1 -right-1 w-5 h-5 bg-purple-600 text-white text-xs font-bold rounded-full flex items-center justify-center">
+                {cartCount}
+              </span>
+            )}
+          </button>
+          <button
+            onClick={() => navigate('/store/orders')}
+            data-testid="order-history-btn"
+            className="w-9 h-9 flex items-center justify-center text-slate-600 hover:bg-slate-100 rounded-lg"
+          >
+            <Clock className="w-5 h-5" />
+          </button>
+        </div>
+
+        {/* Search Bar */}
+        <div className="px-4 pb-3">
+          <div className="relative">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
+            <Input
+              placeholder="Search products..."
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              className="pl-9 h-10 rounded-xl bg-slate-50 border-slate-200"
+              data-testid="search-input"
+            />
           </div>
         </div>
       </header>
 
-      {/* Floating Cart Button */}
-      <AnimatePresence>
-        {cartCount > 0 && (
+      <div className="p-4 space-y-6">
+        {/* Quick Access: Cart & Order History */}
+        <div className="grid grid-cols-2 gap-3">
           <motion.button
-            initial={{ scale: 0, opacity: 0 }}
-            animate={{ scale: 1, opacity: 1 }}
-            exit={{ scale: 0, opacity: 0 }}
-            data-testid="floating-cart-btn"
+            whileTap={{ scale: 0.98 }}
             onClick={() => setCartOpen(true)}
-            className="fixed bottom-6 right-6 z-40 bg-purple-600 text-white px-5 py-3 rounded-full shadow-xl shadow-purple-600/40 flex items-center gap-2 hover:bg-purple-700 transition-colors"
+            data-testid="cart-quick-access"
+            className="bg-white rounded-xl p-4 border border-slate-100 shadow-sm flex items-center gap-3"
           >
-            <ShoppingCart className="w-5 h-5" />
-            <span className="font-semibold">₹{cartTotal}</span>
-            <span className="bg-white text-purple-600 text-xs font-bold w-5 h-5 rounded-full flex items-center justify-center">
-              {cartCount}
-            </span>
+            <div className="w-10 h-10 bg-purple-100 rounded-xl flex items-center justify-center">
+              <ShoppingCart className="w-5 h-5 text-purple-600" />
+            </div>
+            <div className="text-left">
+              <p className="text-sm font-semibold text-slate-800">Cart</p>
+              <p className="text-xs text-slate-400">{cartCount} items</p>
+            </div>
           </motion.button>
-        )}
-      </AnimatePresence>
 
-      <div className="max-w-4xl mx-auto p-4">
-        {/* Shop Products View */}
-        <div>
-        {/* Categories */}
-        {categories.length > 1 && (
-          <div className="flex gap-2 mb-4 overflow-x-auto pb-2 -mx-4 px-4 scrollbar-hide">
-            {categories.map((cat) => (
-              <button
-                key={cat}
-                data-testid={`category-${cat.toLowerCase()}-btn`}
-                onClick={() => setSelectedCategory(cat)}
-                className={`px-4 py-2 rounded-full text-sm font-medium whitespace-nowrap transition-all ${
-                  selectedCategory === cat
-                    ? 'bg-purple-600 text-white shadow-lg shadow-purple-600/30'
-                    : 'bg-white text-slate-600 border border-slate-200'
-                }`}
-              >
-                {cat}
-              </button>
-            ))}
-          </div>
-        )}
+          <motion.button
+            whileTap={{ scale: 0.98 }}
+            onClick={() => navigate('/store/orders')}
+            data-testid="order-history-quick-access"
+            className="bg-white rounded-xl p-4 border border-slate-100 shadow-sm flex items-center gap-3"
+          >
+            <div className="w-10 h-10 bg-orange-100 rounded-xl flex items-center justify-center">
+              <Clock className="w-5 h-5 text-orange-600" />
+            </div>
+            <div className="text-left">
+              <p className="text-sm font-semibold text-slate-800">Order History</p>
+              <p className="text-xs text-slate-400">View all orders</p>
+            </div>
+          </motion.button>
+        </div>
 
-        {/* Products Grid */}
-        {isLoading ? (
-          <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
-            {[...Array(6)].map((_, i) => (
-              <div key={i} className="bg-white rounded-2xl overflow-hidden border border-slate-100">
-                <Skeleton className="aspect-square" />
-                <div className="p-3 space-y-2">
-                  <Skeleton className="h-4 w-3/4" />
-                  <Skeleton className="h-3 w-1/2" />
-                </div>
-              </div>
-            ))}
+        {/* Shop by Category */}
+        <section>
+          <div className="flex items-center justify-between mb-3">
+            <h2 className="text-base font-bold text-slate-800">Shop by Category</h2>
           </div>
-        ) : filteredProducts.length === 0 ? (
-          <div className="text-center py-16">
-            <Package className="w-16 h-16 mx-auto text-slate-300 mb-4" />
-            <h2 className="text-lg font-medium text-slate-600">No products available</h2>
-          </div>
-        ) : (
-          <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
-            {filteredProducts.map((product, index) => (
-              <motion.div
-                key={product.id}
-                initial={{ opacity: 0, y: 20 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ delay: index * 0.05, duration: 0.3 }}
-                data-testid={`product-card-${product.id}`}
-                onClick={() => openProductDetail(product)}
-                className="bg-white rounded-2xl overflow-hidden border border-slate-100 shadow-sm hover:shadow-lg transition-all cursor-pointer active:scale-[0.98]"
-              >
-                <LazyImage
-                  src={product.image_url}
-                  alt={product.name}
-                  className="aspect-square"
-                />
-                <div className="p-3">
-                  <h3 className="font-medium text-slate-900 text-sm line-clamp-1">{product.name}</h3>
-                  <div className="flex items-center justify-between mt-2">
-                    <span className="font-bold text-purple-600">₹{product.price}</span>
-                    {product.stock > 0 ? (
-                      <span className="text-xs text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded-full">In Stock</span>
-                    ) : (
-                      <span className="text-xs text-red-500">Out</span>
-                    )}
-                  </div>
-                  {cart[product.id] && (
-                    <div className="mt-2 flex items-center justify-center gap-2 bg-purple-50 rounded-lg py-1">
-                      <Check className="w-4 h-4 text-purple-600" />
-                      <span className="text-sm text-purple-700 font-medium">{cart[product.id].quantity} in cart</span>
+          
+          {isLoading ? (
+            <div className="grid grid-cols-4 gap-3">
+              {[1,2,3,4,5,6,7,8].map(i => (
+                <Skeleton key={i} className="aspect-square rounded-xl" />
+              ))}
+            </div>
+          ) : categories.length === 0 ? (
+            <div className="text-center py-8 text-slate-500">No categories available</div>
+          ) : (
+            <div className="grid grid-cols-4 gap-3">
+              {categories.map((cat, index) => {
+                const Icon = getCategoryIcon(cat);
+                return (
+                  <motion.button
+                    key={cat}
+                    initial={{ opacity: 0, scale: 0.9 }}
+                    animate={{ opacity: 1, scale: 1 }}
+                    transition={{ delay: index * 0.05 }}
+                    onClick={() => setSelectedCategory(cat)}
+                    data-testid={`category-${cat.toLowerCase().replace(/\s/g, '-')}`}
+                    className="flex flex-col items-center gap-2 p-3 bg-white rounded-xl border border-slate-100 shadow-sm hover:shadow-md hover:border-purple-200 transition-all active:scale-95"
+                  >
+                    <div className="w-12 h-12 bg-purple-50 rounded-xl flex items-center justify-center">
+                      <Icon className="w-6 h-6 text-purple-600" />
                     </div>
-                  )}
-                </div>
-              </motion.div>
-            ))}
-          </div>
+                    <span className="text-xs font-medium text-slate-700 text-center line-clamp-1">{cat}</span>
+                  </motion.button>
+                );
+              })}
+            </div>
+          )}
+        </section>
+
+        {/* Top Products */}
+        {topProducts.length > 0 && (
+          <section>
+            <h2 className="text-base font-bold text-slate-800 mb-3">Top Products</h2>
+            <div className="grid grid-cols-2 gap-3">
+              {topProducts.map((product, index) => (
+                <motion.div
+                  key={product.id}
+                  initial={{ opacity: 0, y: 20 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ delay: index * 0.05 }}
+                  data-testid={`top-product-${product.id}`}
+                  className="bg-white rounded-xl overflow-hidden border border-slate-100 shadow-sm"
+                >
+                  <div 
+                    onClick={() => openProductDetail(product)}
+                    className="aspect-square cursor-pointer"
+                  >
+                    <LazyImage src={product.image_url} alt={product.name} className="w-full h-full" />
+                  </div>
+                  <div className="p-3">
+                    <h3 
+                      onClick={() => openProductDetail(product)}
+                      className="font-medium text-slate-900 text-sm line-clamp-2 cursor-pointer hover:text-purple-600 min-h-[40px]"
+                    >
+                      {product.name}
+                    </h3>
+                    <p className="text-lg font-bold text-purple-600 mt-1">₹{product.price}</p>
+                    <Button
+                      size="sm"
+                      onClick={() => addToCart(product, 1)}
+                      disabled={product.stock <= 0}
+                      className="w-full mt-2 h-8 bg-purple-600 hover:bg-purple-700 text-xs rounded-lg"
+                    >
+                      Add to Cart
+                    </Button>
+                  </div>
+                </motion.div>
+              ))}
+            </div>
+          </section>
         )}
 
-        {/* Min Order Note */}
+        {/* Minimum Order Note */}
         {minOrderValue > 0 && (
-          <div className="mt-6 p-3 bg-amber-50 rounded-xl border border-amber-100">
+          <div className="p-3 bg-amber-50 rounded-xl border border-amber-100">
             <p className="text-sm text-amber-700 text-center">
               Minimum order: <strong>₹{minOrderValue}</strong>
             </p>
           </div>
         )}
-        </div>
       </div>
 
-      {/* Product Detail Sheet */}
+      <BottomNav />
+
+      {/* Sheets and Dialogs */}
+      {renderCartSheet()}
+      {renderProductDetailSheet()}
+      {renderCheckoutDialog()}
+      {renderOrderSuccessDialog()}
+    </div>
+  );
+
+  function renderCartSheet() {
+    return (
+      <Sheet open={cartOpen} onOpenChange={setCartOpen}>
+        <SheetContent side="bottom" className="rounded-t-3xl max-h-[85vh]">
+          <SheetHeader>
+            <SheetTitle className="flex items-center gap-2">
+              <ShoppingCart className="w-5 h-5" /> Your Cart
+            </SheetTitle>
+            <SheetDescription>
+              {cartItems.length === 0 ? 'Your cart is empty' : `${cartCount} item(s)`}
+            </SheetDescription>
+          </SheetHeader>
+          
+          {cartItems.length > 0 ? (
+            <div className="mt-4 space-y-4">
+              <div className="space-y-3 max-h-[35vh] overflow-y-auto">
+                {cartItems.map((item) => (
+                  <div key={item.product.id} className="flex items-center gap-3 p-3 bg-slate-50 rounded-xl">
+                    <LazyImage
+                      src={item.product.image_url}
+                      alt={item.product.name}
+                      className="w-16 h-16 rounded-lg shrink-0"
+                    />
+                    <div className="flex-1 min-w-0">
+                      <p className="font-medium text-slate-900 text-sm truncate">{item.product.name}</p>
+                      <p className="text-purple-600 font-semibold">₹{item.product.price * item.quantity}</p>
+                    </div>
+                    <div className="flex items-center gap-1">
+                      <button
+                        onClick={() => updateQuantity(item.product.id, -1)}
+                        className="w-7 h-7 rounded-lg bg-white border flex items-center justify-center"
+                      >
+                        <Minus className="w-3 h-3" />
+                      </button>
+                      <span className="w-6 text-center font-medium text-sm">{item.quantity}</span>
+                      <button
+                        onClick={() => updateQuantity(item.product.id, 1)}
+                        className="w-7 h-7 rounded-lg bg-white border flex items-center justify-center"
+                      >
+                        <Plus className="w-3 h-3" />
+                      </button>
+                      <button
+                        onClick={() => removeFromCart(item.product.id)}
+                        className="w-7 h-7 rounded-lg bg-red-50 text-red-500 flex items-center justify-center ml-1"
+                      >
+                        <Trash2 className="w-3 h-3" />
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+              
+              <div className="border-t pt-4 space-y-2">
+                <div className="flex justify-between items-center text-sm">
+                  <span className="text-slate-600">Subtotal ({cartCount} items)</span>
+                  <span className="font-semibold">₹{cartTotal}</span>
+                </div>
+                <div className="flex justify-between items-center text-sm">
+                  <span className="text-slate-600">Shipping</span>
+                  <span className="text-emerald-600 font-medium">FREE</span>
+                </div>
+                
+                {/* Minimum Order Message */}
+                {minOrderValue > 0 && (
+                  <div className={`p-3 rounded-xl text-sm text-center ${
+                    canCheckout 
+                      ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' 
+                      : 'bg-amber-50 text-amber-700 border border-amber-200'
+                  }`}>
+                    {canCheckout ? (
+                      <>Minimum order is ₹{minOrderValue}. <strong>You are eligible for checkout.</strong></>
+                    ) : (
+                      <>Minimum Order ₹{minOrderValue}. <strong>Add ₹{amountNeeded} more to continue.</strong></>
+                    )}
+                  </div>
+                )}
+
+                <div className="flex justify-between items-center pt-2 border-t">
+                  <span className="font-semibold text-slate-800">Total</span>
+                  <span className="text-xl font-bold text-purple-600">₹{cartTotal}</span>
+                </div>
+
+                <Button
+                  data-testid="proceed-checkout-btn"
+                  onClick={handleCheckout}
+                  disabled={!canCheckout}
+                  className={`w-full h-12 rounded-xl text-base font-semibold ${
+                    canCheckout 
+                      ? 'bg-purple-600 hover:bg-purple-700' 
+                      : 'bg-slate-300 cursor-not-allowed'
+                  }`}
+                >
+                  Proceed to Checkout
+                </Button>
+              </div>
+            </div>
+          ) : (
+            <div className="py-12 text-center">
+              <ShoppingCart className="w-16 h-16 mx-auto text-slate-300 mb-4" />
+              <p className="text-slate-500">Add products to get started</p>
+            </div>
+          )}
+        </SheetContent>
+      </Sheet>
+    );
+  }
+
+  function renderProductDetailSheet() {
+    return (
       <Sheet open={detailOpen} onOpenChange={setDetailOpen}>
         <SheetContent side="bottom" className="rounded-t-3xl max-h-[85vh]">
           {selectedProduct && (
@@ -408,10 +736,10 @@ const ShopPage = () => {
                 <LazyImage
                   src={selectedProduct.image_url}
                   alt={selectedProduct.name}
-                  className="w-28 h-28 rounded-xl shrink-0"
+                  className="w-24 h-24 rounded-xl shrink-0"
                 />
                 <div className="flex-1 min-w-0">
-                  <h2 className="font-heading text-xl font-bold text-slate-900">{selectedProduct.name}</h2>
+                  <h2 className="text-lg font-bold text-slate-900">{selectedProduct.name}</h2>
                   <p className="text-2xl font-bold text-purple-600 mt-1">₹{selectedProduct.price}</p>
                   {selectedProduct.stock > 0 ? (
                     <Badge variant="secondary" className="mt-2 bg-emerald-50 text-emerald-700">
@@ -448,7 +776,7 @@ const ShopPage = () => {
                   <Button
                     data-testid="add-to-cart-detail-btn"
                     onClick={addFromDetail}
-                    className="w-full h-14 bg-purple-600 hover:bg-purple-700 text-white rounded-2xl text-lg font-semibold"
+                    className="w-full h-12 bg-purple-600 hover:bg-purple-700 text-white rounded-xl text-base font-semibold"
                   >
                     <ShoppingCart className="w-5 h-5 mr-2" />
                     Add to Cart - ₹{selectedProduct.price * detailQuantity}
@@ -459,88 +787,11 @@ const ShopPage = () => {
           )}
         </SheetContent>
       </Sheet>
+    );
+  }
 
-      {/* Cart Sheet */}
-      <Sheet open={cartOpen} onOpenChange={setCartOpen}>
-        <SheetContent side="bottom" className="rounded-t-3xl max-h-[85vh]">
-          <SheetHeader>
-            <SheetTitle className="flex items-center gap-2">
-              <ShoppingCart className="w-5 h-5" /> Your Cart
-            </SheetTitle>
-            <SheetDescription>
-              {cartItems.length === 0 ? 'Your cart is empty' : `${cartCount} item(s)`}
-            </SheetDescription>
-          </SheetHeader>
-          
-          {cartItems.length > 0 ? (
-            <div className="mt-4 space-y-4">
-              <div className="space-y-3 max-h-[40vh] overflow-y-auto">
-                {cartItems.map((item) => (
-                  <div key={item.product.id} className="flex items-center gap-3 p-3 bg-slate-50 rounded-xl">
-                    <LazyImage
-                      src={item.product.image_url}
-                      alt={item.product.name}
-                      className="w-16 h-16 rounded-lg shrink-0"
-                    />
-                    <div className="flex-1 min-w-0">
-                      <p className="font-medium text-slate-900 text-sm truncate">{item.product.name}</p>
-                      <p className="text-purple-600 font-semibold">₹{item.product.price * item.quantity}</p>
-                    </div>
-                    <div className="flex items-center gap-1">
-                      <button
-                        onClick={() => updateQuantity(item.product.id, -1)}
-                        className="w-8 h-8 rounded-full bg-white border flex items-center justify-center"
-                      >
-                        <Minus className="w-4 h-4" />
-                      </button>
-                      <span className="w-8 text-center font-medium">{item.quantity}</span>
-                      <button
-                        onClick={() => updateQuantity(item.product.id, 1)}
-                        className="w-8 h-8 rounded-full bg-white border flex items-center justify-center"
-                      >
-                        <Plus className="w-4 h-4" />
-                      </button>
-                      <button
-                        onClick={() => removeFromCart(item.product.id)}
-                        className="w-8 h-8 rounded-full bg-red-50 text-red-500 flex items-center justify-center ml-1"
-                      >
-                        <Trash2 className="w-4 h-4" />
-                      </button>
-                    </div>
-                  </div>
-                ))}
-              </div>
-              
-              <div className="border-t pt-4">
-                <div className="flex justify-between items-center mb-4">
-                  <span className="font-medium text-slate-700">Total</span>
-                  <span className="text-2xl font-bold text-purple-600">₹{cartTotal}</span>
-                </div>
-                {!canCheckout && (
-                  <p className="text-sm text-red-500 text-center mb-3">
-                    Add ₹{minOrderValue - cartTotal} more to checkout
-                  </p>
-                )}
-                <Button
-                  data-testid="checkout-btn"
-                  onClick={handleCheckout}
-                  disabled={!canCheckout}
-                  className="w-full h-14 bg-purple-600 hover:bg-purple-700 rounded-2xl text-lg font-semibold"
-                >
-                  <CreditCard className="w-5 h-5 mr-2" /> Checkout
-                </Button>
-              </div>
-            </div>
-          ) : (
-            <div className="py-12 text-center">
-              <ShoppingCart className="w-16 h-16 mx-auto text-slate-300 mb-4" />
-              <p className="text-slate-500">Add products to get started</p>
-            </div>
-          )}
-        </SheetContent>
-      </Sheet>
-
-      {/* Checkout Dialog */}
+  function renderCheckoutDialog() {
+    return (
       <Dialog open={checkoutOpen} onOpenChange={setCheckoutOpen}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
@@ -549,13 +800,27 @@ const ShopPage = () => {
           </DialogHeader>
           
           <div className="space-y-4 py-4">
-            <div className="bg-slate-50 rounded-xl p-4">
-              <div className="flex justify-between items-center">
-                <span className="text-slate-600">Order Total</span>
-                <span className="text-2xl font-bold text-purple-600">₹{cartTotal}</span>
+            {/* Order Summary */}
+            <div className="bg-slate-50 rounded-xl p-4 space-y-2">
+              <div className="flex justify-between items-center text-sm">
+                <span className="text-slate-600">Subtotal</span>
+                <span className="font-medium">{cartCount} items</span>
+              </div>
+              <div className="flex justify-between items-center text-sm">
+                <span className="text-slate-600">Amount</span>
+                <span className="font-semibold">₹{cartTotal}</span>
+              </div>
+              <div className="flex justify-between items-center text-sm">
+                <span className="text-slate-600">Shipping</span>
+                <span className="text-emerald-600 font-medium">FREE</span>
+              </div>
+              <div className="flex justify-between items-center pt-2 border-t">
+                <span className="font-semibold">Total</span>
+                <span className="text-xl font-bold text-purple-600">₹{cartTotal}</span>
               </div>
             </div>
             
+            {/* Payment Info */}
             {upiSettings.enabled && (upiSettings.qrUrl || upiSettings.id) && (
               <div className="bg-purple-50 rounded-xl p-4 space-y-3">
                 <p className="font-medium text-purple-900 text-center">Pay via UPI</p>
@@ -563,17 +828,12 @@ const ShopPage = () => {
                   <img 
                     src={upiSettings.qrUrl.startsWith('/api') ? `${process.env.REACT_APP_BACKEND_URL}${upiSettings.qrUrl}` : upiSettings.qrUrl}
                     alt="UPI QR Code"
-                    className="w-48 h-48 mx-auto bg-white p-2 rounded-lg"
+                    className="w-40 h-40 mx-auto bg-white p-2 rounded-lg"
                   />
                 )}
                 {upiSettings.id && (
                   <p className="text-center text-sm text-purple-700">
                     UPI ID: <strong>{upiSettings.id}</strong>
-                  </p>
-                )}
-                {upiSettings.number && (
-                  <p className="text-center text-sm text-purple-700">
-                    UPI Number: <strong>{upiSettings.number}</strong>
                   </p>
                 )}
               </div>
@@ -584,53 +844,67 @@ const ShopPage = () => {
             <Button
               data-testid="place-order-btn"
               onClick={handlePlaceOrder}
-              disabled={isOrdering}
+              disabled={isOrdering || !canCheckout}
               className="w-full h-12 bg-purple-600 hover:bg-purple-700"
             >
               {isOrdering ? 'Placing Order...' : 'Place Order'}
             </Button>
+            <p className="text-xs text-slate-400 text-center">🔒 Secure Checkout</p>
           </DialogFooter>
         </DialogContent>
       </Dialog>
+    );
+  }
 
-      {/* Order Success Dialog */}
+  function renderOrderSuccessDialog() {
+    return (
       <Dialog open={orderSuccess} onOpenChange={setOrderSuccess}>
         <DialogContent className="sm:max-w-md">
           <div className="text-center py-6">
             <div className="w-16 h-16 bg-emerald-100 rounded-full flex items-center justify-center mx-auto mb-4">
               <Check className="w-8 h-8 text-emerald-600" />
             </div>
-            <h2 className="text-xl font-semibold text-slate-900 mb-2">Order Placed!</h2>
-            <p className="text-slate-500 mb-4">
-              Your order has been placed. {upiSettings.enabled ? 'Please complete payment.' : ''}
+            <h2 className="text-xl font-semibold text-slate-900 mb-2">Order Placed Successfully!</h2>
+            {currentOrder && (
+              <p className="text-sm text-slate-500 mb-2">Order ID: {currentOrder.id?.slice(0, 8).toUpperCase()}</p>
+            )}
+            <p className="text-slate-500 text-sm mb-4">
+              We have received your order. You will be notified when it is confirmed.
             </p>
             
             {upiSettings.enabled && currentOrder && (
-              <div className="bg-purple-50 rounded-xl p-4 mb-4 space-y-2">
-                <p className="font-medium text-purple-900">Amount: ₹{currentOrder.total}</p>
+              <div className="bg-purple-50 rounded-xl p-4 mb-4 space-y-2 text-left">
+                <p className="font-medium text-purple-900 text-center">Amount: ₹{currentOrder.total}</p>
                 {upiSettings.qrUrl && (
                   <img 
                     src={upiSettings.qrUrl.startsWith('/api') ? `${process.env.REACT_APP_BACKEND_URL}${upiSettings.qrUrl}` : upiSettings.qrUrl}
                     alt="UPI QR Code"
-                    className="w-40 h-40 mx-auto bg-white p-2 rounded-lg"
+                    className="w-32 h-32 mx-auto bg-white p-2 rounded-lg"
                   />
                 )}
-                {upiSettings.id && <p className="text-sm">UPI: {upiSettings.id}</p>}
+                {upiSettings.id && <p className="text-sm text-center">UPI: {upiSettings.id}</p>}
               </div>
             )}
           </div>
           
           <DialogFooter className="flex-col gap-2">
+            <Button
+              onClick={() => navigate('/store/orders')}
+              className="w-full bg-purple-600 hover:bg-purple-700"
+            >
+              View Order
+            </Button>
             {upiSettings.enabled && (
               <Button
+                variant="outline"
                 onClick={markAsPaid}
-                className="w-full bg-emerald-600 hover:bg-emerald-700"
+                className="w-full"
               >
                 I Have Paid
               </Button>
             )}
             <Button
-              variant="outline"
+              variant="ghost"
               onClick={() => setOrderSuccess(false)}
               className="w-full"
             >
@@ -639,8 +913,8 @@ const ShopPage = () => {
           </DialogFooter>
         </DialogContent>
       </Dialog>
-    </div>
-  );
+    );
+  }
 };
 
 export default ShopPage;

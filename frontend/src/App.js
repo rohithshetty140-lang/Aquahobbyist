@@ -6,6 +6,7 @@ import HomePage from "@/pages/HomePage";
 import CustomerHome from "@/pages/CustomerHome";
 import CustomerProfilePage from "@/pages/CustomerProfilePage";
 import OrdersPage from "@/pages/OrdersPage";
+import OrderHistoryPage from "@/pages/OrderHistoryPage";
 import BookServicePage from "@/pages/BookServicePage";
 import AskAIPage from "@/pages/AskAIPage";
 import AddressPage from "@/pages/AddressPage";
@@ -26,6 +27,7 @@ import BusinessConfigPage from "@/pages/BusinessConfigPage";
 import StaffDashboard from "@/pages/StaffDashboard";
 import ShopDashboard from "@/pages/ShopDashboard";
 import SuperAdminDashboard from "@/pages/SuperAdminDashboard";
+import ActivityHistoryPage from "@/pages/ActivityHistoryPage";
 import "@/App.css";
 
 const ProtectedRoute = ({ children, requiredRoles = [], staffOnly = false, adminOnly = false }) => {
@@ -138,6 +140,11 @@ function AppRoutes() {
           <ShopPage />
         </ProtectedRoute>
       } />
+      <Route path="/store/orders" element={
+        <ProtectedRoute>
+          <OrderHistoryPage />
+        </ProtectedRoute>
+      } />
       <Route path="/gallery" element={
         <ProtectedRoute>
           <GalleryPage />
@@ -145,7 +152,12 @@ function AppRoutes() {
       } />
       <Route path="/orders" element={
         <ProtectedRoute>
-          <OrdersPage />
+          <OrderHistoryPage />
+        </ProtectedRoute>
+      } />
+      <Route path="/activity-history" element={
+        <ProtectedRoute>
+          <ActivityHistoryPage />
         </ProtectedRoute>
       } />
       <Route path="/profile" element={

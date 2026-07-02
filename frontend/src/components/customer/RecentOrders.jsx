@@ -81,7 +81,7 @@ const RecentOrders = () => {
         </div>
         {orders.length > 0 && (
           <button
-            onClick={() => navigate('/orders')}
+            onClick={() => navigate('/store/orders')}
             data-testid="view-all-orders"
             className="flex items-center gap-1 text-sm font-semibold text-slate-500 hover:text-slate-700"
           >

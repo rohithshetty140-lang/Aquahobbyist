@@ -28,7 +28,6 @@ import {
   Leaf,
   Zap,
   Clock,
-  ShoppingBag,
   Camera
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -202,15 +201,6 @@ const CustomerProfilePage = () => {
   };
 
   const menuItems = [
-    {
-      id: 'orders',
-      title: 'My Orders',
-      subtitle: 'Track your product orders',
-      icon: ShoppingBag,
-      iconBg: 'bg-orange-100',
-      iconColor: 'text-orange-600',
-      action: () => navigate('/orders')
-    },
     {
       id: 'addresses',
       title: 'My Addresses',
