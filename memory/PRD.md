@@ -59,6 +59,38 @@ Build a simple, clean, mobile-first application for an aquarium service business
 - **Common Header**: Role Switcher, Notification Bell, Profile, Settings (role-based)
 - **Settings Cleanup**: Social Links moved from Slots to Shop Settings
 
+### Priority 6: Customer Experience Redesign ✅ COMPLETED (July 2026)
+- **CustomerHome Redesign**:
+  - Auto-sliding gallery carousel with swipe and pause-on-touch
+  - Compact My Activities (max 3, priority-based: Running Booking > Upcoming > AMC > Delivery)
+  - Recent Orders section with "Browse Products" CTA
+  - Compact Connect With Shop (WhatsApp + Instagram in one row)
+  - AI Assistant inline section (not floating)
+  - Bottom Nav: Home, Shop, Book, Profile
+  - Logout icon in header
+- **Shop Page Redesign**:
+  - Search bar + Cart + Order History icons in header
+  - Quick access cards for Cart and Order History
+  - Shop by Category grid with icons
+  - Top Products grid
+  - Minimum order validation with dynamic message
+  - Checkout blocked when cart < minimum order value
+- **Order History** (`/store/orders`):
+  - Filters: All, Active, Delivered, Cancelled
+  - Compact order cards with tracking progress
+  - Order detail dialog with cancellation option
+- **Activity History** (`/activity-history`):
+  - Filters: All, Bookings, AMC, Deliveries, Completed, Cancelled
+  - Unified view of all customer activities
+- **Profile Page Updates**:
+  - My Orders REMOVED (Order History now in Shop)
+  - Profile card shows Shop Name + Shop ID
+  - My Tanks with photo upload to backend
+  - My Addresses, Request New Role, Help & Support, Logout
+- **Navigation Fixes**:
+  - All back buttons use navigate(-1) for proper history
+  - No duplicate My Orders buttons
+
 ---
 
 ## Frontend Architecture
@@ -70,9 +102,20 @@ Build a simple, clean, mobile-first application for an aquarium service business
 ├── components/
 │   ├── CommonHeader.jsx        # Shared header for all dashboards
 │   ├── RoleSwitcher.jsx        # Role switching dropdown
-│   └── NotificationBell.jsx    # Notifications popup
+│   ├── NotificationBell.jsx    # Notifications popup
+│   └── customer/               # Customer module components
+│       ├── BottomNav.jsx       # Home, Shop, Book, Profile
+│       ├── MyActivities.jsx    # Active activities (max 3)
+│       ├── RecentOrders.jsx    # Last 2 orders
+│       ├── ShopGalleryCarousel.jsx # Auto-sliding gallery
+│       ├── AIAssistantPill.jsx # AI section (inline)
+│       └── ConnectWithShop.jsx # WhatsApp + Instagram
 └── pages/
-    ├── HomePage.jsx            # Customer Home
+    ├── CustomerHome.jsx        # Customer Home (redesigned)
+    ├── CustomerProfilePage.jsx # Profile with tanks, addresses
+    ├── ShopPage.jsx            # Shop with categories, cart
+    ├── OrderHistoryPage.jsx    # /store/orders
+    ├── ActivityHistoryPage.jsx # /activity-history
     ├── StaffDashboard.jsx      # Employee Dashboard
     ├── ShopDashboard.jsx       # Shop Admin Dashboard
     ├── SuperAdminDashboard.jsx # Super Admin Dashboard
@@ -107,6 +150,7 @@ Build a simple, clean, mobile-first application for an aquarium service business
 
 ## Key MongoDB Collections
 - `users`: id, phone, name, roles[], associated_shop_id
+- `user_tanks`: user_id, name, size, fish, plants, filter, lights, notes, image_url (max 10 per user)
 - `bookings`: Legacy booking records with assigned_staff_id
 - `orders`: V2 unified orders (service/product/combined)
 - `product_orders`: Legacy product orders
@@ -115,7 +159,7 @@ Build a simple, clean, mobile-first application for an aquarium service business
 - `shops`: Registered shops
 - `role_requests`: Role request submissions
 - `notifications`: In-app notifications
-- `business_config`: Dynamic configuration
+- `business_config`: Dynamic configuration (min_product_order_value, etc.)
 - `settings`: type: social_links (whatsapp_number, whatsapp_link, instagram_link)
 
 ---
@@ -127,6 +171,13 @@ Build a simple, clean, mobile-first application for an aquarium service business
 - GET /api/auth/me
 - GET /api/auth/roles (returns dashboards with paths)
 - POST /api/auth/switch-role
+
+### My Tanks (Customer)
+- GET /api/auth/tanks - Get user's tanks (max 10)
+- POST /api/auth/tanks - Add tank with photo
+- PUT /api/auth/tanks/{tank_id} - Update tank
+- DELETE /api/auth/tanks/{tank_id} - Delete tank
+- GET /api/admin/user/{user_id}/tanks - Admin view of user's tanks
 
 ### Dashboard-Specific
 - GET /api/staff/assigned-bookings (Employee)
@@ -149,11 +200,18 @@ Build a simple, clean, mobile-first application for an aquarium service business
 
 ## Backlog / Future Tasks (P2+)
 
+### Phase 2 - Dashboard Redesigns (Next Priority)
+- Redesign Shop Admin Dashboard
+- Redesign Staff Dashboard
+- Redesign Super Admin Dashboard
+
 ### Enhancements
 - Notifications pagination
 - Rejected role requests cleanup
 - SuperAdminDashboard: fetch real shop count instead of hardcoded "1"
 - ShopDashboard: create dedicated /api/shop/dashboard-summary to reduce N+1 calls
+- MyActivities/ActivityHistoryPage: share API calls via react-query or shared hook
+- ShopPage: extract cart/checkout dialogs into separate components (921 lines)
 
 ### New Features
 - Multi-shop support framework
@@ -161,6 +219,8 @@ Build a simple, clean, mobile-first application for an aquarium service business
 - WhatsApp API automation
 - Advanced Analytics dashboard
 - Push notifications
+- Gallery full-screen viewer with video support
+- Gallery management with categories, expiry, priority
 
 ---
 

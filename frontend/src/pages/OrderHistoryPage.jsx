@@ -217,7 +217,7 @@ const OrderHistoryPage = () => {
                   transition={{ delay: index * 0.05 }}
                   onClick={() => openOrderDetail(order)}
                   data-testid={`order-card-${order.id}`}
-                  className="bg-white rounded-2xl p-4 shadow-sm border border-slate-100 cursor-pointer active:scale-[0.99] transition-transform"
+                  className="bg-white rounded-2xl p-4 shadow-sm border border-slate-100 cursor-pointer active:scale-[0.99] transition-transform relative"
                 >
                   {/* Order Header */}
                   <div className="flex items-start justify-between mb-3">
