@@ -104,7 +104,7 @@ const ShopPage = () => {
   const [categories, setCategories] = useState([]);
   const [selectedCategory, setSelectedCategory] = useState(null);
   const [searchQuery, setSearchQuery] = useState('');
-  const [minOrderValue, setMinOrderValue] = useState(500);
+  const [minOrderValue, setMinOrderValue] = useState(0);
   const [upiSettings, setUpiSettings] = useState({});
   
   // Product detail
@@ -143,7 +143,8 @@ const ShopPage = () => {
   const fetchConfig = async () => {
     try {
       const response = await axios.get(`${API}/config/public`);
-      const minOrder = response.data.min_product_order_value || 500;
+      // Use 0 as default if not set (no minimum order requirement)
+      const minOrder = response.data.min_product_order_value ?? 0;
       setMinOrderValue(minOrder);
       setUpiSettings({
         enabled: response.data.upi_enabled,
@@ -153,6 +154,7 @@ const ShopPage = () => {
       });
     } catch (error) {
       console.error('Error fetching config:', error);
+      setMinOrderValue(0); // Default to no minimum on error
     }
   };
 
@@ -620,47 +622,50 @@ const ShopPage = () => {
   function renderCartSheet() {
     return (
       <Sheet open={cartOpen} onOpenChange={setCartOpen}>
-        <SheetContent side="bottom" className="rounded-t-3xl max-h-[85vh]">
-          <SheetHeader>
-            <SheetTitle className="flex items-center gap-2">
-              <ShoppingCart className="w-5 h-5" /> Your Cart
-            </SheetTitle>
-            <SheetDescription>
-              {cartItems.length === 0 ? 'Your cart is empty' : `${cartCount} item(s)`}
-            </SheetDescription>
-          </SheetHeader>
+        <SheetContent side="bottom" className="rounded-t-3xl max-h-[80vh] p-0">
+          {/* Header */}
+          <div className="sticky top-0 bg-white px-4 pt-4 pb-3 border-b border-slate-100">
+            <div className="w-10 h-1 bg-slate-200 rounded-full mx-auto mb-3" />
+            <div className="flex items-center justify-between">
+              <h2 className="text-base font-bold text-slate-900 flex items-center gap-2">
+                <ShoppingCart className="w-5 h-5" /> Cart
+              </h2>
+              <span className="text-sm text-slate-500">{cartCount} item(s)</span>
+            </div>
+          </div>
           
           {cartItems.length > 0 ? (
-            <div className="mt-4 space-y-4">
-              <div className="space-y-3 max-h-[35vh] overflow-y-auto">
+            <div className="flex flex-col h-full">
+              {/* Cart Items - Scrollable */}
+              <div className="flex-1 overflow-y-auto px-4 py-3 space-y-2" style={{ maxHeight: '35vh' }}>
                 {cartItems.map((item) => (
-                  <div key={item.product.id} className="flex items-center gap-3 p-3 bg-slate-50 rounded-xl">
+                  <div key={item.product.id} className="flex items-center gap-2 p-2 bg-slate-50 rounded-xl">
                     <LazyImage
                       src={item.product.image_url}
                       alt={item.product.name}
-                      className="w-16 h-16 rounded-lg shrink-0"
+                      className="w-12 h-12 rounded-lg shrink-0"
                     />
                     <div className="flex-1 min-w-0">
-                      <p className="font-medium text-slate-900 text-sm truncate">{item.product.name}</p>
-                      <p className="text-purple-600 font-semibold">₹{item.product.price * item.quantity}</p>
+                      <p className="font-medium text-slate-900 text-xs line-clamp-1">{item.product.name}</p>
+                      <p className="text-purple-600 font-bold text-sm">₹{item.product.price * item.quantity}</p>
                     </div>
-                    <div className="flex items-center gap-1">
+                    <div className="flex items-center gap-1 shrink-0">
                       <button
                         onClick={() => updateQuantity(item.product.id, -1)}
-                        className="w-7 h-7 rounded-lg bg-white border flex items-center justify-center"
+                        className="w-6 h-6 rounded bg-white border flex items-center justify-center"
                       >
                         <Minus className="w-3 h-3" />
                       </button>
-                      <span className="w-6 text-center font-medium text-sm">{item.quantity}</span>
+                      <span className="w-5 text-center font-medium text-xs">{item.quantity}</span>
                       <button
                         onClick={() => updateQuantity(item.product.id, 1)}
-                        className="w-7 h-7 rounded-lg bg-white border flex items-center justify-center"
+                        className="w-6 h-6 rounded bg-white border flex items-center justify-center"
                       >
                         <Plus className="w-3 h-3" />
                       </button>
                       <button
                         onClick={() => removeFromCart(item.product.id)}
-                        className="w-7 h-7 rounded-lg bg-red-50 text-red-500 flex items-center justify-center ml-1"
+                        className="w-6 h-6 rounded bg-red-50 text-red-500 flex items-center justify-center ml-1"
                       >
                         <Trash2 className="w-3 h-3" />
                       </button>
@@ -669,54 +674,54 @@ const ShopPage = () => {
                 ))}
               </div>
               
-              <div className="border-t pt-4 space-y-2">
+              {/* Footer - Fixed at bottom */}
+              <div className="bg-white border-t border-slate-100 px-4 py-3 space-y-2">
+                {/* Summary */}
                 <div className="flex justify-between items-center text-sm">
-                  <span className="text-slate-600">Subtotal ({cartCount} items)</span>
+                  <span className="text-slate-500">Subtotal ({cartCount} items)</span>
                   <span className="font-semibold">₹{cartTotal}</span>
-                </div>
-                <div className="flex justify-between items-center text-sm">
-                  <span className="text-slate-600">Shipping</span>
-                  <span className="text-emerald-600 font-medium">FREE</span>
                 </div>
                 
                 {/* Minimum Order Message */}
                 {minOrderValue > 0 && (
-                  <div className={`p-3 rounded-xl text-sm text-center ${
+                  <div className={`p-2 rounded-lg text-xs text-center ${
                     canCheckout 
-                      ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' 
-                      : 'bg-amber-50 text-amber-700 border border-amber-200'
+                      ? 'bg-emerald-50 text-emerald-700' 
+                      : 'bg-amber-50 text-amber-700'
                   }`}>
                     {canCheckout ? (
-                      <>Minimum order is ₹{minOrderValue}. <strong>You are eligible for checkout.</strong></>
+                      <>✓ Minimum ₹{minOrderValue} met</>
                     ) : (
-                      <>Minimum Order ₹{minOrderValue}. <strong>Add ₹{amountNeeded} more to continue.</strong></>
+                      <>Minimum ₹{minOrderValue} • Add ₹{amountNeeded} more</>
                     )}
                   </div>
                 )}
 
-                <div className="flex justify-between items-center pt-2 border-t">
-                  <span className="font-semibold text-slate-800">Total</span>
-                  <span className="text-xl font-bold text-purple-600">₹{cartTotal}</span>
+                {/* Total & Checkout */}
+                <div className="flex items-center justify-between pt-2 border-t border-slate-100">
+                  <div>
+                    <p className="text-xs text-slate-400">Total</p>
+                    <p className="text-xl font-bold text-purple-600">₹{cartTotal}</p>
+                  </div>
+                  <Button
+                    data-testid="proceed-checkout-btn"
+                    onClick={handleCheckout}
+                    disabled={!canCheckout}
+                    className={`h-11 px-6 rounded-xl font-semibold ${
+                      canCheckout 
+                        ? 'bg-purple-600 hover:bg-purple-700' 
+                        : 'bg-slate-300 cursor-not-allowed'
+                    }`}
+                  >
+                    Checkout
+                  </Button>
                 </div>
-
-                <Button
-                  data-testid="proceed-checkout-btn"
-                  onClick={handleCheckout}
-                  disabled={!canCheckout}
-                  className={`w-full h-12 rounded-xl text-base font-semibold ${
-                    canCheckout 
-                      ? 'bg-purple-600 hover:bg-purple-700' 
-                      : 'bg-slate-300 cursor-not-allowed'
-                  }`}
-                >
-                  Proceed to Checkout
-                </Button>
               </div>
             </div>
           ) : (
-            <div className="py-12 text-center">
-              <ShoppingCart className="w-16 h-16 mx-auto text-slate-300 mb-4" />
-              <p className="text-slate-500">Add products to get started</p>
+            <div className="py-12 text-center px-4">
+              <ShoppingCart className="w-12 h-12 mx-auto text-slate-300 mb-3" />
+              <p className="text-slate-500 text-sm">Your cart is empty</p>
             </div>
           )}
         </SheetContent>

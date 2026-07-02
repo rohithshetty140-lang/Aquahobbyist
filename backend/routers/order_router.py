@@ -243,6 +243,43 @@ async def update_order_status(order_id: str, status: str, current_user: dict = D
     return result
 
 
+@router.patch("/orders/{order_id}/cancel")
+async def customer_cancel_order(order_id: str, current_user: dict = Depends(get_current_user)):
+    """Customer requests order cancellation (only for pending/confirmed orders)."""
+    order = await db.product_orders.find_one({"id": order_id})
+    if not order:
+        raise HTTPException(status_code=404, detail="Order not found")
+    
+    # Verify the order belongs to this user
+    if order.get("user_id") != current_user["user_id"]:
+        raise HTTPException(status_code=403, detail="Not authorized to cancel this order")
+    
+    # Only allow cancellation for pending/confirmed orders
+    if order["status"] not in ["pending", "confirmed"]:
+        raise HTTPException(status_code=400, detail="Cannot cancel order in current status")
+    
+    # Restore inventory
+    for item in order.get("items", []):
+        await db.products.update_one(
+            {"id": item["product_id"]},
+            {"$inc": {"stock": item["quantity"]}}
+        )
+    
+    result = await db.product_orders.find_one_and_update(
+        {"id": order_id},
+        {"$set": {
+            "status": "cancelled",
+            "cancellation_reason": "Customer requested cancellation",
+            "cancelled_at": datetime.now(timezone.utc).isoformat(),
+            "updated_at": datetime.now(timezone.utc).isoformat()
+        }},
+        return_document=True
+    )
+    result.pop("_id", None)
+    return result
+
+
+
 # ============== V2 UNIFIED ORDER ENGINE ==============
 @router.post("/v2/orders")
 async def create_v2_order(order_data: dict, current_user: dict = Depends(get_current_user)):

@@ -96,13 +96,28 @@ async def get_business_config():
 async def get_public_config():
     """Get public configuration (no auth required)."""
     config = await get_business_config()
+    
+    # Also get app config for min order value
+    app_config = await db.settings.find_one({"type": "app_config"}, {"_id": 0})
+    min_order = 0  # Default to 0 (no minimum)
+    if app_config:
+        min_order = app_config.get("min_product_order_value", 0)
+    
+    # Get UPI settings
+    upi_settings = await db.settings.find_one({"type": "upi_settings"}, {"_id": 0})
+    
     return {
         "tank_sizes": config.get("tank_sizes", []),
         "time_slots": config.get("time_slots", []),
         "working_days": config.get("working_days", {}),
         "payment_methods": config.get("payment_methods", []),
         "product_categories": config.get("product_categories", []),
-        "business_info": config.get("business_info", {})
+        "business_info": config.get("business_info", {}),
+        "min_product_order_value": min_order,
+        "upi_enabled": upi_settings.get("upi_enabled", False) if upi_settings else False,
+        "upi_id": upi_settings.get("upi_id", "") if upi_settings else "",
+        "upi_number": upi_settings.get("upi_number", "") if upi_settings else "",
+        "upi_qr_url": upi_settings.get("upi_qr_url", "") if upi_settings else ""
     }
 
 
