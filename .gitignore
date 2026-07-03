@@ -110,3 +110,8 @@ frontend/node_modules/.cache/default-development/6.pack
 frontend/node_modules/.cache/default-development/24.pack
 frontend/node_modules/.cache/default-development/16.pack
 frontend/node_modules/.cache/default-development/25.pack
+.env
+.env.*
+credentials.json
+*.key
+.credentials
