@@ -1,0 +1,353 @@
+
+================================================================================
+PAGE 21
+================================================================================
+ 
+Keep these records structured so they can later be used for salary and incentive calculations. 
+7. Staff Permission Boundary 
+Staff must not have access to: 
+●​ Shop settings 
+●​ Shop timezone 
+●​ Pricing 
+●​ Products management 
+●​ AMC plan management 
+●​ Staff management 
+●​ Customer management 
+●​ Business settings 
+●​ Other staff records 
+●​ Unassigned customer/tank information 
+Staff module should remain focused on: 
+Check In → See Work → Complete Work → Update Status → Check Out 
+8. Core Principle 
+The Staff application should answer one simple question: 
+"What do I need to do today?" 
+Avoid unnecessary screens, reports, customer information, settings, or administrative features. 
+ 
+ 
+ 
+Staff Attendance 
+Each Staff can 
+●​ Check In 
+●​ Check Out 
+Shop Owner should be able to monitor 
+●​ Present 
+ 
+
+
+================================================================================
+PAGE 22
+================================================================================
+ 
+●​ Absent 
+●​ Half Day 
+●​ Full Day 
+●​ Late Check In 
+●​ Attendance History 
+Daily Productivity 
+●​ Total Tasks Completed 
+●​ Services Completed 
+●​ AMC Visits 
+●​ Orders Delivered 
+This information will be used for attendance tracking and salary calculation. 
+ 
+SHOP OWNER MODULE 
+Bottom Navigation 
+Dashboard → business overview 
+Customers → customer master + customer workspace 
+Shop → products, categories, gallery, product requests 
+Business → shop configuration, AMC, staff, payments, social, etc. 
+Tasks → assignment + today's work + status 
+Profile → owner profile + shop information + logout  
+ 
+One important point 
+We should remove the old Work Assignment Center logic completely and rebuild Tasks as 
+the new single task-management area. 
+Before we write the individual sections, I would freeze this navigation first. Then we can go: 
+1. Dashboard → 2. Customers → 3. Shop → 4. Business → 5. Tasks → 6. Profile 
+ 
+
+
+================================================================================
+PAGE 23
+================================================================================
+ 
+This will keep the entire architecture systematic and prevent the old/duplicate logic from coming 
+back. 
+ 
+ 
+1. Dashboard 
+Period Filter 
+●​ Today 
+●​ Week 
+●​ Month 
+●​ Quarter 
+●​ Year 
+●​ Custom Date Range 
+Summary Cards 
+●​ Tasks → Tasks in selected period 
+●​ Pending → Pending tasks in selected period 
+●​ Completed → Completed tasks in selected period 
+●​ Customers → Customers active/added in selected period 
+●​ Orders → Orders in selected period 
+●​ Bookings → Bookings in selected period 
+●​ AMC → AMC activity in selected period 
+●​ Revenue → Revenue in selected period 
+Separate Card 
+●​ Today's Tasks → Always shows today's tasks, regardless of selected period. 
+Data Source 
+Shop → Customers + Tasks + Orders + Bookings + AMC + Payments 
+Dashboard calculations must use the selected date range. Do not load all 
+historical records into the dashboard by default. 
+ 
+Important Rule 
+ 
+
+
+================================================================================
+PAGE 24
+================================================================================
+ 
+All Dashboard data must be Shop-specific and calculated from actual transaction records. 
+Active Shop → Dashboard 
+No data from other shops should appear. 
+I would keep these cards for now and not add unnecessary charts or metrics until we define 
+what the Shop Owner actually needs to act on. 
+ 
+ 
+2.Customer 
+ Work Table Columns 
+●​ Assign 
+●​ Task 
+●​ Due 
+●​ Customer 
+●​ Tank 
+●​ Service / AMC 
+●​ Order 
+●​ Status 
+●​ Notes 
+Data Source: Bookings + Services + AMC + Orders + Task Assignment 
+Rules 
+●​ Manual assignment only. 
+●​ Each Task has one Primary Assigned Staff. Multiple Staff are supported across different 
+Tasks. 
+●​ Task Number determines execution priority. 
+●​ Staff can update task status. 
+●​ Shop Owner can reassign tasks. 
+●​ Remove all previous Work Assignment Center logic. 
+Customer Workspace 
+When Shop Owner opens a Customer: 
+Display 
+ 
+
+
+================================================================================
+PAGE 25
+================================================================================
+ 
+●​ Customer Name 
+●​ Selected Tank 
+●​ Tank Photo 
+●​ Tank Size 
+●​ Tank Type (Optional) 
+●​ Livestock (Optional) 
+●​ Customer Note 
+●​ Shop Note 
+Data Source: Customer → My Tanks → Tank linked to the relevant task/transaction. 
+Rules 
+●​ Show only the relevant/selected Tank when accessed from a task. 
+●​ Customer Note → Customer manages; Shop Owner can view only. 
+●​ Shop Note → Shop Owner manages; Customer can view only. 
+●​ Do not display: 
+○​ Service History 
+○​ AMC History 
+○​ Timeline 
+○​ Analytics 
+○​ Unnecessary customer information 
+Purpose: Shop Owner and Staff only need to know which customer, which tank, and what 
+work needs to be done. 
+ 
+ 
+3.SHOP 
+Purpose: Manage all customer-facing shop content and products. 
+Products 
+Shop Owner can: 
+●​ Add Product 
+●​ Edit Product 
+●​ Delete Product 
+●​ Enable / Disable Product 
+ 
+
+
+================================================================================
+PAGE 26
+================================================================================
+ 
+Product Details: 
+●​ Product Name 
+●​ Product Photo 
+●​ Category 
+●​ Price 
+●​ Description (Optional) 
+Data Source: Shop Owner → Shop → Products​
+ Display: Customer → Shop 
+Categories 
+Shop Owner can: 
+●​ Add Category 
+●​ Edit Category 
+●​ Delete Category 
+●​ Enable / Disable Category 
+Data Source: Shop Owner → Shop → Categories​
+ Display: Customer → Shop 
+## Products & Inventory 
+ 
+Shop Owner can manage: 
+ 
+- Products 
+- Product Categories 
+- Product Name 
+- Product Photo 
+- Description 
+- Price 
+- Stock / Availability 
+- Active / Inactive 
+ 
+
+
+================================================================================
+PAGE 27
+================================================================================
+ 
+ 
+Inventory Rules 
+ 
+- Shop Owner can update product stock/availability. 
+- Customer can purchase only products currently available for ordering. 
+- Out-of-stock products must not be orderable. 
+- Product stock must be validated server-side during checkout. 
+- Successful orders must reduce available stock correctly. 
+- Cancelled orders must restore stock where applicable according to the order workflow. 
+- Product deletion should not be used where historical orders depend on the product; use Active 
+/ Inactive instead. 
+- Historical orders must retain the product name, price and relevant transaction information at 
+the time of purchase. 
+ 
+IMPORTANT: 
+Inventory belongs to the Shop and must always be isolated using the Shop ID. 
+ 
+Gallery 
+Shop Owner can: 
+●​ Upload Image 
+●​ Add Optional Caption 
+●​ Delete Image 
+●​ Enable / Disable Image 
+●​ Set Display Order 
+Data Source: Shop Owner → Shop → Gallery​
+ Display: Customer → Home → Auto-Sliding Gallery 
+Product Requests 
+ 
+
+
+================================================================================
+PAGE 28
+================================================================================
+ 
+Source: Customer → Shop → Product Request 
+Shop Owner sees: 
+●​ Customer Name 
+●​ Item Name 
+●​ Photo (if provided) 
+●​ Notes 
+●​ Request Date 
+●​ Status 
+Status: 
+●​ Requested → Customer 
+●​ Confirmed → Shop Owner 
+●​ Arrived → Shop Owner 
+●​ Cancelled → Customer or Shop Owner, according to cancellation rules 
+ 
+4.BUSINESS SETTINGS 
+1.Shop Information → Business identity & contact details 
+2.Services → Services, booking pricing and service configuration 
+3.AMC Plans → AMC creation and management 
+4.Staff Management → Staff, attendance & productivity 
+5.Business Operations → Working days, timings, slots, reschedule/cancellation rules 
+6.Payments → UPI/Razorpay, COD and payment configuration 
+7.Social Links → WhatsApp / Instagram 
+8.Customer Export → Customer master export 
+9. AI Services → View AI availability & usage (Super Admin controlled) 
+​
+ Business Settings is the Shop Owner's control centre for shop operations. Every setting must 
+be shop-specific, have one source of truth, and directly affect the relevant Customer, Staff, 
+Task, Booking, AMC, Order and Dashboard modules. 
+1. SHOP INFORMATION 
+Shop Owner can view/manage 
+●​ Shop Name 
+●​ Shop Logo 
+●​ Address 
+ 
+
+
+================================================================================
+PAGE 29
+================================================================================
+ 
+●​ Contact Details 
+●​ GST (Optional) 
+●​ Shop Timings 
+Source 
+Shop Owner → Business → Shop Information 
+Used By 
+●​ Customer 
+●​ Staff 
+●​ Shop Owner 
+●​ Orders / Bookings / Notifications 
+Business Time Zone is NOT editable here. 
+It is assigned and frozen by Super Admin. 
+ 
+2. SERVICES 
+Services are managed separately from Products. 
+Add / Edit Service 
+Shop Owner can configure: 
+●​ Category: Setup / Maintenance 
+●​ Service Name 
+●​ Description 
+●​ Tank Size: Text 
+●​ Unit: Litre / Gallon 
+●​ Price 
+●​ Active / Inactive 
+Service Management 
+●​ Add Service 
+●​ Edit Service 
+●​ Active / Inactive 
+ 
+
+
+================================================================================
+PAGE 30
+================================================================================
+ 
+No Delete option is required. 
+Use Inactive when a Shop no longer offers a Service. 
+Rules 
+Active Service​
+ → Available for new Customer bookings. 
+Inactive Service​
+ → Not available for new bookings. 
+Existing/historical bookings must continue to display the original Service information even if the 
+Service becomes inactive. 
+Source 
+Shop Owner → Business → Services 
+Display 
+Customer → Book → Services 
+Every Booking must be linked to one selected Customer Tank. 
+EXTRA CHARGES 
+Shop Owner can configure optional extra charges: 
+●​ Charge Name 
+●​ Amount 
+●​ Active / Inactive 
+Extra Charges can be associated with applicable Services. 
+No unnecessary deletion logic. 
+ 
+3. AMC PLANS 
+Shop Owner can: 
+ 

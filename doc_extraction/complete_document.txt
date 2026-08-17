@@ -1,0 +1,2287 @@
+
+================================================================================
+PAGE 1
+================================================================================
+Tab 1 
+
+
+================================================================================
+PAGE 2
+================================================================================
+ 
+Do not treat this document only as a UI/design specification. Before implementation, convert 
+these requirements into a proper scalable backend architecture, database schema, 
+relationships, indexes, API/service layer, authorization model and background-job architecture. 
+The application must remain fast as it grows to 5,000+ shops, lakhs of customers and millions of 
+orders/transactions. Avoid storing duplicated information or creating architecture that requires 
+rewriting the core system when new shops, roles, AI features, payment providers, subscription 
+plans or modules are introduced.. 
+ARCHITECTURE & DEVELOPMENT 
+REQUIREMENTS  
+This section should sit after all Customer, Staff, Shop Owner and Super Admin module 
+requirements. 
+It should contain the technical rules that Emergent must follow while developing the app: 
+Multi-tenant architecture — every record must belong to the correct Shop. 
+User → Role → Shop relationship — support multiple shops/roles without mixing data. 
+One customer → multiple tanks. 
+Booking/Service/AMC → one selected tank only. 
+Proper relational database structure; avoid duplicated data. 
+Server-side timestamps; Shop timezone fixed by Super Admin. 
+Backend authorization for Customer/Staff/Shop Owner/Super Admin. 
+Shop-level data isolation. 
+Indexed database fields for high-volume searches. 
+Pagination/lazy loading for large lists. 
+Date/week/month/quarter/year filtering. 
+Avoid loading entire historical datasets into the UI. 
+Separate transactional data from analytics/summary calculations where appropriate. 
+Payment status must be verified server-side. 
+ 
+
+
+================================================================================
+PAGE 3
+================================================================================
+ 
+Razorpay integration must be shop-specific and future-ready. 
+AI must use feature flags + shop-level entitlement + usage limits controlled by Super Admin. 
+AI usage must be tracked per Shop/User/Feature/period. 
+Notifications should be event-driven. 
+Status values should remain standardized at frontend level. 
+Audit logs for critical Super Admin actions. 
+Soft delete / Active-Inactive wherever historical data must be preserved. 
+Do not permanently delete important transactional records. 
+Background jobs for reminders, auto check-out, notifications, analytics aggregation, etc. 
+Failed background jobs/integrations must be trackable. 
+API/database queries must be optimized for large datasets. 
+File/image storage should use proper object/file storage rather than database blobs. 
+Gallery images should be optimized/compressed and loaded efficiently. 
+Search should use indexed fields. 
+Customer, Tank, Booking, Service, AMC, Order and Payment should have proper unique IDs. 
+Maintain created/updated timestamps and relevant actor IDs. 
+Maintain Shop ID on all shop-specific transactional records. 
+Prevent cross-shop data leakage at backend level. 
+Role permissions must be enforced server-side, not just through UI. 
+Customer/Staff/Shop Owner screens should load only required fields. 
+Avoid unnecessary Customer Workspace data. 
+Reporting should support large historical datasets without slowing operational screens. 
+Super Admin analytics should use scalable aggregation/query architecture. 
+System should be designed for 5,000+ shops, lakhs of customers and millions of 
+transactions/orders.All critical database operations must use appropriate database 
+ 
+
+
+================================================================================
+PAGE 4
+================================================================================
+ 
+transactions/atomic operations and concurrency controls to prevent duplicate records, double 
+booking, overselling and race conditions. 
+Architecture should allow new modules/features to be added without restructuring existing core 
+data. 
+Do not hard-code subscription limits, AI limits, payment features or future feature availability into 
+the application. These must be configurable through Super Admin wherever applicable. 
+ 
+AQUAWORLD NATURE GALLERY V2.0 
+IMPLEMENTATION CHANGE REQUEST 
+(ARCHITECTURE FREEZE – VERSION 1.0) 
+Objective 
+The application architecture has now been finalized and approved. 
+Your responsibility is to implement the approved architecture, not redesign the application. 
+Before making any changes: 
+●​ Remove obsolete screens. 
+●​ Remove duplicate components. 
+●​ Remove unused business logic. 
+●​ Remove broken navigation. 
+●​ Reuse existing components wherever possible. 
+●​ Maintain a single source of truth. 
+Do not introduce new features unless explicitly requested. 
+If you identify an improvement, implement the approved design first and provide your 
+suggestion separately. 
+ 
+CORE PRODUCT PRINCIPLES (FROZEN) 
+ 
+
+
+================================================================================
+PAGE 5
+================================================================================
+ 
+The following principles are mandatory throughout the application. 
+●​ Customer-first architecture. 
+●​ One Customer = One Workspace. 
+●​ One Customer → Multiple Tanks. 
+●​ Every Booking, Service and AMC belongs to one selected Tank. 
+●​ Manual task assignment. 
+●​ Multiple staff assignment supported. 
+●​ Mobile-first. 
+●​ Simple interface. 
+●​ Progressive Disclosure. 
+●​ Minimal clicks. 
+●​ Use standardized status terminology wherever the workflow is applicable. Different 
+transaction types may have their own required status flow. Do not create unnecessary 
+statuses or different names for the same meaning. 
+●​ No duplicate screens. 
+●​ No unnecessary information. 
+●​ Future AI Ready. 
+ 
+STATUS LANGUAGE 
+Booking = Service Booking. 
+A Booking is always for a Shop Owner configured Service. 
+Use the term Booking throughout the UI 
+Customer has 4 core transaction types 
+1.​ Booking 
+○​ Setup Service 
+○​ Maintenance Service 
+○​ Any other service configured by the Shop Owner 
+2.​ AMC 
+○​ AMC plan 
+○​ Individual AMC visits 
+3.​ Order 
+○​ Products purchased from the Shop 
+4.​ Product Request 
+○​ Customer requests a product/item that is not currently available 
+So Booking = Service Booking. We should simply call it Booking everywhere 
+Operational Status — Booking & AMC 
+ 
+
+
+================================================================================
+PAGE 6
+================================================================================
+ 
+Requested → Confirmed → Assigned → In Progress → Done 
+Optional:​
+ Cancelled / Rescheduled 
+Order Status 
+Use the simple order flow appropriate to orders. 
+Product Request Status 
+Requested → Confirmed → Arrived 
+Optional:​
+ Cancelled 
+This is actually cleaner than forcing one status vocabulary onto fundamentally different 
+workflows. 
+ 
+CONNECTED SHOPS – ARCHITECTURE 
+●​ Location: Customer → Profile → Connected Shops 
+●​ Customer can connect to multiple shops. 
+●​ Connect using: 
+○​ Shop Name search 
+○​ Shop Code 
+●​ Show: Shop Name, Logo, Location. 
+●​ Customer can Favourite connected shops. 
+●​ Customer can disconnect a shop, subject to business rules. 
+Active Shop 
+●​ Only one Active Shop at a time. 
+●​ If only one shop is connected → automatically set as Active. 
+●​ If multiple shops are connected → use the last Active Shop on next login. 
+●​ New shop connections are managed from Profile → Connected Shops. 
+●​ Daily shop switching is available from the Home → Active Shop Switcher. 
+●​ Switching Active Shop updates all shop-specific content: 
+○​ Products 
+○​ Bookings 
+○​ AMC 
+○​ Orders 
+ 
+
+
+================================================================================
+PAGE 7
+================================================================================
+ 
+○​ Activities 
+○​ AI availability 
+○​ Social Links 
+Multi-Shop + Multi-Role 
+The system must support: 
+One User → Multiple Shops → Different Roles 
+Example: 
+●​ Shop A → Customer 
+●​ Shop B → Customer 
+●​ Shop C → Staff 
+The system must maintain separately: 
+User + Shop + Role + Active Shop 
+Permissions, data and interface must always be based on the Active Shop + current Role. 
+Mandatory Rule 
+Never assume one User = one Shop = one Role. 
+The architecture must support multiple shops and multiple roles per user without creating 
+duplicate user accounts. 
+ 
+ Customer → Multiple Tanks 
+Allow one customer to manage multiple tanks while ensuring every Booking, Service and AMC 
+is connected to exactly one specific tank 
+A customer can add multiple tanks under: 
+Profile → My Tanks 
+Example: 
+●​ Living Room Tank 
+●​ Bedroom Tank 
+●​ Office Tank 
+ 
+
+
+================================================================================
+PAGE 8
+================================================================================
+ 
+No duplicate customer profile is created. 
+2. Tank Information 
+Keep My Tanks simple. 
+Required: 
+●​ Tank Name 
+●​ Tank Photo 
+Optional: 
+●​ Tank Size 
+●​ Tank Type 
+●​ Livestock 
+3. Tank Notes 
+Each tank has two independent notes: 
+Customer Note 
+●​ Customer can create/edit. 
+●​ Shop Owner and Staff can view. 
+●​ Shop Owner and Staff cannot edit/delete. 
+Shop Note 
+●​ Shop Owner can create/edit/delete. 
+●​ Customer and Assigned Staff can view. 
+●​ Customer and Staff cannot edit/delete. 
+Notes belong to the specific Tank, not to the general Customer. 
+4. One Transaction = One Tank 
+Every: 
+●​ Booking 
+●​ Service 
+●​ AMC 
+●​ Applicable Order 
+must be linked to exactly ONE selected Tank. 
+ 
+
+
+================================================================================
+PAGE 9
+================================================================================
+ 
+Multi-tank selection is not allowed. 
+If a customer needs service for two tanks, two separate transactions must be created. 
+5. Transaction Flow 
+My Tanks → Select ONE Tank → Booking / Service / AMC 
+If the customer has no tank configured, prompt: 
+“Please add your tank first.” 
+6. Staff & Shop Owner 
+When viewing a task, show only the specific tank linked to that task: 
+●​ Tank Photo 
+●​ Tank Name 
+●​ Tank Size 
+●​ Tank Type (if available) 
+●​ Livestock (if available) 
+●​ Customer Note 
+●​ Shop Note 
+Do not show unnecessary tank history, timeline, analytics or other tank information. 
+7. Source of Truth 
+Customer → Tank → Booking / Service / AMC / applicable Order 
+Tank information must not be duplicated inside transactions. 
+Use the Tank ID as the permanent reference. 
+FROZEN RULE 
+One customer can have multiple tanks, but every individual Booking, Service, 
+AMC and applicable Order belongs to exactly ONE selected tank. Customer 
+Note and Shop Note belong to that specific tank. 
+The objective is to allow a customer to maintain multiple tanks while ensuring that every 
+Booking, Service and AMC is associated with exactly ONE tank.  
+ 
+
+
+================================================================================
+PAGE 10
+================================================================================
+ 
+CUSTOMER NOTES 
+Maintain two completely independent notes. 
+Customer Note 
+Editable only by Customer. 
+Visible to: 
+●​ Customer 
+●​ Shop Owner 
+●​ Assigned Staff 
+Shop cannot edit or delete. 
+Example 
+"Please visit after 11 AM." 
+ 
+Shop Note 
+Editable only by Shop Owner. 
+Visible to 
+●​ Shop Owner 
+●​ Assigned Staff 
+●​ Customer (Read Only) 
+Customer cannot edit or delete. 
+Example 
+"Left pipe at customer house." 
+Do not merge these notes. 
+ 
+# AUTHENTICATION & SECURITY 
+ 
+ 
+
+
+================================================================================
+PAGE 11
+================================================================================
+ 
+Authentication must be common and secure across Customer, Staff, Shop Owner and Super 
+Admin. 
+ 
+Login Flow 
+ 
+- Registered Mobile Number 
+- OTP verification when required 
+- Create 4-digit PIN 
+- Optional Fingerprint / Face ID for supported devices 
+- Secure session management 
+ 
+Security Rules 
+ 
+- New device/login → OTP verification required. 
+- Forgot PIN → OTP verification → create new PIN. 
+- Biometric is only a convenience layer; secure authentication must remain available through 
+PIN/OTP. 
+- Server must control authentication, session expiry and timestamps. 
+- Mobile/device time must never be trusted for official transactions or attendance. 
+- Role and Shop access must always be validated server-side. 
+- A user may have multiple roles and/or multiple connected Shops; access must be determined 
+by User + Role + Shop relationship. 
+- Customer, Staff and Shop Owner must never access another Shop's data. 
+- Super Admin has platform-level access according to Super Admin permissions. 
+- Logout must invalidate the active session securely. 
+- Support secure session/device management and the ability to revoke a trusted device/session. 
+ 
+
+
+================================================================================
+PAGE 12
+================================================================================
+ 
+ 
+Authentication must work consistently across supported Mobile, Tablet and Web interfaces. 
+ 
+IMPORTANT: 
+Authentication and authorization must be enforced at the backend/API/database level. Hiding 
+options in the frontend is not sufficient security. 
+ 
+CUSTOMER MODULE 
+Bottom Navigation 
+●​ Home 
+●​ Shop 
+●​ Book 
+●​ Profile 
+ 
+1.Home 
+Display 
+●​ Auto Sliding Gallery - (Gallery images must come from the Shop Owner Gallery 
+configuration) 
+●​ My Activities 
+●​ Recent Orders 
+●​ AI Assistant -(Controlled by Super Admin → AI Management. Super Admin controls AI 
+entitlement, feature availability and usage limits. Shop Owner can view AI 
+availability/usage under Business → AI Services. Shop Owner cannot control AI 
+limits.Customer can use AI only when AI is enabled for the active shop and the 
+applicable limit is available.) 
+●​ Connect with Shop -(Controlled by Shop Owner → Business → Social) 
+○​ WhatsApp 
+○​ Instagram  
+(Home should always display the content of the currently selected/active shop: Active Shop 
+→ Shop Gallery / Activities / Orders / AI / Social LinksThis prevents one shop's gallery, AI 
+entitlement, orders or WhatsApp link from appearing under another shop.) 
+ 
+
+
+================================================================================
+PAGE 13
+================================================================================
+ 
+ 
+ 
+2.Shop 
+Display (based on products listed by shop owner in there shop section)  
+●​ Search 
+●​ Categories 
+●​ Products 
+●​ Cart 
+●​ Order History 
+●​ Product Requests 
+Product Request allows customer to submit: 
+●​ Item Name 
+●​ Attach Photo - Optional, maximum 1 photo  
+●​ Notes 
+Status 
+●​ Requested → Automatically created when Customer submits 
+●​ Confirmed → Shop Owner 
+●​ Arrived → Shop Owner 
+●​ Cancelled → Customer or Shop Owner 
+Important: Once the Shop Owner marks it Confirmed, the customer should not be able to 
+cancel it directly. The Shop Owner can cancel it if required. 
+Final Status Flow 
+Requested → Confirmed → Arrived 
+Possible cancellation: 
+Requested → Cancelled 
+Confirmed → Cancelled (Shop Owner only) 
+I would not add more statuses. Keep Product Request lightweight and separate from the 
+actual Order system. 
+ 
+ 
+
+
+================================================================================
+PAGE 14
+================================================================================
+ 
+3.Book  
+●​ New Booking 
+○​ Services available → Shop Owner → Business → Products & Services 
+○​ Customer must select ONE Tank before booking. 
+○​ Available date/time → Shop Owner → Business → Time Slots & Working 
+Days 
+○​ Reschedule rules → Shop Owner → Business → Reschedule Restriction 
+●​ AMC 
+○​ AMC Plans → Shop Owner → Business → AMC Plans 
+○​ Customer selects ONE Tank for the AMC. 
+○​ AMC pricing/plan details come from the selected shop. 
+●​ Booking History 
+○​ Shows customer's bookings for the Active Shop. 
+Every Booking and AMC → exactly ONE Tank. 
+ 
+ 
+4.Profile 
+Display 
+●​ My Tanks -(Customer's tank master; customer can add/manage multiple tanks ) 
+●​ Addresses -(Mandatory before any service/booking /amc/orders,Customer's saved 
+addresses) 
+●​ Connected Shops - Customer can connect to multiple shops 
+●​ Request New Role -(Request access/role, if applicable. ) 
+●​ Help - (Super Admin → Help & Support ) 
+●​ Logout 
+Support multiple shops. 
+Customer can switch active shop. 
+ 
+STAFF MODULE 
+Keep the Staff application extremely simple. 
+ 
+
+
+================================================================================
+PAGE 15
+================================================================================
+ 
+Bottom Navigation 
+●​ Home 
+●​ Tasks 
+●​ Profile 
+1. Home 
+●​ Today's Tasks 
+●​ Pending 
+●​ Completed 
+●​ Check-In / Check-Out 
+●​ Today's Activity Count 
+Source: Shop Owner → Staff Management / assigned tasks  
+2. Tasks  
+●​ Due 
+●​ Customer 
+●​ Tank 
+●​ Service 
+●​ Order 
+●​ Status 
+●​ Action 
+When staff clicks View 
+Display only 
+●​ Customer Name 
+●​ Selected Tank 
+○​ Photo 
+○​ Tank Name 
+○​ Size 
+○​ Type (if available) 
+○​ Livestock (if available) 
+●​ Customer Note 
+●​ Shop Note 
+No unnecessary customer history, AMC history, timeline or analytics. 
+Purpose - Staff only needs to identify the correct tank and complete assigned work. 
+ 
+
+
+================================================================================
+PAGE 16
+================================================================================
+ 
+3. Profile 
+●​ Staff Name 
+●​ Profile Photo 
+●​ Assigned Shop 
+●​ Attendance 
+●​ Attendance History 
+●​ Activity / Task History 
+●​ Help 
+●​ Logout 
+STAFF RULES 
+●​ Staff can Check In / Check Out. 
+●​ Staff can view and update only their assigned tasks. 
+●​ Staff can view the tank linked to their task. 
+●​ Staff cannot modify Customer Notes or Shop Notes. 
+●​ Staff cannot manage Products, Services, Pricing, AMC Plans, Staff, or Business 
+Settings. 
+ATTENDANCE RULES 
+1. One Daily Attendance Record 
+For each Staff + Shop + Shop Local Date, maintain one attendance record. 
+The system stores: 
+●​ First Check-In = Attendance Start 
+●​ Last Check-Out = Attendance End 
+●​ auto_checkout 
+●​ Working Minutes 
+Staff may Check In / Check Out multiple times during the day, but the system does not create 
+separate attendance records. 
+Example 
+●​ 9:00 AM → Check In 
+●​ 1:00 PM → Check Out 
+●​ 2:00 PM → Check In 
+●​ 7:00 PM → Check Out 
+ 
+
+
+================================================================================
+PAGE 17
+================================================================================
+ 
+Attendance record: 
+First Check-In = 9:00 AM​
+Last Check-Out = 7:00 PM 
+Working Hours = 10 hours 
+The system does not deduct the break between Check-Out and Check-In. This is 
+intentional. 
+ 
+2. Attendance Time 
+●​ Server time is the only source of attendance time. 
+●​ The Shop's configured timezone determines the attendance date and displayed time. 
+●​ Device time and device timezone are completely ignored. 
+●​ Store timestamps in UTC. 
+●​ Working hours are calculated using server timestamps. 
+●​ Staff cannot manually edit attendance times or working hours. 
+ 
+3. Attendance Rules 
+●​ Staff cannot Check Out without first Checking In. 
+●​ Staff cannot Check In while already Checked In. 
+●​ First valid Check-In of the Shop Local Date becomes the Attendance Start. 
+●​ Every valid Check-Out updates the Last Check-Out. 
+●​ Multiple Check-In / Check-Out actions are allowed during the same day. 
+●​ Attendance data must not be overwritten incorrectly. 
+ 
+4. Auto Check-Out 
+If Staff is still Checked In at 11:59:59 PM Shop Local Time: 
+●​ System automatically records 11:59:59 PM as the Last Check-Out. 
+●​ This is independent of Shop closing time. 
+●​ Auto Check-Out is generated using server time. 
+●​ Set auto_checkout = true. 
+●​ If Staff has already Checked Out, no Auto Check-Out is created. 
+ 
+ 
+
+
+================================================================================
+PAGE 18
+================================================================================
+ 
+5. Attendance Correction 
+●​ Only Shop Owner/Admin can correct attendance. 
+●​ Staff cannot edit or delete attendance records. 
+●​ Corrections must be audited. 
+●​ Original values must be retained in the audit history. 
+ 
+FUTURE GPS SUPPORT 
+The attendance architecture should be GPS-ready without requiring a change to the basic 
+attendance model. 
+When GPS is enabled, capture location during Check-In and Check-Out. 
+Store, where applicable: 
+●​ Latitude 
+●​ Longitude 
+●​ GPS Accuracy 
+●​ Location Capture Time 
+The system can validate whether Staff is within the Shop's permitted GPS radius before 
+allowing Check-In/Check-Out. 
+Recommended GPS Rule 
+Shop Location + Allowed Radius → GPS Validation → Check In / Check Out 
+Do not continuously track Staff GPS unless required in the future. Check-In/Check-Out 
+location capture is sufficient for basic attendance verification. 
+ 
+CORE ARCHITECTURE 
+1 Staff + 1 Shop + 1 Shop Local Date = 1 Attendance Record 
+First Check-In → Attendance Start 
+Last Check-Out → Attendance End 
+ 
+
+
+================================================================================
+PAGE 19
+================================================================================
+ 
+If there is No Check-Out by 11:59:59 PM → Automatic Check-Out -If Staff has not checked 
+out, the system automatically creates an Auto Check-Out at 11:59 PM Shop Local Time. 
+This is independent of Shop closing time 
+Server Time = Source of Truth 
+Shop Timezone = Attendance Date & Display 
+This keeps the attendance system simple, fast, scalable, and ready for future GPS 
+functionality. 
+3. Task Status 
+Keep task status simple: 
+Assigned → In Progress → Completed 
+If the task could not be completed: 
+Not Completed 
+Important 
+Staff must not use Not Completed simply because they forgot, ignored, or did not work on the 
+task. 
+If Staff selects Not Completed, a mandatory reason must be selected: 
+●​ Customer unavailable 
+●​ Customer requested reschedule 
+●​ Required material/product unavailable 
+●​ Access/site issue 
+●​ Other 
+If Other is selected, a short explanation is mandatory. 
+If staff does nothing, the task remains Pending/Assigned and can become Overdue based on 
+the due date/time. 
+This clearly separates: 
+Pending/Overdue = Work has not been completed. 
+Not Completed = Staff attempted/processed the task but could not complete it, with a 
+recorded reason. 
+ 
+
+
+================================================================================
+PAGE 20
+================================================================================
+ 
+Shop Owner should be able to see the reason. 
+ 
+4. Task Accountability 
+Every important task action should record: 
+●​ Staff Name 
+●​ Task 
+●​ Status 
+●​ Date 
+●​ Server Time 
+This should create a clear activity history for the Shop Owner. 
+5. Task Access 
+Staff must only access: 
+Logged-in Staff → Assigned Task → Linked Customer → Selected Tank 
+Staff must not be able to access another staff member's task or another unrelated tank by 
+changing an ID, URL, or API request. 
+Permission must be enforced at the backend/database level, not only by hiding options in the 
+app. 
+6. Productivity 
+Productivity should be calculated from actual task records, not manually entered by Staff. 
+Display for Shop Owner: 
+●​ Total Assigned Tasks 
+●​ Completed Tasks 
+●​ Pending Tasks 
+●​ Overdue Tasks 
+●​ Not Completed Tasks 
+●​ Services Completed 
+●​ AMC Visits Completed 
+●​ Orders Delivered 
+ 
+
+
+================================================================================
+PAGE 21
+================================================================================
+ 
+Keep these records structured so they can later be used for salary and incentive calculations. 
+7. Staff Permission Boundary 
+Staff must not have access to: 
+●​ Shop settings 
+●​ Shop timezone 
+●​ Pricing 
+●​ Products management 
+●​ AMC plan management 
+●​ Staff management 
+●​ Customer management 
+●​ Business settings 
+●​ Other staff records 
+●​ Unassigned customer/tank information 
+Staff module should remain focused on: 
+Check In → See Work → Complete Work → Update Status → Check Out 
+8. Core Principle 
+The Staff application should answer one simple question: 
+"What do I need to do today?" 
+Avoid unnecessary screens, reports, customer information, settings, or administrative features. 
+ 
+ 
+ 
+Staff Attendance 
+Each Staff can 
+●​ Check In 
+●​ Check Out 
+Shop Owner should be able to monitor 
+●​ Present 
+ 
+
+
+================================================================================
+PAGE 22
+================================================================================
+ 
+●​ Absent 
+●​ Half Day 
+●​ Full Day 
+●​ Late Check In 
+●​ Attendance History 
+Daily Productivity 
+●​ Total Tasks Completed 
+●​ Services Completed 
+●​ AMC Visits 
+●​ Orders Delivered 
+This information will be used for attendance tracking and salary calculation. 
+ 
+SHOP OWNER MODULE 
+Bottom Navigation 
+Dashboard → business overview 
+Customers → customer master + customer workspace 
+Shop → products, categories, gallery, product requests 
+Business → shop configuration, AMC, staff, payments, social, etc. 
+Tasks → assignment + today's work + status 
+Profile → owner profile + shop information + logout  
+ 
+One important point 
+We should remove the old Work Assignment Center logic completely and rebuild Tasks as 
+the new single task-management area. 
+Before we write the individual sections, I would freeze this navigation first. Then we can go: 
+1. Dashboard → 2. Customers → 3. Shop → 4. Business → 5. Tasks → 6. Profile 
+ 
+
+
+================================================================================
+PAGE 23
+================================================================================
+ 
+This will keep the entire architecture systematic and prevent the old/duplicate logic from coming 
+back. 
+ 
+ 
+1. Dashboard 
+Period Filter 
+●​ Today 
+●​ Week 
+●​ Month 
+●​ Quarter 
+●​ Year 
+●​ Custom Date Range 
+Summary Cards 
+●​ Tasks → Tasks in selected period 
+●​ Pending → Pending tasks in selected period 
+●​ Completed → Completed tasks in selected period 
+●​ Customers → Customers active/added in selected period 
+●​ Orders → Orders in selected period 
+●​ Bookings → Bookings in selected period 
+●​ AMC → AMC activity in selected period 
+●​ Revenue → Revenue in selected period 
+Separate Card 
+●​ Today's Tasks → Always shows today's tasks, regardless of selected period. 
+Data Source 
+Shop → Customers + Tasks + Orders + Bookings + AMC + Payments 
+Dashboard calculations must use the selected date range. Do not load all 
+historical records into the dashboard by default. 
+ 
+Important Rule 
+ 
+
+
+================================================================================
+PAGE 24
+================================================================================
+ 
+All Dashboard data must be Shop-specific and calculated from actual transaction records. 
+Active Shop → Dashboard 
+No data from other shops should appear. 
+I would keep these cards for now and not add unnecessary charts or metrics until we define 
+what the Shop Owner actually needs to act on. 
+ 
+ 
+2.Customer 
+ Work Table Columns 
+●​ Assign 
+●​ Task 
+●​ Due 
+●​ Customer 
+●​ Tank 
+●​ Service / AMC 
+●​ Order 
+●​ Status 
+●​ Notes 
+Data Source: Bookings + Services + AMC + Orders + Task Assignment 
+Rules 
+●​ Manual assignment only. 
+●​ Each Task has one Primary Assigned Staff. Multiple Staff are supported across different 
+Tasks. 
+●​ Task Number determines execution priority. 
+●​ Staff can update task status. 
+●​ Shop Owner can reassign tasks. 
+●​ Remove all previous Work Assignment Center logic. 
+Customer Workspace 
+When Shop Owner opens a Customer: 
+Display 
+ 
+
+
+================================================================================
+PAGE 25
+================================================================================
+ 
+●​ Customer Name 
+●​ Selected Tank 
+●​ Tank Photo 
+●​ Tank Size 
+●​ Tank Type (Optional) 
+●​ Livestock (Optional) 
+●​ Customer Note 
+●​ Shop Note 
+Data Source: Customer → My Tanks → Tank linked to the relevant task/transaction. 
+Rules 
+●​ Show only the relevant/selected Tank when accessed from a task. 
+●​ Customer Note → Customer manages; Shop Owner can view only. 
+●​ Shop Note → Shop Owner manages; Customer can view only. 
+●​ Do not display: 
+○​ Service History 
+○​ AMC History 
+○​ Timeline 
+○​ Analytics 
+○​ Unnecessary customer information 
+Purpose: Shop Owner and Staff only need to know which customer, which tank, and what 
+work needs to be done. 
+ 
+ 
+3.SHOP 
+Purpose: Manage all customer-facing shop content and products. 
+Products 
+Shop Owner can: 
+●​ Add Product 
+●​ Edit Product 
+●​ Delete Product 
+●​ Enable / Disable Product 
+ 
+
+
+================================================================================
+PAGE 26
+================================================================================
+ 
+Product Details: 
+●​ Product Name 
+●​ Product Photo 
+●​ Category 
+●​ Price 
+●​ Description (Optional) 
+Data Source: Shop Owner → Shop → Products​
+ Display: Customer → Shop 
+Categories 
+Shop Owner can: 
+●​ Add Category 
+●​ Edit Category 
+●​ Delete Category 
+●​ Enable / Disable Category 
+Data Source: Shop Owner → Shop → Categories​
+ Display: Customer → Shop 
+## Products & Inventory 
+ 
+Shop Owner can manage: 
+ 
+- Products 
+- Product Categories 
+- Product Name 
+- Product Photo 
+- Description 
+- Price 
+- Stock / Availability 
+- Active / Inactive 
+ 
+
+
+================================================================================
+PAGE 27
+================================================================================
+ 
+ 
+Inventory Rules 
+ 
+- Shop Owner can update product stock/availability. 
+- Customer can purchase only products currently available for ordering. 
+- Out-of-stock products must not be orderable. 
+- Product stock must be validated server-side during checkout. 
+- Successful orders must reduce available stock correctly. 
+- Cancelled orders must restore stock where applicable according to the order workflow. 
+- Product deletion should not be used where historical orders depend on the product; use Active 
+/ Inactive instead. 
+- Historical orders must retain the product name, price and relevant transaction information at 
+the time of purchase. 
+ 
+IMPORTANT: 
+Inventory belongs to the Shop and must always be isolated using the Shop ID. 
+ 
+Gallery 
+Shop Owner can: 
+●​ Upload Image 
+●​ Add Optional Caption 
+●​ Delete Image 
+●​ Enable / Disable Image 
+●​ Set Display Order 
+Data Source: Shop Owner → Shop → Gallery​
+ Display: Customer → Home → Auto-Sliding Gallery 
+Product Requests 
+ 
+
+
+================================================================================
+PAGE 28
+================================================================================
+ 
+Source: Customer → Shop → Product Request 
+Shop Owner sees: 
+●​ Customer Name 
+●​ Item Name 
+●​ Photo (if provided) 
+●​ Notes 
+●​ Request Date 
+●​ Status 
+Status: 
+●​ Requested → Customer 
+●​ Confirmed → Shop Owner 
+●​ Arrived → Shop Owner 
+●​ Cancelled → Customer or Shop Owner, according to cancellation rules 
+ 
+4.BUSINESS SETTINGS 
+1.Shop Information → Business identity & contact details 
+2.Services → Services, booking pricing and service configuration 
+3.AMC Plans → AMC creation and management 
+4.Staff Management → Staff, attendance & productivity 
+5.Business Operations → Working days, timings, slots, reschedule/cancellation rules 
+6.Payments → UPI/Razorpay, COD and payment configuration 
+7.Social Links → WhatsApp / Instagram 
+8.Customer Export → Customer master export 
+9. AI Services → View AI availability & usage (Super Admin controlled) 
+​
+ Business Settings is the Shop Owner's control centre for shop operations. Every setting must 
+be shop-specific, have one source of truth, and directly affect the relevant Customer, Staff, 
+Task, Booking, AMC, Order and Dashboard modules. 
+1. SHOP INFORMATION 
+Shop Owner can view/manage 
+●​ Shop Name 
+●​ Shop Logo 
+●​ Address 
+ 
+
+
+================================================================================
+PAGE 29
+================================================================================
+ 
+●​ Contact Details 
+●​ GST (Optional) 
+●​ Shop Timings 
+Source 
+Shop Owner → Business → Shop Information 
+Used By 
+●​ Customer 
+●​ Staff 
+●​ Shop Owner 
+●​ Orders / Bookings / Notifications 
+Business Time Zone is NOT editable here. 
+It is assigned and frozen by Super Admin. 
+ 
+2. SERVICES 
+Services are managed separately from Products. 
+Add / Edit Service 
+Shop Owner can configure: 
+●​ Category: Setup / Maintenance 
+●​ Service Name 
+●​ Description 
+●​ Tank Size: Text 
+●​ Unit: Litre / Gallon 
+●​ Price 
+●​ Active / Inactive 
+Service Management 
+●​ Add Service 
+●​ Edit Service 
+●​ Active / Inactive 
+ 
+
+
+================================================================================
+PAGE 30
+================================================================================
+ 
+No Delete option is required. 
+Use Inactive when a Shop no longer offers a Service. 
+Rules 
+Active Service​
+ → Available for new Customer bookings. 
+Inactive Service​
+ → Not available for new bookings. 
+Existing/historical bookings must continue to display the original Service information even if the 
+Service becomes inactive. 
+Source 
+Shop Owner → Business → Services 
+Display 
+Customer → Book → Services 
+Every Booking must be linked to one selected Customer Tank. 
+EXTRA CHARGES 
+Shop Owner can configure optional extra charges: 
+●​ Charge Name 
+●​ Amount 
+●​ Active / Inactive 
+Extra Charges can be associated with applicable Services. 
+No unnecessary deletion logic. 
+ 
+3. AMC PLANS 
+Shop Owner can: 
+ 
+
+
+================================================================================
+PAGE 31
+================================================================================
+ 
+●​ Create AMC Plan 
+●​ Edit AMC Plan 
+●​ Active / Inactive 
+●​ Set AMC Duration 
+●​ Set Visit Frequency 
+●​ Set Number of Visits 
+●​ Set applicable Tank Size 
+●​ Set Price / Price Range 
+Source 
+Shop Owner → Business → AMC Plans 
+Display 
+Customer → Book → AMC 
+AMC Tank Rule 
+Customer can have multiple Tanks. 
+But: 
+One AMC = One Selected Tank 
+Customer selects the Tank for that AMC. 
+AMC Visits 
+Customer can see: 
+●​ Total Visits 
+●​ Completed Visits 
+●​ Remaining Visits 
+AMC Payment Rule 
+AMC is not a per-visit payment. 
+Once the AMC is paid/accepted: 
+●​ Individual AMC visits do not require payment. 
+●​ Rescheduling an AMC visit does not create another payment. 
+ 
+
+
+================================================================================
+PAGE 32
+================================================================================
+ 
+●​ Existing customers can be marked Already Paid by Shop Owner. 
+AMC Completion 
+Staff → Done 
+↓ 
+Customer → Confirm Completed 
+↓ 
+Customer Confirmed 
+Customer confirmation is required as proof that the AMC visit was completed. 
+ 
+4. STAFF MANAGEMENT 
+Shop Owner can manage 
+●​ Staff List 
+●​ Staff Requests 
+●​ Add Staff 
+●​ Edit Staff 
+●​ Active / Inactive Staff 
+●​ Attendance 
+●​ Productivity 
+Attendance 
+Show: 
+●​ Present 
+●​ Absent 
+●​ Half Day 
+●​ Full Day 
+●​ Late Check-In 
+●​ Check-In Time 
+●​ Check-Out Time 
+●​ Total Working Hours 
+●​ Attendance History 
+ 
+
+
+================================================================================
+PAGE 33
+================================================================================
+ 
+Productivity 
+Show: 
+●​ Total Tasks Completed 
+●​ Services Completed 
+●​ AMC Visits 
+●​ Orders Delivered 
+●​ Total Activities 
+Attendance Security 
+●​ Official time comes from Server Time. 
+●​ Mobile/device time must never be used. 
+●​ Store timestamp in UTC. 
+●​ Display using the Shop's fixed timezone. 
+●​ Staff cannot manipulate attendance by changing mobile date/time. 
+Auto Check-Out 
+If Staff forgets to Check Out: 
+System automatically checks out Staff at 11:59 PM according to the Shop's 
+fixed timezone. 
+Do not use Shop closing time for auto-checkout. 
+Record: 
+●​ Check-In 
+●​ Auto Check-Out 
+●​ Total Working Hours 
+●​ Auto Check-Out status 
+ 
+5. BUSINESS OPERATIONS 
+Business Time Zone 
+Display 
+●​ Approved Shop Time Zone 
+●​ Read Only 
+ 
+
+
+================================================================================
+PAGE 34
+================================================================================
+ 
+Source 
+Shop Request → Pincode/Location → Super Admin Verification → Global Timezone 
+Master 
+Once approved: 
+One Shop = One Fixed Time Zone 
+Only Super Admin can change it. 
+Shop Owner, Staff and Customer cannot change it. 
+Used For 
+●​ Bookings 
+●​ Services 
+●​ AMC 
+●​ Orders 
+●​ Payments 
+●​ Tasks 
+●​ Attendance 
+●​ Notifications 
+●​ Reports 
+●​ Audit records 
+Time Rule 
+Server UTC Time → Shop Fixed Timezone 
+Never use the user's mobile/device time. 
+ 
+Working Days 
+Shop Owner selects available working days. 
+Example: 
+●​ Monday → Available 
+●​ Tuesday → Available 
+●​ Sunday → Closed 
+Rule 
+ 
+
+
+================================================================================
+PAGE 35
+================================================================================
+ 
+Closed day: 
+→ No new bookings. 
+Existing bookings: 
+→ Follow configured reschedule/cancellation workflow. 
+ 
+Time Slots 
+Shop Owner can: 
+●​ Configure available time slots 
+●​ Set different slots for different days 
+●​ Enable / Disable slots 
+Source 
+Business Operations → Time Slots 
+Used By 
+Customer → Book → Available Slots 
+ 
+Block Specific Dates 
+Shop Owner can block: 
+●​ Holidays 
+●​ Personal Leave 
+●​ Shop Closure 
+●​ Other unavailable dates 
+Rule 
+Blocked date: 
+→ No new bookings. 
+Existing bookings are not automatically deleted. 
+ 
+
+
+================================================================================
+PAGE 36
+================================================================================
+ 
+System identifies affected bookings and allows the applicable reschedule/cancellation workflow. 
+Customer, Staff and Shop Owner must receive the relevant update. 
+ 
+Reschedule Restriction 
+Shop Owner selects: 
+●​ 12 Hours 
+●​ 24 Hours 
+●​ 48 Hours 
+Applies To 
+Customer-initiated rescheduling of: 
+●​ Bookings 
+●​ Service Bookings 
+●​ Scheduled AMC Visits 
+Customer cannot reschedule within the configured restriction window. 
+ 
+Cancellation Rules 
+Shop Owner configures cancellation rules for applicable transactions. 
+Cancellation must update the same transaction across: 
+Customer → Status 
+Staff → Task 
+Shop Owner → Dashboard 
+Original Booking/Service/AMC → Status 
+No disconnected or duplicate records. 
+ 
+6. PAYMENTS 
+ 
+
+
+================================================================================
+PAGE 37
+================================================================================
+ 
+Online Payment 
+ON / OFF 
+COD 
+ON / OFF 
+ 
+Razorpay 
+Each Shop must have its own Razorpay payment relationship/account. 
+Shop Owner Flow 
+Business → Payments → Apply / Connect Razorpay 
+↓ 
+Razorpay onboarding 
+↓ 
+KYC / Verification 
+↓ 
+Under Review 
+↓ 
+Active / Needs Action / Suspended 
+Important 
+●​ Aquaworld must not create/store Razorpay login passwords. 
+●​ Razorpay handles onboarding and KYC. 
+●​ Aquaworld stores the Shop's Razorpay account/connection status. 
+●​ Razorpay credentials/secrets remain server-side and secured. 
+●​ Shop Owner can see connection and verification status. 
+●​ Shop Owner cannot override Razorpay's KYC/activation status. 
+Super Admin 
+Super Admin → Payment Management can view: 
+ 
+
+
+================================================================================
+PAGE 38
+================================================================================
+ 
+●​ Shop 
+●​ Razorpay Account ID 
+●​ Connection Status 
+●​ KYC/Activation Status 
+●​ Requirements / Remarks 
+●​ Last Status Update 
+Multiple Shops 
+Aquaworld Platform 
+→ Shop A → Razorpay Account A​
+ → Shop B → Razorpay Account B​
+ → Shop C → Razorpay Account C 
+Never mix payment accounts or transactions between Shops. 
+ 
+Order Payment 
+When Razorpay is active: 
+Customer → Order → Pay Online → Razorpay → Server Verification → Paid 
+COD: 
+Customer → Order → COD → Delivery → Payment Collected 
+Payment must be verified by the server/webhook before marking the transaction as Paid. 
+ 
+Services & AMC Payment 
+Online payment for Services and AMC is OFF by default. 
+Architecture should remain ready to enable it in future. 
+AMC does not require payment for every visit. 
+ 
+7. SOCIAL LINKS 
+Shop Owner can configure: 
+ 
+
+
+================================================================================
+PAGE 39
+================================================================================
+ 
+●​ WhatsApp 
+●​ Instagram 
+●​ Facebook (Future) 
+Source 
+Shop Owner → Business → Social Links 
+Display 
+Customer → Home → Connect with Shop 
+Only the active Shop's Social Links should appear. 
+ 
+8. CUSTOMER EXPORT 
+Shop Owner can export a clean Customer Master. 
+Columns 
+●​ Customer Name 
+●​ Joined On 
+●​ Total Orders 
+●​ Recent Order 
+●​ Total Services 
+●​ Recent Service 
+●​ Total AMC 
+●​ Current AMC 
+●​ Total Billing 
+Source 
+Shop Customer Master + Orders + Services + AMC + Payments 
+Only that Shop's customer data is exported. 
+ 
+9. AI SERVICES 
+Shop Owner can VIEW 
+ 
+
+
+================================================================================
+PAGE 40
+================================================================================
+ 
+●​ AI Assistant: Enabled / Disabled 
+●​ Usage: X / Limit 
+●​ Available AI Features 
+Example: 
+AI Assistant: Enabled​
+ Usage: 2 / 3 
+Control 
+Super Admin → AI Management 
+controls: 
+●​ AI Entitlement 
+●​ AI Availability 
+●​ Usage Limits 
+●​ AI Features 
+Shop Owner cannot change AI limits. 
+Customer Access 
+Customer can use AI only when: 
+Super Admin → AI Enabled 
+●​ 
+Active Shop → AI Available 
+●​ 
+Usage Limit Available 
+ 
+CROSS-MODULE RULE 
+Every Business Setting must directly affect the relevant module. 
+Setting 
+Affects 
+ 
+
+
+================================================================================
+PAGE 41
+================================================================================
+ 
+Shop Information 
+Customer / Staff / Shop 
+Services 
+Customer Booking 
+Service Pricing 
+Customer Booking 
+AMC Plans 
+Customer AMC 
+Working Days 
+Customer Booking 
+Time Slots 
+Customer Booking 
+Blocked Dates 
+Booking / Customer / Staff 
+Reschedule 
+Restriction 
+Booking / Service / AMC 
+Cancellation Rules 
+Customer / Staff / Dashboard 
+Payments 
+Customer Checkout / Orders 
+Razorpay 
+Shop-specific Online Payment 
+COD 
+Customer Checkout 
+ 
+
+
+================================================================================
+PAGE 42
+================================================================================
+ 
+Social Links 
+Customer Home 
+Staff Management 
+Staff / Tasks 
+Attendance 
+Staff / Shop Owner 
+Productivity 
+Shop Owner 
+AI Services 
+Customer AI 
+Customer Export 
+Shop Owner 
+ 
+CRITICAL CHANGE SYNCHRONIZATION 
+If a Shop Owner changes something that affects an existing Booking, Service, AMC or Task, 
+the system must identify affected records and update all relevant modules. 
+Example: 
+Shop Owner blocks a date 
+↓ 
+System finds affected bookings 
+↓ 
+Customer​
+ → Notification / updated status 
+Staff​
+ → Assigned task updated 
+ 
+
+
+================================================================================
+PAGE 43
+================================================================================
+ 
+Shop Owner​
+ → Dashboard/task updated 
+Booking​
+ → Reschedule/Cancellation workflow 
+Nothing should remain as an outdated task or status in another module. 
+ 
+5. Profile 
+●​ Owner Profile 
+●​ Help 
+●​ Logout 
+ 
+ 
+SUPER ADMIN  
+1. Dashboard 
+Live platform analytics 
+●​ Total Shops 
+●​ Active Shops 
+●​ Pending Shop Requests 
+●​ Customers 
+●​ Staff 
+●​ Orders 
+●​ Bookings 
+●​ Active AMC 
+●​ Revenue 
+●​ Growth 
+●​ State-wise Distribution 
+●​ City-wise Distribution 
+●​ Top Performing Shops 
+●​ Least Active Shops 
+●​ Platform Health 
+Filters 
+ 
+
+
+================================================================================
+PAGE 44
+================================================================================
+ 
+●​ Today 
+●​ Week 
+●​ Month 
+●​ Quarter 
+●​ Year 
+●​ Custom Date Range 
+ 
+2. Shops 
+Shop Requests 
+Collect: 
+●​ Shop Name 
+●​ Owner Name 
+●​ GST 
+●​ Udyam Registration 
+●​ Required verification documents 
+●​ Mobile 
+●​ Address 
+●​ Pincode 
+●​ City 
+●​ State 
+●​ Country 
+●​ Shop Logo 
+Request Status 
+●​ Pending 
+●​ Under Review 
+●​ Correction Required 
+●​ Approved 
+●​ Rejected 
+Approved Shop 
+Super Admin can: 
+●​ View 
+●​ Activate 
+●​ Suspend 
+●​ Review 
+ 
+
+
+================================================================================
+PAGE 45
+================================================================================
+ 
+●​ View activity 
+●​ View customers 
+●​ View staff 
+●​ View orders 
+●​ View bookings 
+●​ View AMC 
+●​ View revenue 
+Suspension never deletes historical data. 
+ 
+3. TIMEZONE CONTROL 
+Shop Request 
+Pincode/Location → Global Timezone Master → Super Admin Verification 
+After approval: 
+One Shop = One Fixed Timezone 
+Shop Owner, Staff and Customer cannot change it. 
+Only Super Admin can change it. 
+Used for 
+●​ Bookings 
+●​ Services 
+●​ AMC 
+●​ Orders 
+●​ Payments 
+●​ Tasks 
+●​ Attendance 
+●​ Notifications 
+●​ Reports 
+●​ Audit 
+Time 
+Server UTC → Shop Timezone → Displayed Local Time 
+Mobile/device time must never be trusted for official records. 
+ 
+
+
+================================================================================
+PAGE 46
+================================================================================
+ 
+Staff Auto Checkout 
+If Staff forgets checkout: 
+Auto Checkout = 11:59 PM Shop Local Time 
+Independent of Shop closing time. 
+ 
+4. USERS & ROLES 
+Super Admin manages: 
+●​ Customers 
+●​ Shop Owners 
+●​ Staff 
+●​ Super Admins 
+Core relationship 
+User → Role → Shop 
+A customer can belong to multiple Shops. 
+A user can have multiple applicable roles. 
+All access must be enforced at the backend/database level. 
+ 
+5. FEATURE & SUBSCRIPTION CONTROL CENTER 
+⭐ 
+This is the most important future-ready section. 
+Do not hard-code features such as AI directly into individual modules. 
+Instead create: 
+Feature Registry → Plans → Shop Entitlements → Usage Limits 
+Super Admin Navigation 
+ 
+
+
+================================================================================
+PAGE 47
+================================================================================
+ 
+Subscriptions & Features 
+A. Plans 
+Super Admin can create/manage: 
+●​ Plan Name 
+●​ Description 
+●​ Price 
+●​ Billing Cycle 
+●​ Active / Inactive 
+●​ Included Features 
+●​ Feature Limits 
+Example: 
+Basic 
+●​ AI Text: 3/month 
+●​ Photo AI: OFF 
+Pro 
+●​ AI Text: 100/month 
+●​ Photo AI: 20/month 
+Enterprise 
+●​ AI Text: Unlimited 
+●​ Photo AI: Unlimited 
+ 
+B. Feature Registry 
+Every optional/future feature should exist as a configurable feature. 
+Example: 
+●​ AI Text 
+●​ AI Photo 
+●​ Product Recommendation 
+●​ Aquarium Care Guidance 
+●​ Customer Assistant 
+●​ Shop Business Assistant 
+●​ Order Assistance 
+ 
+
+
+================================================================================
+PAGE 48
+================================================================================
+ 
+●​ AMC Intelligence 
+●​ Staff Assistant 
+●​ Business Analytics AI 
+●​ Future Feature X 
+Each feature has: 
+●​ Feature ID 
+●​ Feature Name 
+●​ Description 
+●​ Active / Inactive 
+●​ Applicable Roles 
+●​ Available Plans 
+●​ Usage Limit Type 
+Do not build a new subscription architecture when adding a future feature. 
+Add the feature to the Feature Registry and configure its entitlement. 
+ 
+C. Shop Entitlements 
+Super Admin can select: 
+Shop → Subscription/Plan → Features 
+and see: 
+Feature 
+Status 
+Limit 
+Usage 
+AI Text 
+ON 
+3/month 
+2 
+Photo 
+AI 
+OFF 
+— 
+— 
+Future 
+Feature 
+OFF 
+— 
+— 
+ 
+
+
+================================================================================
+PAGE 49
+================================================================================
+ 
+Super Admin can override individual Shop entitlements where required. 
+ 
+D. Usage Limits 
+Support: 
+●​ Unlimited 
+●​ Per Month 
+●​ Per Day 
+●​ Per User 
+●​ Per Shop 
+●​ Feature-specific limits 
+This prevents rebuilding the system later. 
+ 
+E. Subscription Status 
+Support: 
+●​ Trial 
+●​ Active 
+●​ Expired 
+●​ Suspended 
+●​ Cancelled 
+Future-ready for automated subscription billing. 
+ 
+6. AI MANAGEMENT 
+AI becomes a feature inside the Feature & Subscription Control Center, not a completely 
+separate hard-coded system. 
+Current Features 
+●​ AI Text Questions 
+●​ AI Photo Questions 
+Everything else: 
+ 
+
+
+================================================================================
+PAGE 50
+================================================================================
+ 
+Registered but Disabled / Future 
+Super Admin controls 
+●​ Global AI ON/OFF 
+●​ Shop AI ON/OFF 
+●​ Text question limit 
+●​ Photo question limit 
+●​ Feature availability 
+●​ Usage 
+●​ Plan entitlement 
+Global Kill Switch 
+If: 
+Global AI = OFF 
+→ AI unavailable across the entire platform. 
+Even if a Shop has AI enabled. 
+Shop Example 
+Shop A 
+●​ AI: ON 
+●​ Text: 3/month 
+●​ Photo: OFF 
+Shop B 
+●​ AI: ON 
+●​ Text: 100/month 
+●​ Photo: ON 
+●​ Photo: 20/month 
+Shop Owner can view usage, but cannot change entitlement or limits. 
+ 
+7. PAYMENTS 
+ 
+
+
+================================================================================
+PAGE 51
+================================================================================
+ 
+Razorpay Monitoring 
+Super Admin can see: 
+●​ Shop 
+●​ Razorpay Account ID 
+●​ Connection Status 
+●​ KYC Status 
+●​ Activation Status 
+●​ Suspension Status 
+●​ Remarks 
+●​ Last Updated 
+Razorpay handles its own KYC/onboarding. 
+Aquaworld stores the connection/status securely. 
+Payment Security 
+Payment must be confirmed server-side/webhook. 
+Never trust only the mobile/browser success response. 
+ 
+8. ANALYTICS 
+Customers 
+●​ Total 
+●​ New 
+●​ Active 
+●​ Shop-wise 
+●​ State-wise 
+●​ City-wise 
+Shops 
+●​ New 
+●​ Active 
+●​ Suspended 
+●​ Growth 
+ 
+
+
+================================================================================
+PAGE 52
+================================================================================
+ 
+Orders 
+●​ Total 
+●​ Value 
+●​ Paid 
+●​ COD 
+●​ Cancelled 
+●​ Shop-wise 
+Bookings 
+●​ Total 
+●​ Completed 
+●​ Cancelled 
+●​ Rescheduled 
+●​ Shop-wise 
+AMC 
+●​ Active 
+●​ Visits Completed 
+●​ Visits Remaining 
+●​ Shop-wise 
+Revenue 
+●​ Total 
+●​ Shop-wise 
+●​ Growth 
+●​ Period-wise 
+ 
+9. HELP & SUPPORT 
+Super Admin Managed 
+FAQs 
+●​ Add 
+●​ Edit 
+ 
+
+
+================================================================================
+PAGE 53
+================================================================================
+ 
+●​ Delete 
+●​ Active / Inactive 
+How to Use 
+●​ Add 
+●​ Edit 
+●​ Delete 
+●​ Active / Inactive 
+Customer / Staff / Shop Owner 
+Report a Problem 
+Super Admin receives: 
+●​ User 
+●​ Role 
+●​ Shop 
+●​ Problem 
+●​ Date 
+●​ Status 
+●​ Resolution 
+ 
+10. GLOBAL MASTERS 
+Super Admin controls: 
+●​ Countries 
+●​ States 
+●​ Cities 
+●​ Pincodes 
+●​ IANA Timezones 
+●​ Units 
+●​ Other global master data 
+Global masters should not be created independently by Shop Owners. 
+ 
+11. NOTIFICATION CONTROL 
+ 
+
+
+================================================================================
+PAGE 54
+================================================================================
+ 
+Super Admin manages platform-level notification templates. 
+Examples: 
+●​ Shop approval 
+●​ Rejection 
+●​ Correction required 
+●​ Suspension 
+●​ Support response 
+●​ Platform announcement 
+Operational notifications are triggered automatically by the relevant business workflow. 
+ 
+12. PLATFORM HEALTH 
+Monitor: 
+●​ API Health 
+●​ Payment Health 
+●​ Notification Health 
+●​ Background Jobs 
+●​ Failed Jobs 
+●​ Failed Integrations 
+●​ Database/System Alerts 
+ 
+13. AUDIT & SECURITY 
+Record critical actions: 
+●​ User 
+●​ Role 
+●​ Shop 
+●​ Action 
+●​ Server Timestamp 
+●​ Previous Value 
+●​ New Value 
+Especially: 
+●​ Shop approval 
+ 
+
+
+================================================================================
+PAGE 55
+================================================================================
+ 
+●​ Shop suspension 
+●​ Role changes 
+●​ Subscription changes 
+●​ Feature changes 
+●​ AI changes 
+●​ Payment changes 
+●​ Timezone changes 
+●​ Critical settings 
+ 
+14. DATA ISOLATION 
+Super Admin 
+Platform-wide access. 
+Shop Owner 
+Only their Shop. 
+Staff 
+Only their Shop + assigned tasks. 
+Customer 
+Only their own data + connected Shops. 
+Backend authorization must enforce this. UI hiding is not sufficient. 
+ 
+SUPER ADMIN NAVIGATION 
+Dashboard 
+Shops 
+ 
+
+
+================================================================================
+PAGE 56
+================================================================================
+ 
+●​ Shop Requests 
+●​ All Shops 
+●​ Shop Activity 
+Users & Roles 
+●​ Customers 
+●​ Shop Owners 
+●​ Staff 
+●​ Roles 
+Subscriptions & Features 
+●​ Plans 
+●​ Feature Registry 
+●​ Shop Entitlements 
+●​ Usage 
+●​ Subscription Status 
+Analytics 
+●​ Platform Analytics 
+●​ Revenue 
+●​ Growth 
+●​ Shop Performance 
+Payments 
+●​ Razorpay Connections 
+●​ Payment Monitoring 
+AI Management 
+●​ AI Overview 
+●​ AI Usage 
+●​ AI Configuration 
+Help & Support 
+ 
+
+
+================================================================================
+PAGE 57
+================================================================================
+ 
+●​ FAQs 
+●​ How to Use 
+●​ Reported Problems 
+Global Masters 
+●​ Locations 
+●​ Pincodes 
+●​ Timezones 
+●​ Units 
+●​ Other Masters 
+Notifications 
+Platform Health 
+Audit & Security 
+Platform Settings 
+Profile / Logout 
+ 
+🔒 MOST IMPORTANT ARCHITECTURE 
+RULE 
+Do not hard-code subscription or feature availability into the Customer, Staff 
+or Shop Owner modules. 
+The application should always check: 
+User → Shop → Subscription → Feature Entitlement → Usage Limit → Access 
+Therefore, in the future, if you want to introduce: 
+●​ Premium AI 
+●​ More AI questions 
+●​ Photo AI 
+●​ Staff AI 
+ 
+
+
+================================================================================
+PAGE 58
+================================================================================
+ 
+●​ Advanced analytics 
+●​ New booking features 
+●​ New customer features 
+●​ New payment features 
+●​ Any future premium functionality 
+you should be able to: 
+Super Admin → Feature Registry → Create/Enable Feature → Add to Plan → Assign to 
+Shop 
+without changing the core application architecture. 
+That is the piece I would consider essential for making Aquaworld genuinely future-ready 
+rather than simply adding an AI toggle today. 
+ 
+ 
+QUALITY REQUIREMENTS 
+Before marking the implementation complete, verify: 
+●​ No legacy dashboard remains. 
+●​ No duplicate screens. 
+●​ No broken navigation. 
+●​ All Back buttons work correctly. 
+●​ All Refresh actions work correctly. 
+●​ Responsive on mobile. 
+●​ Search works where applicable. 
+●​ Empty states exist. 
+●​ Loading states exist. 
+●​ Error states exist. 
+●​ Role-based permissions are enforced. 
+●​ Business Settings immediately affect customer behavior (e.g., weekly off blocks 
+bookings, gallery updates Home slider, reschedule restrictions are enforced). 
+ 
+FINAL IMPLEMENTATION OBJECTIVE 
+ 
+
+
+================================================================================
+PAGE 59
+================================================================================
+ 
+Build a production-ready, scalable Aquarium CRM + ERP platform that is simple enough for a 
+small aquarium shop to use every day while supporting future growth to thousands of shops. 
+Priority order: 
+1.​ Correct architecture. 
+2.​ Working functionality. 
+3.​ Simple user experience. 
+4.​ Performance. 
+5.​ Future scalability. 
+Do not redesign the application. Implement the approved architecture exactly as 
+specified above. 
+ 
+15. BACKEND & SCALABILITY ARCHITECTURE 
+And put these rules inside it: 
+Multi-tenant architecture using shop_id. 
+One global user identity; Shop membership/role handled separately. 
+Customer can belong to multiple Shops. 
+Tank belongs to Customer. 
+Transactions reference Tank ID; don't duplicate tank master data. 
+Booking/AMC/Service = exactly one Tank. 
+Order Tank = optional unless required. 
+Every transaction stores historical snapshot data where required. 
+Every critical record uses server-generated timestamps. 
+Store timestamps in UTC; display using fixed Shop timezone. 
+Backend authorization on every request. 
+Role + Shop + Resource access must be verified server-side. 
+Server-side pagination. 
+Server-side search/filtering. 
+ 
+
+
+================================================================================
+PAGE 60
+================================================================================
+ 
+Proper database indexes. 
+Atomic slot booking. 
+Idempotent critical APIs. 
+Background job processing. 
+Central notification/event system. 
+Payment webhook verification. 
+Immutable payment history. 
+Immutable audit history. 
+Object storage/CDN for images/documents. 
+Image optimization/thumbnails. 
+Asynchronous exports. 
+Cached/precomputed analytics where necessary. 
+Database migrations. 
+Automated backups/disaster recovery. 
+API versioning. 
+Development/Staging/Production separation. 
+Monitoring/logging/error tracking. 
+Future GPS events can attach to Staff/Task without redesign. 
+Subscription/Feature entitlement handled centrally. 
+AI usage counted atomically. 
+Historical records must never be broken by master-data changes. 
+Deactivation/archive preferred over destructive deletion for referenced data. 
+ 
+# PORTABILITY & VENDOR INDEPENDENCE 
+ 
+
+
+================================================================================
+PAGE 61
+================================================================================
+ 
+ 
+The application must be developed as a portable, standards-based application and must 
+not become technically dependent on Emergent. 
+ 
+Source Code 
+ 
+- All application source code must remain exportable and independently deployable. 
+- Do not implement core business logic only through proprietary/no-code platform 
+features. 
+- Business rules, authentication, authorization, workflows, APIs and database logic must 
+exist in the application's own source code. 
+- Avoid unnecessary platform-specific dependencies that prevent migration. 
+ 
+Database 
+ 
+- Use a production-grade relational database with a clear, documented schema and 
+relationships. 
+- Prefer PostgreSQL for the primary transactional database unless a documented 
+technical reason requires another database. 
+- Database schema, migrations, indexes, constraints and seed/master data must be part 
+of the project and exportable. 
+- Do not make the application dependent on an inaccessible proprietary database 
+structure. 
+- All important business data must be exportable in standard formats. 
+ 
+Architecture 
+ 
+- Use a modular backend with clear separation between: 
+ 
+
+
+================================================================================
+PAGE 62
+================================================================================
+ 
+  Authentication 
+  Users/Roles 
+  Shops 
+  Customers 
+  Tanks 
+  Products 
+  Orders 
+  Bookings 
+  AMC 
+  Tasks 
+  Staff/Attendance 
+  Payments 
+  Notifications 
+  AI 
+  Subscriptions/Entitlements 
+  Administration 
+ 
+- Frontend and backend must communicate through documented APIs. 
+- Core business logic must remain in the backend and must not depend on frontend 
+behavior. 
+- External services such as Razorpay, Google Maps, AI providers, WhatsApp and storage 
+must be integrated through replaceable service interfaces wherever practical. 
+ 
+Deployment 
+ 
+ 
+
+
+================================================================================
+PAGE 63
+================================================================================
+ 
+- The application must be capable of running independently outside Emergent. 
+- Environment-specific configuration must use environment variables/configuration files 
+and must not be hard-coded. 
+- Development, Staging and Production configurations must remain separate. 
+- Database migrations must be reproducible on a new environment. 
+- File/image storage must use portable object-storage architecture rather than storing 
+important files only inside the application server. 
+ 
+Documentation 
+ 
+Maintain documentation for: 
+ 
+- System architecture 
+- Database schema 
+- API endpoints 
+- Authentication/authorization 
+- Environment variables 
+- External integrations 
+- Background jobs 
+- Scheduled jobs 
+- Database migrations 
+- Deployment procedure 
+- Backup and recovery 
+- Third-party services 
+ 
+ 
+
+
+================================================================================
+PAGE 64
+================================================================================
+ 
+IMPORTANT: 
+ 
+The application must remain deployable independently if Emergent is no longer used. 
+ 
+No critical business data, business logic or functionality should depend exclusively on 
+Emergent. 
+ 
+FINAL PRODUCTION & PRODUCT QUALITY REQUIREMENTS 
+================================================== 
+ 
+1. Information Minimization Principle -Every screen should display only the information required 
+for the current user's next action or decision. 
+Customer → What do I need to do? 
+Staff → What do I need to do today? 
+Shop Owner → Which customer/task needs attention? 
+Super Admin → Which shop/platform area needs attention? 
+Avoid unnecessary history, analytics, fields, timelines and duplicate information. 
+2. Atomic Inventory & Order Protection - Inventory and Order Operations must be atomic. 
+When multiple customers attempt to purchase the same limited-stock product simultaneously, 
+the backend must prevent overselling and race conditions. Stock validation and stock deduction 
+must happen server-side as one safe transaction/atomic operation.Inventory Reservation: If the 
+application reserves limited stock before payment, reservations must have a server-controlled 
+expiry and automatically release stock when payment/order completion does not occur. 
+Reservation logic must be atomic and must never cause overselling. 
+Why: 
+If only 1 product is available and 2 customers click Buy at almost the same time, only one order 
+should succeed. 
+3. Transaction Status / Event History - Important transaction status changes must maintain an 
+immutable event/history record. 
+Store: 
+Transaction/Order ID 
+Previous Status 
+New Status 
+Changed By 
+User/Role 
+Server Timestamp 
+Reason, where applicable 
+The current status must remain available separately for fast display. 
+you should always be able to know who changed it, when and from what to what.When a 
+transaction status changes, the system must record each change, such as Requested → 
+ 
+
+
+================================================================================
+PAGE 65
+================================================================================
+ 
+Confirmed → Assigned → In Progress → Done, where applicable,so it is always possible to 
+identify who changed it, when it changed, and the previous/new status. 
+4. Caching & Performance -Caching: 
+Use a suitable caching layer for high-read/low-change data and frequently accessed 
+dashboard/analytics information where required. Cache must never become the source of truth; 
+the database remains authoritative. Cache invalidation must occur when relevant Shop data 
+changes.Cached data must never override authoritative database data. 
+5. API Rate Limiting & Abuse Protection - API Security: 
+Implement server-side API rate limiting, throttling and abuse protection for authentication, AI, 
+payment, search, upload and other sensitive/high-traffic APIs. 
+Why: 
+As you reach thousands of shops and lakhs/millions of transactions, one user/device/API cannot 
+be allowed to overload the system. 
+6. Database Connection Pooling- Database Performance: 
+Use appropriate database connection pooling and query management. Do not create 
+unnecessary database connections for every request. 
+Why: 
+Thousands of shops and many concurrent users can otherwise exhaust database connections. 
+7. Automatic Backup & Recovery - Backup & Recovery: 
+Implement automatic database backups and define a recovery strategy. Backups must be 
+protected from accidental deletion and periodically verified for recoverability. 
+Why: 
+Your data includes customers, tanks, orders, payments, AMC, attendance and business 
+records. Losing this data would be catastrophic. 
+8. Monitoring & Error Tracking -System Monitoring: 
+Monitor application errors, API failures, database performance, background jobs, payment 
+integrations, notifications and other critical services. Failed operations must be logged and 
+traceable. 
+Why: 
+With 5,000+ shops, you cannot depend on users reporting every failure. 
+9. Lazy Loading / Code Splitting - Application Performance: 
+Use lazy loading/code splitting so users load only the modules required for their role and current 
+workflow. Customer, Staff, Shop Owner and Super Admin functionality should not unnecessarily 
+load together. 
+Why: 
+Your app has four different interfaces. A Customer should not need to load the entire Shop 
+Owner/Super Admin application. 
+10. Before/After Service Photos — Future Feature Do not implement in V2.0. Keep it registered 
+in the Feature Registry/Future Features architecture so it can be enabled later without 
+redesigning the core system. 
+Staff may optionally upload before/after photos against a completed Booking/Service Task. 
+Photos may be shown to the Customer as service completion proof. This feature must remain 
+optional and must not be mandatory for completing a task. 
+Why: 
+ 
+
+
+================================================================================
+PAGE 66
+================================================================================
+ 
+It can become valuable proof that the service was actually performed 
+ 

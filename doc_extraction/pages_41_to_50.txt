@@ -1,0 +1,361 @@
+
+================================================================================
+PAGE 41
+================================================================================
+ 
+Shop Information 
+Customer / Staff / Shop 
+Services 
+Customer Booking 
+Service Pricing 
+Customer Booking 
+AMC Plans 
+Customer AMC 
+Working Days 
+Customer Booking 
+Time Slots 
+Customer Booking 
+Blocked Dates 
+Booking / Customer / Staff 
+Reschedule 
+Restriction 
+Booking / Service / AMC 
+Cancellation Rules 
+Customer / Staff / Dashboard 
+Payments 
+Customer Checkout / Orders 
+Razorpay 
+Shop-specific Online Payment 
+COD 
+Customer Checkout 
+ 
+
+
+================================================================================
+PAGE 42
+================================================================================
+ 
+Social Links 
+Customer Home 
+Staff Management 
+Staff / Tasks 
+Attendance 
+Staff / Shop Owner 
+Productivity 
+Shop Owner 
+AI Services 
+Customer AI 
+Customer Export 
+Shop Owner 
+ 
+CRITICAL CHANGE SYNCHRONIZATION 
+If a Shop Owner changes something that affects an existing Booking, Service, AMC or Task, 
+the system must identify affected records and update all relevant modules. 
+Example: 
+Shop Owner blocks a date 
+↓ 
+System finds affected bookings 
+↓ 
+Customer​
+ → Notification / updated status 
+Staff​
+ → Assigned task updated 
+ 
+
+
+================================================================================
+PAGE 43
+================================================================================
+ 
+Shop Owner​
+ → Dashboard/task updated 
+Booking​
+ → Reschedule/Cancellation workflow 
+Nothing should remain as an outdated task or status in another module. 
+ 
+5. Profile 
+●​ Owner Profile 
+●​ Help 
+●​ Logout 
+ 
+ 
+SUPER ADMIN  
+1. Dashboard 
+Live platform analytics 
+●​ Total Shops 
+●​ Active Shops 
+●​ Pending Shop Requests 
+●​ Customers 
+●​ Staff 
+●​ Orders 
+●​ Bookings 
+●​ Active AMC 
+●​ Revenue 
+●​ Growth 
+●​ State-wise Distribution 
+●​ City-wise Distribution 
+●​ Top Performing Shops 
+●​ Least Active Shops 
+●​ Platform Health 
+Filters 
+ 
+
+
+================================================================================
+PAGE 44
+================================================================================
+ 
+●​ Today 
+●​ Week 
+●​ Month 
+●​ Quarter 
+●​ Year 
+●​ Custom Date Range 
+ 
+2. Shops 
+Shop Requests 
+Collect: 
+●​ Shop Name 
+●​ Owner Name 
+●​ GST 
+●​ Udyam Registration 
+●​ Required verification documents 
+●​ Mobile 
+●​ Address 
+●​ Pincode 
+●​ City 
+●​ State 
+●​ Country 
+●​ Shop Logo 
+Request Status 
+●​ Pending 
+●​ Under Review 
+●​ Correction Required 
+●​ Approved 
+●​ Rejected 
+Approved Shop 
+Super Admin can: 
+●​ View 
+●​ Activate 
+●​ Suspend 
+●​ Review 
+ 
+
+
+================================================================================
+PAGE 45
+================================================================================
+ 
+●​ View activity 
+●​ View customers 
+●​ View staff 
+●​ View orders 
+●​ View bookings 
+●​ View AMC 
+●​ View revenue 
+Suspension never deletes historical data. 
+ 
+3. TIMEZONE CONTROL 
+Shop Request 
+Pincode/Location → Global Timezone Master → Super Admin Verification 
+After approval: 
+One Shop = One Fixed Timezone 
+Shop Owner, Staff and Customer cannot change it. 
+Only Super Admin can change it. 
+Used for 
+●​ Bookings 
+●​ Services 
+●​ AMC 
+●​ Orders 
+●​ Payments 
+●​ Tasks 
+●​ Attendance 
+●​ Notifications 
+●​ Reports 
+●​ Audit 
+Time 
+Server UTC → Shop Timezone → Displayed Local Time 
+Mobile/device time must never be trusted for official records. 
+ 
+
+
+================================================================================
+PAGE 46
+================================================================================
+ 
+Staff Auto Checkout 
+If Staff forgets checkout: 
+Auto Checkout = 11:59 PM Shop Local Time 
+Independent of Shop closing time. 
+ 
+4. USERS & ROLES 
+Super Admin manages: 
+●​ Customers 
+●​ Shop Owners 
+●​ Staff 
+●​ Super Admins 
+Core relationship 
+User → Role → Shop 
+A customer can belong to multiple Shops. 
+A user can have multiple applicable roles. 
+All access must be enforced at the backend/database level. 
+ 
+5. FEATURE & SUBSCRIPTION CONTROL CENTER 
+⭐ 
+This is the most important future-ready section. 
+Do not hard-code features such as AI directly into individual modules. 
+Instead create: 
+Feature Registry → Plans → Shop Entitlements → Usage Limits 
+Super Admin Navigation 
+ 
+
+
+================================================================================
+PAGE 47
+================================================================================
+ 
+Subscriptions & Features 
+A. Plans 
+Super Admin can create/manage: 
+●​ Plan Name 
+●​ Description 
+●​ Price 
+●​ Billing Cycle 
+●​ Active / Inactive 
+●​ Included Features 
+●​ Feature Limits 
+Example: 
+Basic 
+●​ AI Text: 3/month 
+●​ Photo AI: OFF 
+Pro 
+●​ AI Text: 100/month 
+●​ Photo AI: 20/month 
+Enterprise 
+●​ AI Text: Unlimited 
+●​ Photo AI: Unlimited 
+ 
+B. Feature Registry 
+Every optional/future feature should exist as a configurable feature. 
+Example: 
+●​ AI Text 
+●​ AI Photo 
+●​ Product Recommendation 
+●​ Aquarium Care Guidance 
+●​ Customer Assistant 
+●​ Shop Business Assistant 
+●​ Order Assistance 
+ 
+
+
+================================================================================
+PAGE 48
+================================================================================
+ 
+●​ AMC Intelligence 
+●​ Staff Assistant 
+●​ Business Analytics AI 
+●​ Future Feature X 
+Each feature has: 
+●​ Feature ID 
+●​ Feature Name 
+●​ Description 
+●​ Active / Inactive 
+●​ Applicable Roles 
+●​ Available Plans 
+●​ Usage Limit Type 
+Do not build a new subscription architecture when adding a future feature. 
+Add the feature to the Feature Registry and configure its entitlement. 
+ 
+C. Shop Entitlements 
+Super Admin can select: 
+Shop → Subscription/Plan → Features 
+and see: 
+Feature 
+Status 
+Limit 
+Usage 
+AI Text 
+ON 
+3/month 
+2 
+Photo 
+AI 
+OFF 
+— 
+— 
+Future 
+Feature 
+OFF 
+— 
+— 
+ 
+
+
+================================================================================
+PAGE 49
+================================================================================
+ 
+Super Admin can override individual Shop entitlements where required. 
+ 
+D. Usage Limits 
+Support: 
+●​ Unlimited 
+●​ Per Month 
+●​ Per Day 
+●​ Per User 
+●​ Per Shop 
+●​ Feature-specific limits 
+This prevents rebuilding the system later. 
+ 
+E. Subscription Status 
+Support: 
+●​ Trial 
+●​ Active 
+●​ Expired 
+●​ Suspended 
+●​ Cancelled 
+Future-ready for automated subscription billing. 
+ 
+6. AI MANAGEMENT 
+AI becomes a feature inside the Feature & Subscription Control Center, not a completely 
+separate hard-coded system. 
+Current Features 
+●​ AI Text Questions 
+●​ AI Photo Questions 
+Everything else: 
+ 
+
+
+================================================================================
+PAGE 50
+================================================================================
+ 
+Registered but Disabled / Future 
+Super Admin controls 
+●​ Global AI ON/OFF 
+●​ Shop AI ON/OFF 
+●​ Text question limit 
+●​ Photo question limit 
+●​ Feature availability 
+●​ Usage 
+●​ Plan entitlement 
+Global Kill Switch 
+If: 
+Global AI = OFF 
+→ AI unavailable across the entire platform. 
+Even if a Shop has AI enabled. 
+Shop Example 
+Shop A 
+●​ AI: ON 
+●​ Text: 3/month 
+●​ Photo: OFF 
+Shop B 
+●​ AI: ON 
+●​ Text: 100/month 
+●​ Photo: ON 
+●​ Photo: 20/month 
+Shop Owner can view usage, but cannot change entitlement or limits. 
+ 
+7. PAYMENTS 
+ 

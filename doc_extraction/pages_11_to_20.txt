@@ -1,0 +1,361 @@
+
+================================================================================
+PAGE 11
+================================================================================
+ 
+Authentication must be common and secure across Customer, Staff, Shop Owner and Super 
+Admin. 
+ 
+Login Flow 
+ 
+- Registered Mobile Number 
+- OTP verification when required 
+- Create 4-digit PIN 
+- Optional Fingerprint / Face ID for supported devices 
+- Secure session management 
+ 
+Security Rules 
+ 
+- New device/login → OTP verification required. 
+- Forgot PIN → OTP verification → create new PIN. 
+- Biometric is only a convenience layer; secure authentication must remain available through 
+PIN/OTP. 
+- Server must control authentication, session expiry and timestamps. 
+- Mobile/device time must never be trusted for official transactions or attendance. 
+- Role and Shop access must always be validated server-side. 
+- A user may have multiple roles and/or multiple connected Shops; access must be determined 
+by User + Role + Shop relationship. 
+- Customer, Staff and Shop Owner must never access another Shop's data. 
+- Super Admin has platform-level access according to Super Admin permissions. 
+- Logout must invalidate the active session securely. 
+- Support secure session/device management and the ability to revoke a trusted device/session. 
+ 
+
+
+================================================================================
+PAGE 12
+================================================================================
+ 
+ 
+Authentication must work consistently across supported Mobile, Tablet and Web interfaces. 
+ 
+IMPORTANT: 
+Authentication and authorization must be enforced at the backend/API/database level. Hiding 
+options in the frontend is not sufficient security. 
+ 
+CUSTOMER MODULE 
+Bottom Navigation 
+●​ Home 
+●​ Shop 
+●​ Book 
+●​ Profile 
+ 
+1.Home 
+Display 
+●​ Auto Sliding Gallery - (Gallery images must come from the Shop Owner Gallery 
+configuration) 
+●​ My Activities 
+●​ Recent Orders 
+●​ AI Assistant -(Controlled by Super Admin → AI Management. Super Admin controls AI 
+entitlement, feature availability and usage limits. Shop Owner can view AI 
+availability/usage under Business → AI Services. Shop Owner cannot control AI 
+limits.Customer can use AI only when AI is enabled for the active shop and the 
+applicable limit is available.) 
+●​ Connect with Shop -(Controlled by Shop Owner → Business → Social) 
+○​ WhatsApp 
+○​ Instagram  
+(Home should always display the content of the currently selected/active shop: Active Shop 
+→ Shop Gallery / Activities / Orders / AI / Social LinksThis prevents one shop's gallery, AI 
+entitlement, orders or WhatsApp link from appearing under another shop.) 
+ 
+
+
+================================================================================
+PAGE 13
+================================================================================
+ 
+ 
+ 
+2.Shop 
+Display (based on products listed by shop owner in there shop section)  
+●​ Search 
+●​ Categories 
+●​ Products 
+●​ Cart 
+●​ Order History 
+●​ Product Requests 
+Product Request allows customer to submit: 
+●​ Item Name 
+●​ Attach Photo - Optional, maximum 1 photo  
+●​ Notes 
+Status 
+●​ Requested → Automatically created when Customer submits 
+●​ Confirmed → Shop Owner 
+●​ Arrived → Shop Owner 
+●​ Cancelled → Customer or Shop Owner 
+Important: Once the Shop Owner marks it Confirmed, the customer should not be able to 
+cancel it directly. The Shop Owner can cancel it if required. 
+Final Status Flow 
+Requested → Confirmed → Arrived 
+Possible cancellation: 
+Requested → Cancelled 
+Confirmed → Cancelled (Shop Owner only) 
+I would not add more statuses. Keep Product Request lightweight and separate from the 
+actual Order system. 
+ 
+ 
+
+
+================================================================================
+PAGE 14
+================================================================================
+ 
+3.Book  
+●​ New Booking 
+○​ Services available → Shop Owner → Business → Products & Services 
+○​ Customer must select ONE Tank before booking. 
+○​ Available date/time → Shop Owner → Business → Time Slots & Working 
+Days 
+○​ Reschedule rules → Shop Owner → Business → Reschedule Restriction 
+●​ AMC 
+○​ AMC Plans → Shop Owner → Business → AMC Plans 
+○​ Customer selects ONE Tank for the AMC. 
+○​ AMC pricing/plan details come from the selected shop. 
+●​ Booking History 
+○​ Shows customer's bookings for the Active Shop. 
+Every Booking and AMC → exactly ONE Tank. 
+ 
+ 
+4.Profile 
+Display 
+●​ My Tanks -(Customer's tank master; customer can add/manage multiple tanks ) 
+●​ Addresses -(Mandatory before any service/booking /amc/orders,Customer's saved 
+addresses) 
+●​ Connected Shops - Customer can connect to multiple shops 
+●​ Request New Role -(Request access/role, if applicable. ) 
+●​ Help - (Super Admin → Help & Support ) 
+●​ Logout 
+Support multiple shops. 
+Customer can switch active shop. 
+ 
+STAFF MODULE 
+Keep the Staff application extremely simple. 
+ 
+
+
+================================================================================
+PAGE 15
+================================================================================
+ 
+Bottom Navigation 
+●​ Home 
+●​ Tasks 
+●​ Profile 
+1. Home 
+●​ Today's Tasks 
+●​ Pending 
+●​ Completed 
+●​ Check-In / Check-Out 
+●​ Today's Activity Count 
+Source: Shop Owner → Staff Management / assigned tasks  
+2. Tasks  
+●​ Due 
+●​ Customer 
+●​ Tank 
+●​ Service 
+●​ Order 
+●​ Status 
+●​ Action 
+When staff clicks View 
+Display only 
+●​ Customer Name 
+●​ Selected Tank 
+○​ Photo 
+○​ Tank Name 
+○​ Size 
+○​ Type (if available) 
+○​ Livestock (if available) 
+●​ Customer Note 
+●​ Shop Note 
+No unnecessary customer history, AMC history, timeline or analytics. 
+Purpose - Staff only needs to identify the correct tank and complete assigned work. 
+ 
+
+
+================================================================================
+PAGE 16
+================================================================================
+ 
+3. Profile 
+●​ Staff Name 
+●​ Profile Photo 
+●​ Assigned Shop 
+●​ Attendance 
+●​ Attendance History 
+●​ Activity / Task History 
+●​ Help 
+●​ Logout 
+STAFF RULES 
+●​ Staff can Check In / Check Out. 
+●​ Staff can view and update only their assigned tasks. 
+●​ Staff can view the tank linked to their task. 
+●​ Staff cannot modify Customer Notes or Shop Notes. 
+●​ Staff cannot manage Products, Services, Pricing, AMC Plans, Staff, or Business 
+Settings. 
+ATTENDANCE RULES 
+1. One Daily Attendance Record 
+For each Staff + Shop + Shop Local Date, maintain one attendance record. 
+The system stores: 
+●​ First Check-In = Attendance Start 
+●​ Last Check-Out = Attendance End 
+●​ auto_checkout 
+●​ Working Minutes 
+Staff may Check In / Check Out multiple times during the day, but the system does not create 
+separate attendance records. 
+Example 
+●​ 9:00 AM → Check In 
+●​ 1:00 PM → Check Out 
+●​ 2:00 PM → Check In 
+●​ 7:00 PM → Check Out 
+ 
+
+
+================================================================================
+PAGE 17
+================================================================================
+ 
+Attendance record: 
+First Check-In = 9:00 AM​
+Last Check-Out = 7:00 PM 
+Working Hours = 10 hours 
+The system does not deduct the break between Check-Out and Check-In. This is 
+intentional. 
+ 
+2. Attendance Time 
+●​ Server time is the only source of attendance time. 
+●​ The Shop's configured timezone determines the attendance date and displayed time. 
+●​ Device time and device timezone are completely ignored. 
+●​ Store timestamps in UTC. 
+●​ Working hours are calculated using server timestamps. 
+●​ Staff cannot manually edit attendance times or working hours. 
+ 
+3. Attendance Rules 
+●​ Staff cannot Check Out without first Checking In. 
+●​ Staff cannot Check In while already Checked In. 
+●​ First valid Check-In of the Shop Local Date becomes the Attendance Start. 
+●​ Every valid Check-Out updates the Last Check-Out. 
+●​ Multiple Check-In / Check-Out actions are allowed during the same day. 
+●​ Attendance data must not be overwritten incorrectly. 
+ 
+4. Auto Check-Out 
+If Staff is still Checked In at 11:59:59 PM Shop Local Time: 
+●​ System automatically records 11:59:59 PM as the Last Check-Out. 
+●​ This is independent of Shop closing time. 
+●​ Auto Check-Out is generated using server time. 
+●​ Set auto_checkout = true. 
+●​ If Staff has already Checked Out, no Auto Check-Out is created. 
+ 
+ 
+
+
+================================================================================
+PAGE 18
+================================================================================
+ 
+5. Attendance Correction 
+●​ Only Shop Owner/Admin can correct attendance. 
+●​ Staff cannot edit or delete attendance records. 
+●​ Corrections must be audited. 
+●​ Original values must be retained in the audit history. 
+ 
+FUTURE GPS SUPPORT 
+The attendance architecture should be GPS-ready without requiring a change to the basic 
+attendance model. 
+When GPS is enabled, capture location during Check-In and Check-Out. 
+Store, where applicable: 
+●​ Latitude 
+●​ Longitude 
+●​ GPS Accuracy 
+●​ Location Capture Time 
+The system can validate whether Staff is within the Shop's permitted GPS radius before 
+allowing Check-In/Check-Out. 
+Recommended GPS Rule 
+Shop Location + Allowed Radius → GPS Validation → Check In / Check Out 
+Do not continuously track Staff GPS unless required in the future. Check-In/Check-Out 
+location capture is sufficient for basic attendance verification. 
+ 
+CORE ARCHITECTURE 
+1 Staff + 1 Shop + 1 Shop Local Date = 1 Attendance Record 
+First Check-In → Attendance Start 
+Last Check-Out → Attendance End 
+ 
+
+
+================================================================================
+PAGE 19
+================================================================================
+ 
+If there is No Check-Out by 11:59:59 PM → Automatic Check-Out -If Staff has not checked 
+out, the system automatically creates an Auto Check-Out at 11:59 PM Shop Local Time. 
+This is independent of Shop closing time 
+Server Time = Source of Truth 
+Shop Timezone = Attendance Date & Display 
+This keeps the attendance system simple, fast, scalable, and ready for future GPS 
+functionality. 
+3. Task Status 
+Keep task status simple: 
+Assigned → In Progress → Completed 
+If the task could not be completed: 
+Not Completed 
+Important 
+Staff must not use Not Completed simply because they forgot, ignored, or did not work on the 
+task. 
+If Staff selects Not Completed, a mandatory reason must be selected: 
+●​ Customer unavailable 
+●​ Customer requested reschedule 
+●​ Required material/product unavailable 
+●​ Access/site issue 
+●​ Other 
+If Other is selected, a short explanation is mandatory. 
+If staff does nothing, the task remains Pending/Assigned and can become Overdue based on 
+the due date/time. 
+This clearly separates: 
+Pending/Overdue = Work has not been completed. 
+Not Completed = Staff attempted/processed the task but could not complete it, with a 
+recorded reason. 
+ 
+
+
+================================================================================
+PAGE 20
+================================================================================
+ 
+Shop Owner should be able to see the reason. 
+ 
+4. Task Accountability 
+Every important task action should record: 
+●​ Staff Name 
+●​ Task 
+●​ Status 
+●​ Date 
+●​ Server Time 
+This should create a clear activity history for the Shop Owner. 
+5. Task Access 
+Staff must only access: 
+Logged-in Staff → Assigned Task → Linked Customer → Selected Tank 
+Staff must not be able to access another staff member's task or another unrelated tank by 
+changing an ID, URL, or API request. 
+Permission must be enforced at the backend/database level, not only by hiding options in the 
+app. 
+6. Productivity 
+Productivity should be calculated from actual task records, not manually entered by Staff. 
+Display for Shop Owner: 
+●​ Total Assigned Tasks 
+●​ Completed Tasks 
+●​ Pending Tasks 
+●​ Overdue Tasks 
+●​ Not Completed Tasks 
+●​ Services Completed 
+●​ AMC Visits Completed 
+●​ Orders Delivered 
+ 

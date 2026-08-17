@@ -1,0 +1,204 @@
+
+================================================================================
+PAGE 61
+================================================================================
+ 
+ 
+The application must be developed as a portable, standards-based application and must 
+not become technically dependent on Emergent. 
+ 
+Source Code 
+ 
+- All application source code must remain exportable and independently deployable. 
+- Do not implement core business logic only through proprietary/no-code platform 
+features. 
+- Business rules, authentication, authorization, workflows, APIs and database logic must 
+exist in the application's own source code. 
+- Avoid unnecessary platform-specific dependencies that prevent migration. 
+ 
+Database 
+ 
+- Use a production-grade relational database with a clear, documented schema and 
+relationships. 
+- Prefer PostgreSQL for the primary transactional database unless a documented 
+technical reason requires another database. 
+- Database schema, migrations, indexes, constraints and seed/master data must be part 
+of the project and exportable. 
+- Do not make the application dependent on an inaccessible proprietary database 
+structure. 
+- All important business data must be exportable in standard formats. 
+ 
+Architecture 
+ 
+- Use a modular backend with clear separation between: 
+ 
+
+
+================================================================================
+PAGE 62
+================================================================================
+ 
+  Authentication 
+  Users/Roles 
+  Shops 
+  Customers 
+  Tanks 
+  Products 
+  Orders 
+  Bookings 
+  AMC 
+  Tasks 
+  Staff/Attendance 
+  Payments 
+  Notifications 
+  AI 
+  Subscriptions/Entitlements 
+  Administration 
+ 
+- Frontend and backend must communicate through documented APIs. 
+- Core business logic must remain in the backend and must not depend on frontend 
+behavior. 
+- External services such as Razorpay, Google Maps, AI providers, WhatsApp and storage 
+must be integrated through replaceable service interfaces wherever practical. 
+ 
+Deployment 
+ 
+ 
+
+
+================================================================================
+PAGE 63
+================================================================================
+ 
+- The application must be capable of running independently outside Emergent. 
+- Environment-specific configuration must use environment variables/configuration files 
+and must not be hard-coded. 
+- Development, Staging and Production configurations must remain separate. 
+- Database migrations must be reproducible on a new environment. 
+- File/image storage must use portable object-storage architecture rather than storing 
+important files only inside the application server. 
+ 
+Documentation 
+ 
+Maintain documentation for: 
+ 
+- System architecture 
+- Database schema 
+- API endpoints 
+- Authentication/authorization 
+- Environment variables 
+- External integrations 
+- Background jobs 
+- Scheduled jobs 
+- Database migrations 
+- Deployment procedure 
+- Backup and recovery 
+- Third-party services 
+ 
+ 
+
+
+================================================================================
+PAGE 64
+================================================================================
+ 
+IMPORTANT: 
+ 
+The application must remain deployable independently if Emergent is no longer used. 
+ 
+No critical business data, business logic or functionality should depend exclusively on 
+Emergent. 
+ 
+FINAL PRODUCTION & PRODUCT QUALITY REQUIREMENTS 
+================================================== 
+ 
+1. Information Minimization Principle -Every screen should display only the information required 
+for the current user's next action or decision. 
+Customer → What do I need to do? 
+Staff → What do I need to do today? 
+Shop Owner → Which customer/task needs attention? 
+Super Admin → Which shop/platform area needs attention? 
+Avoid unnecessary history, analytics, fields, timelines and duplicate information. 
+2. Atomic Inventory & Order Protection - Inventory and Order Operations must be atomic. 
+When multiple customers attempt to purchase the same limited-stock product simultaneously, 
+the backend must prevent overselling and race conditions. Stock validation and stock deduction 
+must happen server-side as one safe transaction/atomic operation.Inventory Reservation: If the 
+application reserves limited stock before payment, reservations must have a server-controlled 
+expiry and automatically release stock when payment/order completion does not occur. 
+Reservation logic must be atomic and must never cause overselling. 
+Why: 
+If only 1 product is available and 2 customers click Buy at almost the same time, only one order 
+should succeed. 
+3. Transaction Status / Event History - Important transaction status changes must maintain an 
+immutable event/history record. 
+Store: 
+Transaction/Order ID 
+Previous Status 
+New Status 
+Changed By 
+User/Role 
+Server Timestamp 
+Reason, where applicable 
+The current status must remain available separately for fast display. 
+you should always be able to know who changed it, when and from what to what.When a 
+transaction status changes, the system must record each change, such as Requested → 
+ 
+
+
+================================================================================
+PAGE 65
+================================================================================
+ 
+Confirmed → Assigned → In Progress → Done, where applicable,so it is always possible to 
+identify who changed it, when it changed, and the previous/new status. 
+4. Caching & Performance -Caching: 
+Use a suitable caching layer for high-read/low-change data and frequently accessed 
+dashboard/analytics information where required. Cache must never become the source of truth; 
+the database remains authoritative. Cache invalidation must occur when relevant Shop data 
+changes.Cached data must never override authoritative database data. 
+5. API Rate Limiting & Abuse Protection - API Security: 
+Implement server-side API rate limiting, throttling and abuse protection for authentication, AI, 
+payment, search, upload and other sensitive/high-traffic APIs. 
+Why: 
+As you reach thousands of shops and lakhs/millions of transactions, one user/device/API cannot 
+be allowed to overload the system. 
+6. Database Connection Pooling- Database Performance: 
+Use appropriate database connection pooling and query management. Do not create 
+unnecessary database connections for every request. 
+Why: 
+Thousands of shops and many concurrent users can otherwise exhaust database connections. 
+7. Automatic Backup & Recovery - Backup & Recovery: 
+Implement automatic database backups and define a recovery strategy. Backups must be 
+protected from accidental deletion and periodically verified for recoverability. 
+Why: 
+Your data includes customers, tanks, orders, payments, AMC, attendance and business 
+records. Losing this data would be catastrophic. 
+8. Monitoring & Error Tracking -System Monitoring: 
+Monitor application errors, API failures, database performance, background jobs, payment 
+integrations, notifications and other critical services. Failed operations must be logged and 
+traceable. 
+Why: 
+With 5,000+ shops, you cannot depend on users reporting every failure. 
+9. Lazy Loading / Code Splitting - Application Performance: 
+Use lazy loading/code splitting so users load only the modules required for their role and current 
+workflow. Customer, Staff, Shop Owner and Super Admin functionality should not unnecessarily 
+load together. 
+Why: 
+Your app has four different interfaces. A Customer should not need to load the entire Shop 
+Owner/Super Admin application. 
+10. Before/After Service Photos — Future Feature Do not implement in V2.0. Keep it registered 
+in the Feature Registry/Future Features architecture so it can be enabled later without 
+redesigning the core system. 
+Staff may optionally upload before/after photos against a completed Booking/Service Task. 
+Photos may be shown to the Customer as service completion proof. This feature must remain 
+optional and must not be mandatory for completing a task. 
+Why: 
+ 
+
+
+================================================================================
+PAGE 66
+================================================================================
+ 
+It can become valuable proof that the service was actually performed 
+ 

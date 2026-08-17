@@ -1,0 +1,339 @@
+
+================================================================================
+PAGE 31
+================================================================================
+ 
+●​ Create AMC Plan 
+●​ Edit AMC Plan 
+●​ Active / Inactive 
+●​ Set AMC Duration 
+●​ Set Visit Frequency 
+●​ Set Number of Visits 
+●​ Set applicable Tank Size 
+●​ Set Price / Price Range 
+Source 
+Shop Owner → Business → AMC Plans 
+Display 
+Customer → Book → AMC 
+AMC Tank Rule 
+Customer can have multiple Tanks. 
+But: 
+One AMC = One Selected Tank 
+Customer selects the Tank for that AMC. 
+AMC Visits 
+Customer can see: 
+●​ Total Visits 
+●​ Completed Visits 
+●​ Remaining Visits 
+AMC Payment Rule 
+AMC is not a per-visit payment. 
+Once the AMC is paid/accepted: 
+●​ Individual AMC visits do not require payment. 
+●​ Rescheduling an AMC visit does not create another payment. 
+ 
+
+
+================================================================================
+PAGE 32
+================================================================================
+ 
+●​ Existing customers can be marked Already Paid by Shop Owner. 
+AMC Completion 
+Staff → Done 
+↓ 
+Customer → Confirm Completed 
+↓ 
+Customer Confirmed 
+Customer confirmation is required as proof that the AMC visit was completed. 
+ 
+4. STAFF MANAGEMENT 
+Shop Owner can manage 
+●​ Staff List 
+●​ Staff Requests 
+●​ Add Staff 
+●​ Edit Staff 
+●​ Active / Inactive Staff 
+●​ Attendance 
+●​ Productivity 
+Attendance 
+Show: 
+●​ Present 
+●​ Absent 
+●​ Half Day 
+●​ Full Day 
+●​ Late Check-In 
+●​ Check-In Time 
+●​ Check-Out Time 
+●​ Total Working Hours 
+●​ Attendance History 
+ 
+
+
+================================================================================
+PAGE 33
+================================================================================
+ 
+Productivity 
+Show: 
+●​ Total Tasks Completed 
+●​ Services Completed 
+●​ AMC Visits 
+●​ Orders Delivered 
+●​ Total Activities 
+Attendance Security 
+●​ Official time comes from Server Time. 
+●​ Mobile/device time must never be used. 
+●​ Store timestamp in UTC. 
+●​ Display using the Shop's fixed timezone. 
+●​ Staff cannot manipulate attendance by changing mobile date/time. 
+Auto Check-Out 
+If Staff forgets to Check Out: 
+System automatically checks out Staff at 11:59 PM according to the Shop's 
+fixed timezone. 
+Do not use Shop closing time for auto-checkout. 
+Record: 
+●​ Check-In 
+●​ Auto Check-Out 
+●​ Total Working Hours 
+●​ Auto Check-Out status 
+ 
+5. BUSINESS OPERATIONS 
+Business Time Zone 
+Display 
+●​ Approved Shop Time Zone 
+●​ Read Only 
+ 
+
+
+================================================================================
+PAGE 34
+================================================================================
+ 
+Source 
+Shop Request → Pincode/Location → Super Admin Verification → Global Timezone 
+Master 
+Once approved: 
+One Shop = One Fixed Time Zone 
+Only Super Admin can change it. 
+Shop Owner, Staff and Customer cannot change it. 
+Used For 
+●​ Bookings 
+●​ Services 
+●​ AMC 
+●​ Orders 
+●​ Payments 
+●​ Tasks 
+●​ Attendance 
+●​ Notifications 
+●​ Reports 
+●​ Audit records 
+Time Rule 
+Server UTC Time → Shop Fixed Timezone 
+Never use the user's mobile/device time. 
+ 
+Working Days 
+Shop Owner selects available working days. 
+Example: 
+●​ Monday → Available 
+●​ Tuesday → Available 
+●​ Sunday → Closed 
+Rule 
+ 
+
+
+================================================================================
+PAGE 35
+================================================================================
+ 
+Closed day: 
+→ No new bookings. 
+Existing bookings: 
+→ Follow configured reschedule/cancellation workflow. 
+ 
+Time Slots 
+Shop Owner can: 
+●​ Configure available time slots 
+●​ Set different slots for different days 
+●​ Enable / Disable slots 
+Source 
+Business Operations → Time Slots 
+Used By 
+Customer → Book → Available Slots 
+ 
+Block Specific Dates 
+Shop Owner can block: 
+●​ Holidays 
+●​ Personal Leave 
+●​ Shop Closure 
+●​ Other unavailable dates 
+Rule 
+Blocked date: 
+→ No new bookings. 
+Existing bookings are not automatically deleted. 
+ 
+
+
+================================================================================
+PAGE 36
+================================================================================
+ 
+System identifies affected bookings and allows the applicable reschedule/cancellation workflow. 
+Customer, Staff and Shop Owner must receive the relevant update. 
+ 
+Reschedule Restriction 
+Shop Owner selects: 
+●​ 12 Hours 
+●​ 24 Hours 
+●​ 48 Hours 
+Applies To 
+Customer-initiated rescheduling of: 
+●​ Bookings 
+●​ Service Bookings 
+●​ Scheduled AMC Visits 
+Customer cannot reschedule within the configured restriction window. 
+ 
+Cancellation Rules 
+Shop Owner configures cancellation rules for applicable transactions. 
+Cancellation must update the same transaction across: 
+Customer → Status 
+Staff → Task 
+Shop Owner → Dashboard 
+Original Booking/Service/AMC → Status 
+No disconnected or duplicate records. 
+ 
+6. PAYMENTS 
+ 
+
+
+================================================================================
+PAGE 37
+================================================================================
+ 
+Online Payment 
+ON / OFF 
+COD 
+ON / OFF 
+ 
+Razorpay 
+Each Shop must have its own Razorpay payment relationship/account. 
+Shop Owner Flow 
+Business → Payments → Apply / Connect Razorpay 
+↓ 
+Razorpay onboarding 
+↓ 
+KYC / Verification 
+↓ 
+Under Review 
+↓ 
+Active / Needs Action / Suspended 
+Important 
+●​ Aquaworld must not create/store Razorpay login passwords. 
+●​ Razorpay handles onboarding and KYC. 
+●​ Aquaworld stores the Shop's Razorpay account/connection status. 
+●​ Razorpay credentials/secrets remain server-side and secured. 
+●​ Shop Owner can see connection and verification status. 
+●​ Shop Owner cannot override Razorpay's KYC/activation status. 
+Super Admin 
+Super Admin → Payment Management can view: 
+ 
+
+
+================================================================================
+PAGE 38
+================================================================================
+ 
+●​ Shop 
+●​ Razorpay Account ID 
+●​ Connection Status 
+●​ KYC/Activation Status 
+●​ Requirements / Remarks 
+●​ Last Status Update 
+Multiple Shops 
+Aquaworld Platform 
+→ Shop A → Razorpay Account A​
+ → Shop B → Razorpay Account B​
+ → Shop C → Razorpay Account C 
+Never mix payment accounts or transactions between Shops. 
+ 
+Order Payment 
+When Razorpay is active: 
+Customer → Order → Pay Online → Razorpay → Server Verification → Paid 
+COD: 
+Customer → Order → COD → Delivery → Payment Collected 
+Payment must be verified by the server/webhook before marking the transaction as Paid. 
+ 
+Services & AMC Payment 
+Online payment for Services and AMC is OFF by default. 
+Architecture should remain ready to enable it in future. 
+AMC does not require payment for every visit. 
+ 
+7. SOCIAL LINKS 
+Shop Owner can configure: 
+ 
+
+
+================================================================================
+PAGE 39
+================================================================================
+ 
+●​ WhatsApp 
+●​ Instagram 
+●​ Facebook (Future) 
+Source 
+Shop Owner → Business → Social Links 
+Display 
+Customer → Home → Connect with Shop 
+Only the active Shop's Social Links should appear. 
+ 
+8. CUSTOMER EXPORT 
+Shop Owner can export a clean Customer Master. 
+Columns 
+●​ Customer Name 
+●​ Joined On 
+●​ Total Orders 
+●​ Recent Order 
+●​ Total Services 
+●​ Recent Service 
+●​ Total AMC 
+●​ Current AMC 
+●​ Total Billing 
+Source 
+Shop Customer Master + Orders + Services + AMC + Payments 
+Only that Shop's customer data is exported. 
+ 
+9. AI SERVICES 
+Shop Owner can VIEW 
+ 
+
+
+================================================================================
+PAGE 40
+================================================================================
+ 
+●​ AI Assistant: Enabled / Disabled 
+●​ Usage: X / Limit 
+●​ Available AI Features 
+Example: 
+AI Assistant: Enabled​
+ Usage: 2 / 3 
+Control 
+Super Admin → AI Management 
+controls: 
+●​ AI Entitlement 
+●​ AI Availability 
+●​ Usage Limits 
+●​ AI Features 
+Shop Owner cannot change AI limits. 
+Customer Access 
+Customer can use AI only when: 
+Super Admin → AI Enabled 
+●​ 
+Active Shop → AI Available 
+●​ 
+Usage Limit Available 
+ 
+CROSS-MODULE RULE 
+Every Business Setting must directly affect the relevant module. 
+Setting 
+Affects 
+ 

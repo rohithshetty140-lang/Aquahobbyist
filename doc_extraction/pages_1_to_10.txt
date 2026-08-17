@@ -1,0 +1,318 @@
+
+================================================================================
+PAGE 1
+================================================================================
+Tab 1 
+
+
+================================================================================
+PAGE 2
+================================================================================
+ 
+Do not treat this document only as a UI/design specification. Before implementation, convert 
+these requirements into a proper scalable backend architecture, database schema, 
+relationships, indexes, API/service layer, authorization model and background-job architecture. 
+The application must remain fast as it grows to 5,000+ shops, lakhs of customers and millions of 
+orders/transactions. Avoid storing duplicated information or creating architecture that requires 
+rewriting the core system when new shops, roles, AI features, payment providers, subscription 
+plans or modules are introduced.. 
+ARCHITECTURE & DEVELOPMENT 
+REQUIREMENTS  
+This section should sit after all Customer, Staff, Shop Owner and Super Admin module 
+requirements. 
+It should contain the technical rules that Emergent must follow while developing the app: 
+Multi-tenant architecture — every record must belong to the correct Shop. 
+User → Role → Shop relationship — support multiple shops/roles without mixing data. 
+One customer → multiple tanks. 
+Booking/Service/AMC → one selected tank only. 
+Proper relational database structure; avoid duplicated data. 
+Server-side timestamps; Shop timezone fixed by Super Admin. 
+Backend authorization for Customer/Staff/Shop Owner/Super Admin. 
+Shop-level data isolation. 
+Indexed database fields for high-volume searches. 
+Pagination/lazy loading for large lists. 
+Date/week/month/quarter/year filtering. 
+Avoid loading entire historical datasets into the UI. 
+Separate transactional data from analytics/summary calculations where appropriate. 
+Payment status must be verified server-side. 
+ 
+
+
+================================================================================
+PAGE 3
+================================================================================
+ 
+Razorpay integration must be shop-specific and future-ready. 
+AI must use feature flags + shop-level entitlement + usage limits controlled by Super Admin. 
+AI usage must be tracked per Shop/User/Feature/period. 
+Notifications should be event-driven. 
+Status values should remain standardized at frontend level. 
+Audit logs for critical Super Admin actions. 
+Soft delete / Active-Inactive wherever historical data must be preserved. 
+Do not permanently delete important transactional records. 
+Background jobs for reminders, auto check-out, notifications, analytics aggregation, etc. 
+Failed background jobs/integrations must be trackable. 
+API/database queries must be optimized for large datasets. 
+File/image storage should use proper object/file storage rather than database blobs. 
+Gallery images should be optimized/compressed and loaded efficiently. 
+Search should use indexed fields. 
+Customer, Tank, Booking, Service, AMC, Order and Payment should have proper unique IDs. 
+Maintain created/updated timestamps and relevant actor IDs. 
+Maintain Shop ID on all shop-specific transactional records. 
+Prevent cross-shop data leakage at backend level. 
+Role permissions must be enforced server-side, not just through UI. 
+Customer/Staff/Shop Owner screens should load only required fields. 
+Avoid unnecessary Customer Workspace data. 
+Reporting should support large historical datasets without slowing operational screens. 
+Super Admin analytics should use scalable aggregation/query architecture. 
+System should be designed for 5,000+ shops, lakhs of customers and millions of 
+transactions/orders.All critical database operations must use appropriate database 
+ 
+
+
+================================================================================
+PAGE 4
+================================================================================
+ 
+transactions/atomic operations and concurrency controls to prevent duplicate records, double 
+booking, overselling and race conditions. 
+Architecture should allow new modules/features to be added without restructuring existing core 
+data. 
+Do not hard-code subscription limits, AI limits, payment features or future feature availability into 
+the application. These must be configurable through Super Admin wherever applicable. 
+ 
+AQUAWORLD NATURE GALLERY V2.0 
+IMPLEMENTATION CHANGE REQUEST 
+(ARCHITECTURE FREEZE – VERSION 1.0) 
+Objective 
+The application architecture has now been finalized and approved. 
+Your responsibility is to implement the approved architecture, not redesign the application. 
+Before making any changes: 
+●​ Remove obsolete screens. 
+●​ Remove duplicate components. 
+●​ Remove unused business logic. 
+●​ Remove broken navigation. 
+●​ Reuse existing components wherever possible. 
+●​ Maintain a single source of truth. 
+Do not introduce new features unless explicitly requested. 
+If you identify an improvement, implement the approved design first and provide your 
+suggestion separately. 
+ 
+CORE PRODUCT PRINCIPLES (FROZEN) 
+ 
+
+
+================================================================================
+PAGE 5
+================================================================================
+ 
+The following principles are mandatory throughout the application. 
+●​ Customer-first architecture. 
+●​ One Customer = One Workspace. 
+●​ One Customer → Multiple Tanks. 
+●​ Every Booking, Service and AMC belongs to one selected Tank. 
+●​ Manual task assignment. 
+●​ Multiple staff assignment supported. 
+●​ Mobile-first. 
+●​ Simple interface. 
+●​ Progressive Disclosure. 
+●​ Minimal clicks. 
+●​ Use standardized status terminology wherever the workflow is applicable. Different 
+transaction types may have their own required status flow. Do not create unnecessary 
+statuses or different names for the same meaning. 
+●​ No duplicate screens. 
+●​ No unnecessary information. 
+●​ Future AI Ready. 
+ 
+STATUS LANGUAGE 
+Booking = Service Booking. 
+A Booking is always for a Shop Owner configured Service. 
+Use the term Booking throughout the UI 
+Customer has 4 core transaction types 
+1.​ Booking 
+○​ Setup Service 
+○​ Maintenance Service 
+○​ Any other service configured by the Shop Owner 
+2.​ AMC 
+○​ AMC plan 
+○​ Individual AMC visits 
+3.​ Order 
+○​ Products purchased from the Shop 
+4.​ Product Request 
+○​ Customer requests a product/item that is not currently available 
+So Booking = Service Booking. We should simply call it Booking everywhere 
+Operational Status — Booking & AMC 
+ 
+
+
+================================================================================
+PAGE 6
+================================================================================
+ 
+Requested → Confirmed → Assigned → In Progress → Done 
+Optional:​
+ Cancelled / Rescheduled 
+Order Status 
+Use the simple order flow appropriate to orders. 
+Product Request Status 
+Requested → Confirmed → Arrived 
+Optional:​
+ Cancelled 
+This is actually cleaner than forcing one status vocabulary onto fundamentally different 
+workflows. 
+ 
+CONNECTED SHOPS – ARCHITECTURE 
+●​ Location: Customer → Profile → Connected Shops 
+●​ Customer can connect to multiple shops. 
+●​ Connect using: 
+○​ Shop Name search 
+○​ Shop Code 
+●​ Show: Shop Name, Logo, Location. 
+●​ Customer can Favourite connected shops. 
+●​ Customer can disconnect a shop, subject to business rules. 
+Active Shop 
+●​ Only one Active Shop at a time. 
+●​ If only one shop is connected → automatically set as Active. 
+●​ If multiple shops are connected → use the last Active Shop on next login. 
+●​ New shop connections are managed from Profile → Connected Shops. 
+●​ Daily shop switching is available from the Home → Active Shop Switcher. 
+●​ Switching Active Shop updates all shop-specific content: 
+○​ Products 
+○​ Bookings 
+○​ AMC 
+○​ Orders 
+ 
+
+
+================================================================================
+PAGE 7
+================================================================================
+ 
+○​ Activities 
+○​ AI availability 
+○​ Social Links 
+Multi-Shop + Multi-Role 
+The system must support: 
+One User → Multiple Shops → Different Roles 
+Example: 
+●​ Shop A → Customer 
+●​ Shop B → Customer 
+●​ Shop C → Staff 
+The system must maintain separately: 
+User + Shop + Role + Active Shop 
+Permissions, data and interface must always be based on the Active Shop + current Role. 
+Mandatory Rule 
+Never assume one User = one Shop = one Role. 
+The architecture must support multiple shops and multiple roles per user without creating 
+duplicate user accounts. 
+ 
+ Customer → Multiple Tanks 
+Allow one customer to manage multiple tanks while ensuring every Booking, Service and AMC 
+is connected to exactly one specific tank 
+A customer can add multiple tanks under: 
+Profile → My Tanks 
+Example: 
+●​ Living Room Tank 
+●​ Bedroom Tank 
+●​ Office Tank 
+ 
+
+
+================================================================================
+PAGE 8
+================================================================================
+ 
+No duplicate customer profile is created. 
+2. Tank Information 
+Keep My Tanks simple. 
+Required: 
+●​ Tank Name 
+●​ Tank Photo 
+Optional: 
+●​ Tank Size 
+●​ Tank Type 
+●​ Livestock 
+3. Tank Notes 
+Each tank has two independent notes: 
+Customer Note 
+●​ Customer can create/edit. 
+●​ Shop Owner and Staff can view. 
+●​ Shop Owner and Staff cannot edit/delete. 
+Shop Note 
+●​ Shop Owner can create/edit/delete. 
+●​ Customer and Assigned Staff can view. 
+●​ Customer and Staff cannot edit/delete. 
+Notes belong to the specific Tank, not to the general Customer. 
+4. One Transaction = One Tank 
+Every: 
+●​ Booking 
+●​ Service 
+●​ AMC 
+●​ Applicable Order 
+must be linked to exactly ONE selected Tank. 
+ 
+
+
+================================================================================
+PAGE 9
+================================================================================
+ 
+Multi-tank selection is not allowed. 
+If a customer needs service for two tanks, two separate transactions must be created. 
+5. Transaction Flow 
+My Tanks → Select ONE Tank → Booking / Service / AMC 
+If the customer has no tank configured, prompt: 
+“Please add your tank first.” 
+6. Staff & Shop Owner 
+When viewing a task, show only the specific tank linked to that task: 
+●​ Tank Photo 
+●​ Tank Name 
+●​ Tank Size 
+●​ Tank Type (if available) 
+●​ Livestock (if available) 
+●​ Customer Note 
+●​ Shop Note 
+Do not show unnecessary tank history, timeline, analytics or other tank information. 
+7. Source of Truth 
+Customer → Tank → Booking / Service / AMC / applicable Order 
+Tank information must not be duplicated inside transactions. 
+Use the Tank ID as the permanent reference. 
+FROZEN RULE 
+One customer can have multiple tanks, but every individual Booking, Service, 
+AMC and applicable Order belongs to exactly ONE selected tank. Customer 
+Note and Shop Note belong to that specific tank. 
+The objective is to allow a customer to maintain multiple tanks while ensuring that every 
+Booking, Service and AMC is associated with exactly ONE tank.  
+ 
+
+
+================================================================================
+PAGE 10
+================================================================================
+ 
+CUSTOMER NOTES 
+Maintain two completely independent notes. 
+Customer Note 
+Editable only by Customer. 
+Visible to: 
+●​ Customer 
+●​ Shop Owner 
+●​ Assigned Staff 
+Shop cannot edit or delete. 
+Example 
+"Please visit after 11 AM." 
+ 
+Shop Note 
+Editable only by Shop Owner. 
+Visible to 
+●​ Shop Owner 
+●​ Assigned Staff 
+●​ Customer (Read Only) 
+Customer cannot edit or delete. 
+Example 
+"Left pipe at customer house." 
+Do not merge these notes. 
+ 
+# AUTHENTICATION & SECURITY 
+ 
+ 

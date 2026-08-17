@@ -1,0 +1,345 @@
+
+================================================================================
+PAGE 51
+================================================================================
+ 
+Razorpay Monitoring 
+Super Admin can see: 
+●​ Shop 
+●​ Razorpay Account ID 
+●​ Connection Status 
+●​ KYC Status 
+●​ Activation Status 
+●​ Suspension Status 
+●​ Remarks 
+●​ Last Updated 
+Razorpay handles its own KYC/onboarding. 
+Aquaworld stores the connection/status securely. 
+Payment Security 
+Payment must be confirmed server-side/webhook. 
+Never trust only the mobile/browser success response. 
+ 
+8. ANALYTICS 
+Customers 
+●​ Total 
+●​ New 
+●​ Active 
+●​ Shop-wise 
+●​ State-wise 
+●​ City-wise 
+Shops 
+●​ New 
+●​ Active 
+●​ Suspended 
+●​ Growth 
+ 
+
+
+================================================================================
+PAGE 52
+================================================================================
+ 
+Orders 
+●​ Total 
+●​ Value 
+●​ Paid 
+●​ COD 
+●​ Cancelled 
+●​ Shop-wise 
+Bookings 
+●​ Total 
+●​ Completed 
+●​ Cancelled 
+●​ Rescheduled 
+●​ Shop-wise 
+AMC 
+●​ Active 
+●​ Visits Completed 
+●​ Visits Remaining 
+●​ Shop-wise 
+Revenue 
+●​ Total 
+●​ Shop-wise 
+●​ Growth 
+●​ Period-wise 
+ 
+9. HELP & SUPPORT 
+Super Admin Managed 
+FAQs 
+●​ Add 
+●​ Edit 
+ 
+
+
+================================================================================
+PAGE 53
+================================================================================
+ 
+●​ Delete 
+●​ Active / Inactive 
+How to Use 
+●​ Add 
+●​ Edit 
+●​ Delete 
+●​ Active / Inactive 
+Customer / Staff / Shop Owner 
+Report a Problem 
+Super Admin receives: 
+●​ User 
+●​ Role 
+●​ Shop 
+●​ Problem 
+●​ Date 
+●​ Status 
+●​ Resolution 
+ 
+10. GLOBAL MASTERS 
+Super Admin controls: 
+●​ Countries 
+●​ States 
+●​ Cities 
+●​ Pincodes 
+●​ IANA Timezones 
+●​ Units 
+●​ Other global master data 
+Global masters should not be created independently by Shop Owners. 
+ 
+11. NOTIFICATION CONTROL 
+ 
+
+
+================================================================================
+PAGE 54
+================================================================================
+ 
+Super Admin manages platform-level notification templates. 
+Examples: 
+●​ Shop approval 
+●​ Rejection 
+●​ Correction required 
+●​ Suspension 
+●​ Support response 
+●​ Platform announcement 
+Operational notifications are triggered automatically by the relevant business workflow. 
+ 
+12. PLATFORM HEALTH 
+Monitor: 
+●​ API Health 
+●​ Payment Health 
+●​ Notification Health 
+●​ Background Jobs 
+●​ Failed Jobs 
+●​ Failed Integrations 
+●​ Database/System Alerts 
+ 
+13. AUDIT & SECURITY 
+Record critical actions: 
+●​ User 
+●​ Role 
+●​ Shop 
+●​ Action 
+●​ Server Timestamp 
+●​ Previous Value 
+●​ New Value 
+Especially: 
+●​ Shop approval 
+ 
+
+
+================================================================================
+PAGE 55
+================================================================================
+ 
+●​ Shop suspension 
+●​ Role changes 
+●​ Subscription changes 
+●​ Feature changes 
+●​ AI changes 
+●​ Payment changes 
+●​ Timezone changes 
+●​ Critical settings 
+ 
+14. DATA ISOLATION 
+Super Admin 
+Platform-wide access. 
+Shop Owner 
+Only their Shop. 
+Staff 
+Only their Shop + assigned tasks. 
+Customer 
+Only their own data + connected Shops. 
+Backend authorization must enforce this. UI hiding is not sufficient. 
+ 
+SUPER ADMIN NAVIGATION 
+Dashboard 
+Shops 
+ 
+
+
+================================================================================
+PAGE 56
+================================================================================
+ 
+●​ Shop Requests 
+●​ All Shops 
+●​ Shop Activity 
+Users & Roles 
+●​ Customers 
+●​ Shop Owners 
+●​ Staff 
+●​ Roles 
+Subscriptions & Features 
+●​ Plans 
+●​ Feature Registry 
+●​ Shop Entitlements 
+●​ Usage 
+●​ Subscription Status 
+Analytics 
+●​ Platform Analytics 
+●​ Revenue 
+●​ Growth 
+●​ Shop Performance 
+Payments 
+●​ Razorpay Connections 
+●​ Payment Monitoring 
+AI Management 
+●​ AI Overview 
+●​ AI Usage 
+●​ AI Configuration 
+Help & Support 
+ 
+
+
+================================================================================
+PAGE 57
+================================================================================
+ 
+●​ FAQs 
+●​ How to Use 
+●​ Reported Problems 
+Global Masters 
+●​ Locations 
+●​ Pincodes 
+●​ Timezones 
+●​ Units 
+●​ Other Masters 
+Notifications 
+Platform Health 
+Audit & Security 
+Platform Settings 
+Profile / Logout 
+ 
+🔒 MOST IMPORTANT ARCHITECTURE 
+RULE 
+Do not hard-code subscription or feature availability into the Customer, Staff 
+or Shop Owner modules. 
+The application should always check: 
+User → Shop → Subscription → Feature Entitlement → Usage Limit → Access 
+Therefore, in the future, if you want to introduce: 
+●​ Premium AI 
+●​ More AI questions 
+●​ Photo AI 
+●​ Staff AI 
+ 
+
+
+================================================================================
+PAGE 58
+================================================================================
+ 
+●​ Advanced analytics 
+●​ New booking features 
+●​ New customer features 
+●​ New payment features 
+●​ Any future premium functionality 
+you should be able to: 
+Super Admin → Feature Registry → Create/Enable Feature → Add to Plan → Assign to 
+Shop 
+without changing the core application architecture. 
+That is the piece I would consider essential for making Aquaworld genuinely future-ready 
+rather than simply adding an AI toggle today. 
+ 
+ 
+QUALITY REQUIREMENTS 
+Before marking the implementation complete, verify: 
+●​ No legacy dashboard remains. 
+●​ No duplicate screens. 
+●​ No broken navigation. 
+●​ All Back buttons work correctly. 
+●​ All Refresh actions work correctly. 
+●​ Responsive on mobile. 
+●​ Search works where applicable. 
+●​ Empty states exist. 
+●​ Loading states exist. 
+●​ Error states exist. 
+●​ Role-based permissions are enforced. 
+●​ Business Settings immediately affect customer behavior (e.g., weekly off blocks 
+bookings, gallery updates Home slider, reschedule restrictions are enforced). 
+ 
+FINAL IMPLEMENTATION OBJECTIVE 
+ 
+
+
+================================================================================
+PAGE 59
+================================================================================
+ 
+Build a production-ready, scalable Aquarium CRM + ERP platform that is simple enough for a 
+small aquarium shop to use every day while supporting future growth to thousands of shops. 
+Priority order: 
+1.​ Correct architecture. 
+2.​ Working functionality. 
+3.​ Simple user experience. 
+4.​ Performance. 
+5.​ Future scalability. 
+Do not redesign the application. Implement the approved architecture exactly as 
+specified above. 
+ 
+15. BACKEND & SCALABILITY ARCHITECTURE 
+And put these rules inside it: 
+Multi-tenant architecture using shop_id. 
+One global user identity; Shop membership/role handled separately. 
+Customer can belong to multiple Shops. 
+Tank belongs to Customer. 
+Transactions reference Tank ID; don't duplicate tank master data. 
+Booking/AMC/Service = exactly one Tank. 
+Order Tank = optional unless required. 
+Every transaction stores historical snapshot data where required. 
+Every critical record uses server-generated timestamps. 
+Store timestamps in UTC; display using fixed Shop timezone. 
+Backend authorization on every request. 
+Role + Shop + Resource access must be verified server-side. 
+Server-side pagination. 
+Server-side search/filtering. 
+ 
+
+
+================================================================================
+PAGE 60
+================================================================================
+ 
+Proper database indexes. 
+Atomic slot booking. 
+Idempotent critical APIs. 
+Background job processing. 
+Central notification/event system. 
+Payment webhook verification. 
+Immutable payment history. 
+Immutable audit history. 
+Object storage/CDN for images/documents. 
+Image optimization/thumbnails. 
+Asynchronous exports. 
+Cached/precomputed analytics where necessary. 
+Database migrations. 
+Automated backups/disaster recovery. 
+API versioning. 
+Development/Staging/Production separation. 
+Monitoring/logging/error tracking. 
+Future GPS events can attach to Staff/Task without redesign. 
+Subscription/Feature entitlement handled centrally. 
+AI usage counted atomically. 
+Historical records must never be broken by master-data changes. 
+Deactivation/archive preferred over destructive deletion for referenced data. 
+ 
+# PORTABILITY & VENDOR INDEPENDENCE 
+ 
