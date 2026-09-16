@@ -1,10 +1,15 @@
-"""Database connection, indexes, and startup initialization."""
+"""Database connection, indexes, and startup initialization.
+
+Supports both MongoDB (current) and PostgreSQL (migration target).
+PostgreSQL will be initialized alongside MongoDB during the migration period.
+"""
 from motor.motor_asyncio import AsyncIOMotorClient
 from pathlib import Path
 from dotenv import load_dotenv
 import os
 import uuid
 import logging
+import subprocess
 from datetime import datetime, timezone
 
 ROOT_DIR = Path(__file__).parent
@@ -14,10 +19,58 @@ load_dotenv(ROOT_DIR / '.env')
 
 logger = logging.getLogger(__name__)
 
-# MongoDB connection
+# MongoDB connection (primary - current)
 mongo_url = os.environ['MONGO_URL']
 client = AsyncIOMotorClient(mongo_url)
 db = client[os.environ['DB_NAME']]
+
+# PostgreSQL connection info (migration target)
+DATABASE_URL = os.environ.get('DATABASE_URL')
+pg_engine = None
+pg_session_factory = None
+
+
+async def init_postgresql():
+    """Initialize PostgreSQL if DATABASE_URL is configured."""
+    global pg_engine, pg_session_factory
+    
+    if not DATABASE_URL:
+        logger.info("PostgreSQL not configured (DATABASE_URL not set)")
+        return False
+    
+    try:
+        # Check if PostgreSQL service is running
+        result = subprocess.run(['service', 'postgresql', 'status'], 
+                              capture_output=True, text=True)
+        if 'down' in result.stdout.lower():
+            logger.info("Starting PostgreSQL service...")
+            subprocess.run(['service', 'postgresql', 'start'], check=True)
+            import time
+            time.sleep(2)
+        
+        # Try to import and initialize
+        from sqlalchemy.ext.asyncio import create_async_engine, async_sessionmaker, AsyncSession
+        
+        pg_engine = create_async_engine(DATABASE_URL, echo=False, pool_pre_ping=True)
+        pg_session_factory = async_sessionmaker(pg_engine, class_=AsyncSession, expire_on_commit=False)
+        
+        # Test connection
+        async with pg_engine.begin() as conn:
+            from sqlalchemy import text
+            await conn.execute(text("SELECT 1"))
+        
+        logger.info("PostgreSQL connection established")
+        return True
+    except Exception as e:
+        logger.warning(f"PostgreSQL initialization skipped: {e}")
+        return False
+
+
+def get_pg_session():
+    """Get PostgreSQL session factory (for dependency injection)."""
+    if pg_session_factory:
+        return pg_session_factory()
+    return None
 
 
 async def create_indexes():
@@ -130,3 +183,5 @@ async def run_startup():
     await create_indexes()
     await migrate_user_roles()
     await init_default_services()
+    # Initialize PostgreSQL (non-blocking - migration in progress)
+    await init_postgresql()
