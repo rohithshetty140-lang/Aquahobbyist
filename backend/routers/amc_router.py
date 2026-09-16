@@ -1,10 +1,27 @@
-"""AMC router - Annual Maintenance Contract management."""
-from fastapi import APIRouter, HTTPException, Depends
+"""
+AMC Router - Annual Maintenance Contract management
+====================================================
+
+TENANT SECURITY APPLIED:
+- All AMC operations are shop-scoped
+- CREATE derives shop_id from authorized context
+- READ/UPDATE filter by authorized shop_id
+- AMC visits (bookings) inherit shop_id from AMC plan
+- Tank ownership preserved (customer-owned)
+- Same tank can have AMC with different shops
+- Cross-shop AMC access blocked
+"""
+from fastapi import APIRouter, HTTPException, Depends, Request, Header
 from database import db
 from auth import get_current_user, get_admin_user
+from shop_context import (
+    get_shop_context, get_admin_shop_context, get_optional_shop_context,
+    validate_customer_tank, LEGACY_SHOP_ID
+)
 from websocket_manager import broadcast_booking_update
 from services.helpers import lock_slot, release_slot, check_slot_available, format_service_address, get_dynamic_price_range
 from datetime import datetime, timezone, timedelta
+from typing import Optional
 import uuid
 import logging
 
@@ -12,10 +29,21 @@ logger = logging.getLogger(__name__)
 router = APIRouter(tags=["amc"])
 
 
-async def schedule_amc_visits(amc_id: str, start_date: str, total_visits: int, interval_days: int, 
-                              user_id: str, user_name: str, user_phone: str, service_type: str, 
-                              tank_size: str, service_address: str):
-    """Schedule all AMC visits as bookings."""
+async def schedule_amc_visits(
+    amc_id: str,
+    shop_id: str,  # Added for tenant isolation
+    start_date: str,
+    total_visits: int,
+    interval_days: int,
+    user_id: str,
+    user_name: str,
+    user_phone: str,
+    service_type: str,
+    tank_size: str,
+    service_address: str,
+    tank_id: str = None  # Optional tank reference
+):
+    """Schedule all AMC visits as bookings - SHOP-SCOPED."""
     from datetime import datetime as dt
     
     visits = []
@@ -29,6 +57,7 @@ async def schedule_amc_visits(amc_id: str, start_date: str, total_visits: int, i
         
         booking = {
             "id": booking_id,
+            "shop_id": shop_id,  # TENANT ISOLATION
             "amc_id": amc_id,
             "visit_number": i + 1,
             "user_id": user_id,
@@ -37,6 +66,7 @@ async def schedule_amc_visits(amc_id: str, start_date: str, total_visits: int, i
             "service_address": service_address,
             "service_type": service_type,
             "tank_size": tank_size,
+            "tank_id": tank_id,  # Customer's tank (optional)
             "date": visit_date,
             "time_slot": "10:00 AM",  # Default slot, can be rescheduled
             "notes": f"AMC Visit {i + 1} of {total_visits}",
@@ -55,9 +85,25 @@ async def schedule_amc_visits(amc_id: str, start_date: str, total_visits: int, i
     return visits
 
 
+# ============== ADMIN AMC ENDPOINTS (SHOP-SCOPED) ==============
+
 @router.post("/admin/amc")
-async def create_amc_plan(amc_data: dict, current_user: dict = Depends(get_admin_user)):
-    """Create a new AMC plan."""
+async def create_amc_plan(
+    amc_data: dict,
+    request: Request,
+    shop_context: dict = Depends(get_admin_shop_context)
+):
+    """
+    Create a new AMC plan - REQUIRES AUTHORIZED SHOP CONTEXT.
+    
+    Security:
+    - shop_id derived from authorized context
+    - Tank validated if provided (customer-owned)
+    - All scheduled visits inherit shop_id
+    """
+    shop_id = shop_context["shop_id"]
+    admin_user_id = shop_context["user_id"]
+    
     customer_phone = amc_data.get("customer_phone")
     if not customer_phone:
         raise HTTPException(status_code=400, detail="Customer phone required")
@@ -68,14 +114,21 @@ async def create_amc_plan(amc_data: dict, current_user: dict = Depends(get_admin
     customer_name = customer["name"] if customer else "Pending Registration"
     service_address = format_service_address(customer) if customer else ""
     
+    # Validate tank if provided - tank belongs to CUSTOMER
+    tank_id = amc_data.get("tank_id")
+    if tank_id and customer_id:
+        await validate_customer_tank(tank_id, customer_id)
+    
     now = datetime.now(timezone.utc).isoformat()
     amc_id = str(uuid.uuid4())
     
     amc_plan = {
         "id": amc_id,
+        "shop_id": shop_id,  # TENANT ISOLATION
         "customer_id": customer_id,
         "customer_name": customer_name,
         "customer_phone": customer_phone,
+        "tank_id": tank_id,  # Customer's tank (optional)
         "plan_name": amc_data.get("plan_name", "Standard AMC"),
         "total_visits": amc_data.get("total_visits", 12),
         "completed_visits": 0,
@@ -85,16 +138,17 @@ async def create_amc_plan(amc_data: dict, current_user: dict = Depends(get_admin
         "visit_interval_days": amc_data.get("visit_interval_days", 30),
         "notes": amc_data.get("notes", ""),
         "status": "active",
-        "created_by": current_user["user_id"],
+        "created_by": admin_user_id,
         "created_at": now,
         "updated_at": now
     }
     
     await db.amc_plans.insert_one(amc_plan)
     
-    # Schedule visits
+    # Schedule visits - all inherit shop_id
     visits = await schedule_amc_visits(
         amc_id=amc_id,
+        shop_id=shop_id,  # Pass shop_id for tenant isolation
         start_date=amc_plan["start_date"],
         total_visits=amc_plan["total_visits"],
         interval_days=amc_plan["visit_interval_days"],
@@ -103,7 +157,8 @@ async def create_amc_plan(amc_data: dict, current_user: dict = Depends(get_admin
         user_phone=customer_phone,
         service_type=amc_plan["service_type"],
         tank_size=amc_plan["tank_size"],
-        service_address=service_address
+        service_address=service_address,
+        tank_id=tank_id
     )
     
     amc_plan.pop("_id", None)
@@ -113,76 +168,61 @@ async def create_amc_plan(amc_data: dict, current_user: dict = Depends(get_admin
 
 
 @router.get("/admin/amc")
-async def get_all_amc_plans(current_user: dict = Depends(get_admin_user)):
-    """Get all AMC plans (admin)."""
-    plans = await db.amc_plans.find({}, {"_id": 0}).sort("created_at", -1).to_list(500)
-    return plans
-
-
-@router.get("/my-amc")
-async def get_my_amc_plans(current_user: dict = Depends(get_current_user)):
-    """Get current user's AMC plans."""
-    user = await db.users.find_one({"id": current_user["user_id"]}, {"_id": 0})
-    if not user:
-        raise HTTPException(status_code=404, detail="User not found")
+async def get_all_amc_plans(
+    request: Request,
+    shop_context: dict = Depends(get_admin_shop_context)
+):
+    """Get all AMC plans for admin's shop - TENANT ISOLATED."""
+    shop_id = shop_context["shop_id"]
     
-    plans = await db.amc_plans.find({"customer_phone": user["phone"]}, {"_id": 0}).to_list(50)
-    
-    # Get associated visits for each plan
-    for plan in plans:
-        visits = await db.bookings.find(
-            {"amc_id": plan["id"]}, {"_id": 0}
-        ).sort("date", 1).to_list(100)
-        plan["visits"] = visits
+    plans = await db.amc_plans.find(
+        {"shop_id": shop_id},  # TENANT FILTER
+        {"_id": 0}
+    ).sort("created_at", -1).to_list(500)
     
     return plans
 
 
-@router.patch("/amc-visits/{booking_id}/reschedule")
-async def reschedule_amc_visit(booking_id: str, reschedule_data: dict, current_user: dict = Depends(get_current_user)):
-    """Reschedule an AMC visit."""
-    booking = await db.bookings.find_one({"id": booking_id, "is_amc": True}, {"_id": 0})
-    if not booking:
-        raise HTTPException(status_code=404, detail="AMC visit not found")
+@router.get("/admin/amc/{amc_id}")
+async def get_amc_plan_admin(
+    amc_id: str,
+    request: Request,
+    shop_context: dict = Depends(get_admin_shop_context)
+):
+    """Get a specific AMC plan with visits - TENANT ISOLATED."""
+    shop_id = shop_context["shop_id"]
     
-    # Verify ownership
-    user = await db.users.find_one({"id": current_user["user_id"]}, {"_id": 0})
-    if booking["user_phone"] != user.get("phone"):
-        raise HTTPException(status_code=403, detail="Not authorized")
-    
-    if booking["status"] not in ["requested", "rescheduled"]:
-        raise HTTPException(status_code=400, detail="Cannot reschedule confirmed or completed visits")
-    
-    new_date = reschedule_data.get("new_date")
-    new_time = reschedule_data.get("new_time")
-    
-    # Lock new slot
-    old_date, old_time = booking["date"], booking["time_slot"]
-    if not await lock_slot(new_date, new_time, booking_id):
-        if not await check_slot_available(new_date, new_time, booking_id):
-            raise HTTPException(status_code=409, detail="Slot not available")
-    
-    await release_slot(old_date, old_time)
-    
-    result = await db.bookings.find_one_and_update(
-        {"id": booking_id},
-        {"$set": {
-            "date": new_date,
-            "time_slot": new_time,
-            "status": "rescheduled",
-            "updated_at": datetime.now(timezone.utc).isoformat()
-        }},
-        return_document=True
+    plan = await db.amc_plans.find_one(
+        {"id": amc_id, "shop_id": shop_id},  # TENANT FILTER
+        {"_id": 0}
     )
-    result.pop("_id", None)
-    await broadcast_booking_update("rescheduled", result)
-    return result
+    if not plan:
+        raise HTTPException(status_code=404, detail="AMC plan not found")
+    
+    # Get associated visits
+    visits = await db.bookings.find(
+        {"amc_id": amc_id, "shop_id": shop_id},  # TENANT FILTER
+        {"_id": 0}
+    ).sort("date", 1).to_list(100)
+    plan["visits"] = visits
+    
+    return plan
 
 
 @router.put("/admin/amc/{amc_id}")
-async def update_amc_plan(amc_id: str, update_data: dict, current_user: dict = Depends(get_admin_user)):
-    """Update an AMC plan."""
-    plan = await db.amc_plans.find_one({"id": amc_id}, {"_id": 0})
+async def update_amc_plan(
+    amc_id: str,
+    update_data: dict,
+    request: Request,
+    shop_context: dict = Depends(get_admin_shop_context)
+):
+    """Update an AMC plan - TENANT ISOLATED."""
+    shop_id = shop_context["shop_id"]
+    
+    plan = await db.amc_plans.find_one(
+        {"id": amc_id, "shop_id": shop_id},  # TENANT FILTER
+        {"_id": 0}
+    )
     if not plan:
         raise HTTPException(status_code=404, detail="AMC plan not found")
     
@@ -199,9 +239,9 @@ async def update_amc_plan(amc_id: str, update_data: dict, current_user: dict = D
     if "total_visits" in update_fields and update_fields["total_visits"] > plan["total_visits"]:
         new_visits_count = update_fields["total_visits"] - plan["total_visits"]
         
-        # Find the last scheduled visit to continue from
+        # Find the last scheduled visit
         last_visit = await db.bookings.find_one(
-            {"amc_id": amc_id},
+            {"amc_id": amc_id, "shop_id": shop_id},
             {"_id": 0},
             sort=[("visit_number", -1)]
         )
@@ -224,6 +264,7 @@ async def update_amc_plan(amc_id: str, update_data: dict, current_user: dict = D
                 
                 booking = {
                     "id": booking_id,
+                    "shop_id": shop_id,  # TENANT ISOLATION
                     "amc_id": amc_id,
                     "visit_number": visit_number,
                     "user_id": plan.get("customer_id"),
@@ -232,6 +273,7 @@ async def update_amc_plan(amc_id: str, update_data: dict, current_user: dict = D
                     "service_address": service_address,
                     "service_type": plan["service_type"],
                     "tank_size": plan["tank_size"],
+                    "tank_id": plan.get("tank_id"),
                     "date": visit_date,
                     "time_slot": "10:00 AM",
                     "notes": f"AMC Visit {visit_number} of {update_fields['total_visits']}",
@@ -248,7 +290,7 @@ async def update_amc_plan(amc_id: str, update_data: dict, current_user: dict = D
                 await db.bookings.insert_many(new_visits)
     
     result = await db.amc_plans.find_one_and_update(
-        {"id": amc_id},
+        {"id": amc_id, "shop_id": shop_id},  # TENANT FILTER
         {"$set": update_fields},
         return_document=True
     )
@@ -257,13 +299,23 @@ async def update_amc_plan(amc_id: str, update_data: dict, current_user: dict = D
 
 
 @router.post("/admin/amc/{amc_id}/complete-visit")
-async def complete_amc_visit(amc_id: str, visit_data: dict, current_user: dict = Depends(get_admin_user)):
-    """Mark an AMC visit as completed and update plan counter."""
+async def complete_amc_visit(
+    amc_id: str,
+    visit_data: dict,
+    request: Request,
+    shop_context: dict = Depends(get_admin_shop_context)
+):
+    """Mark an AMC visit as completed - TENANT ISOLATED."""
+    shop_id = shop_context["shop_id"]
+    
     booking_id = visit_data.get("booking_id")
     if not booking_id:
         raise HTTPException(status_code=400, detail="booking_id required")
     
-    booking = await db.bookings.find_one({"id": booking_id, "amc_id": amc_id})
+    booking = await db.bookings.find_one(
+        {"id": booking_id, "amc_id": amc_id, "shop_id": shop_id},  # TENANT FILTER
+        {"_id": 0}
+    )
     if not booking:
         raise HTTPException(status_code=404, detail="Visit not found")
     
@@ -274,13 +326,13 @@ async def complete_amc_visit(amc_id: str, visit_data: dict, current_user: dict =
     
     # Update booking
     await db.bookings.update_one(
-        {"id": booking_id},
+        {"id": booking_id, "shop_id": shop_id},  # TENANT FILTER
         {"$set": {"status": "completed", "completed_at": now, "updated_at": now}}
     )
     
     # Increment completed visits counter
     result = await db.amc_plans.find_one_and_update(
-        {"id": amc_id},
+        {"id": amc_id, "shop_id": shop_id},  # TENANT FILTER
         {"$inc": {"completed_visits": 1}, "$set": {"updated_at": now}},
         return_document=True
     )
@@ -288,9 +340,198 @@ async def complete_amc_visit(amc_id: str, visit_data: dict, current_user: dict =
     # Check if all visits completed
     if result and result["completed_visits"] >= result["total_visits"]:
         await db.amc_plans.update_one(
-            {"id": amc_id},
+            {"id": amc_id, "shop_id": shop_id},
             {"$set": {"status": "completed", "completed_at": now}}
         )
     
     result.pop("_id", None)
     return {"success": True, "plan": result}
+
+
+@router.delete("/admin/amc/{amc_id}")
+async def cancel_amc_plan(
+    amc_id: str,
+    request: Request,
+    shop_context: dict = Depends(get_admin_shop_context)
+):
+    """Cancel an AMC plan - TENANT ISOLATED."""
+    shop_id = shop_context["shop_id"]
+    
+    plan = await db.amc_plans.find_one(
+        {"id": amc_id, "shop_id": shop_id},
+        {"_id": 0}
+    )
+    if not plan:
+        raise HTTPException(status_code=404, detail="AMC plan not found")
+    
+    now = datetime.now(timezone.utc).isoformat()
+    
+    # Cancel all pending visits
+    await db.bookings.update_many(
+        {"amc_id": amc_id, "shop_id": shop_id, "status": {"$in": ["requested", "rescheduled"]}},
+        {"$set": {"status": "cancelled", "cancelled_at": now, "updated_at": now}}
+    )
+    
+    # Update plan status
+    result = await db.amc_plans.find_one_and_update(
+        {"id": amc_id, "shop_id": shop_id},
+        {"$set": {"status": "cancelled", "cancelled_at": now, "updated_at": now}},
+        return_document=True
+    )
+    result.pop("_id", None)
+    
+    return {"success": True, "plan": result}
+
+
+# ============== CUSTOMER AMC ENDPOINTS ==============
+
+@router.get("/my-amc")
+async def get_my_amc_plans(
+    request: Request,
+    shop_context: dict = Depends(get_optional_shop_context),
+    current_user: dict = Depends(get_current_user)
+):
+    """
+    Get current user's AMC plans.
+    
+    If X-Shop-Id provided: returns AMC from that shop only
+    Otherwise: returns AMC from all connected shops
+    """
+    user = await db.users.find_one({"id": current_user["user_id"]}, {"_id": 0})
+    if not user:
+        raise HTTPException(status_code=404, detail="User not found")
+    
+    if shop_context:
+        shop_id = shop_context["shop_id"]
+        plans = await db.amc_plans.find(
+            {"customer_phone": user["phone"], "shop_id": shop_id},
+            {"_id": 0}
+        ).to_list(50)
+    else:
+        plans = await db.amc_plans.find(
+            {"customer_phone": user["phone"], "shop_id": {"$ne": LEGACY_SHOP_ID}},
+            {"_id": 0}
+        ).to_list(50)
+    
+    # Get associated visits for each plan
+    for plan in plans:
+        visits = await db.bookings.find(
+            {"amc_id": plan["id"], "shop_id": plan.get("shop_id")},
+            {"_id": 0}
+        ).sort("date", 1).to_list(100)
+        plan["visits"] = visits
+    
+    return plans
+
+
+@router.get("/amc/{amc_id}")
+async def get_amc_plan_customer(
+    amc_id: str,
+    request: Request,
+    current_user: dict = Depends(get_current_user)
+):
+    """Get a specific AMC plan for customer."""
+    user = await db.users.find_one({"id": current_user["user_id"]}, {"_id": 0})
+    if not user:
+        raise HTTPException(status_code=404, detail="User not found")
+    
+    plan = await db.amc_plans.find_one(
+        {"id": amc_id, "customer_phone": user["phone"]},
+        {"_id": 0}
+    )
+    if not plan:
+        raise HTTPException(status_code=404, detail="AMC plan not found")
+    
+    visits = await db.bookings.find(
+        {"amc_id": amc_id, "shop_id": plan.get("shop_id")},
+        {"_id": 0}
+    ).sort("date", 1).to_list(100)
+    plan["visits"] = visits
+    
+    return plan
+
+
+@router.patch("/amc-visits/{booking_id}/reschedule")
+async def reschedule_amc_visit(
+    booking_id: str,
+    reschedule_data: dict,
+    request: Request,
+    current_user: dict = Depends(get_current_user)
+):
+    """Reschedule an AMC visit - validates customer ownership."""
+    user = await db.users.find_one({"id": current_user["user_id"]}, {"_id": 0})
+    if not user:
+        raise HTTPException(status_code=404, detail="User not found")
+    
+    booking = await db.bookings.find_one(
+        {"id": booking_id, "is_amc": True, "user_phone": user["phone"]},
+        {"_id": 0}
+    )
+    if not booking:
+        raise HTTPException(status_code=404, detail="AMC visit not found")
+    
+    if booking["status"] not in ["requested", "rescheduled"]:
+        raise HTTPException(status_code=400, detail="Cannot reschedule confirmed or completed visits")
+    
+    new_date = reschedule_data.get("new_date")
+    new_time = reschedule_data.get("new_time")
+    shop_id = booking.get("shop_id")
+    
+    # Shop-scoped slot locking
+    old_date, old_time = booking["date"], booking["time_slot"]
+    if not await lock_slot(new_date, new_time, booking_id, shop_id):
+        if not await check_slot_available(new_date, new_time, booking_id, shop_id):
+            raise HTTPException(status_code=409, detail="Slot not available")
+    
+    await release_slot(old_date, old_time, shop_id)
+    
+    result = await db.bookings.find_one_and_update(
+        {"id": booking_id, "user_phone": user["phone"]},
+        {"$set": {
+            "date": new_date,
+            "time_slot": new_time,
+            "status": "rescheduled",
+            "updated_at": datetime.now(timezone.utc).isoformat()
+        }},
+        return_document=True
+    )
+    result.pop("_id", None)
+    await broadcast_booking_update("rescheduled", result)
+    return result
+
+
+@router.patch("/amc-visits/{booking_id}/cancel")
+async def cancel_amc_visit(
+    booking_id: str,
+    request: Request,
+    current_user: dict = Depends(get_current_user)
+):
+    """Cancel an AMC visit - validates customer ownership."""
+    user = await db.users.find_one({"id": current_user["user_id"]}, {"_id": 0})
+    if not user:
+        raise HTTPException(status_code=404, detail="User not found")
+    
+    booking = await db.bookings.find_one(
+        {"id": booking_id, "is_amc": True, "user_phone": user["phone"]},
+        {"_id": 0}
+    )
+    if not booking:
+        raise HTTPException(status_code=404, detail="AMC visit not found")
+    
+    if booking["status"] not in ["requested", "rescheduled"]:
+        raise HTTPException(status_code=400, detail="Cannot cancel confirmed or completed visits")
+    
+    shop_id = booking.get("shop_id")
+    await release_slot(booking["date"], booking["time_slot"], shop_id)
+    
+    result = await db.bookings.find_one_and_update(
+        {"id": booking_id, "user_phone": user["phone"]},
+        {"$set": {
+            "status": "cancelled",
+            "cancelled_at": datetime.now(timezone.utc).isoformat(),
+            "updated_at": datetime.now(timezone.utc).isoformat()
+        }},
+        return_document=True
+    )
+    result.pop("_id", None)
+    return result

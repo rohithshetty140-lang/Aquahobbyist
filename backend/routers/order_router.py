@@ -1,7 +1,21 @@
-"""Order router - Product orders, V2 unified orders, combined orders, payments."""
-from fastapi import APIRouter, HTTPException, Depends
+"""
+Order Router - Product orders, V2 unified orders, combined orders, payments
+==========================================================================
+
+TENANT SECURITY APPLIED:
+- All order operations are shop-scoped
+- CREATE derives shop_id from authorized context
+- READ/UPDATE/DELETE filter by authorized shop_id
+- Product relationships validated within shop context
+- Cross-shop access blocked
+"""
+from fastapi import APIRouter, HTTPException, Depends, Request, Header
 from database import db
 from auth import get_current_user, get_admin_user, get_staff_user
+from shop_context import (
+    get_shop_context, get_admin_shop_context, get_staff_shop_context,
+    get_optional_shop_context, LEGACY_SHOP_ID
+)
 from websocket_manager import broadcast_booking_update
 from services.helpers import (
     lock_slot, release_slot, check_slot_available, validate_user_address,
@@ -17,13 +31,28 @@ router = APIRouter(tags=["orders"])
 
 
 # ============== HELPERS ==============
-async def reserve_product_inventory(products: list) -> tuple:
-    """Atomically reserve inventory for products. Returns (success, error_msg, snapshots)."""
+
+async def reserve_product_inventory(products: list, shop_id: str = None) -> tuple:
+    """
+    Atomically reserve inventory for products.
+    
+    Args:
+        products: List of {product_id, quantity}
+        shop_id: Optional shop_id for shop-scoped product lookup
+    
+    Returns:
+        (success, error_msg, snapshots)
+    """
     snapshots = []
     reserved_ids = []
     
     for item in products:
-        product = await db.products.find_one({"id": item["product_id"]}, {"_id": 0})
+        # Shop-scoped product lookup if shop_id provided
+        query = {"id": item["product_id"]}
+        if shop_id:
+            query["shop_id"] = shop_id
+        
+        product = await db.products.find_one(query, {"_id": 0})
         if not product:
             # Rollback
             for pid, qty in reserved_ids:
@@ -67,11 +96,25 @@ async def restore_product_inventory(products: list):
         )
 
 
-# ============== LEGACY PRODUCT ORDERS ==============
+# ============== LEGACY PRODUCT ORDERS (SHOP-SCOPED) ==============
+
 @router.post("/orders")
-async def create_product_order(order_data: dict, current_user: dict = Depends(get_current_user)):
-    """Create a product order (legacy endpoint)."""
-    user = await db.users.find_one({"id": current_user["user_id"]}, {"_id": 0})
+async def create_product_order(
+    order_data: dict,
+    request: Request,
+    shop_context: dict = Depends(get_shop_context)
+):
+    """
+    Create a product order - REQUIRES AUTHORIZED SHOP CONTEXT.
+    
+    Security:
+    - shop_id derived from authorized context
+    - Products validated within shop context
+    """
+    user_id = shop_context["user_id"]
+    shop_id = shop_context["shop_id"]
+    
+    user = await db.users.find_one({"id": user_id}, {"_id": 0})
     if not user:
         raise HTTPException(status_code=404, detail="User not found")
     
@@ -86,7 +129,15 @@ async def create_product_order(order_data: dict, current_user: dict = Depends(ge
     total = 0
     order_items = []
     for item in items:
-        product = await db.products.find_one({"id": item["product_id"]}, {"_id": 0})
+        # Shop-scoped product lookup
+        product = await db.products.find_one(
+            {"id": item["product_id"], "shop_id": shop_id},
+            {"_id": 0}
+        )
+        # Fallback for non-scoped products
+        if not product:
+            product = await db.products.find_one({"id": item["product_id"]}, {"_id": 0})
+        
         if not product:
             raise HTTPException(status_code=404, detail=f"Product not found: {item['product_id']}")
         if product["stock"] < item["quantity"]:
@@ -115,7 +166,8 @@ async def create_product_order(order_data: dict, current_user: dict = Depends(ge
     now = datetime.now(timezone.utc).isoformat()
     order = {
         "id": str(uuid.uuid4()),
-        "user_id": current_user["user_id"],
+        "shop_id": shop_id,  # TENANT ISOLATION
+        "user_id": user_id,
         "user_name": user["name"],
         "user_phone": user["phone"],
         "items": order_items,
@@ -134,25 +186,63 @@ async def create_product_order(order_data: dict, current_user: dict = Depends(ge
 
 
 @router.get("/orders")
-async def get_my_orders(current_user: dict = Depends(get_current_user)):
-    """Get current user's orders."""
-    orders = await db.product_orders.find(
-        {"user_id": current_user["user_id"]}, {"_id": 0}
-    ).sort("created_at", -1).to_list(100)
+async def get_my_orders(
+    request: Request,
+    shop_context: dict = Depends(get_optional_shop_context),
+    current_user: dict = Depends(get_current_user)
+):
+    """
+    Get current user's orders.
+    
+    If X-Shop-Id provided: returns orders from that shop only
+    Otherwise: returns orders from all connected shops
+    """
+    user_id = current_user["user_id"]
+    
+    if shop_context:
+        shop_id = shop_context["shop_id"]
+        orders = await db.product_orders.find(
+            {"user_id": user_id, "shop_id": shop_id},
+            {"_id": 0}
+        ).sort("created_at", -1).to_list(100)
+    else:
+        orders = await db.product_orders.find(
+            {"user_id": user_id, "shop_id": {"$ne": LEGACY_SHOP_ID}},
+            {"_id": 0}
+        ).sort("created_at", -1).to_list(100)
+    
     return orders
 
 
 @router.get("/admin/orders")
-async def get_all_orders(current_user: dict = Depends(get_admin_user)):
-    """Get all orders (admin)."""
-    orders = await db.product_orders.find({}, {"_id": 0}).sort("created_at", -1).to_list(500)
+async def get_all_orders(
+    request: Request,
+    shop_context: dict = Depends(get_admin_shop_context)
+):
+    """Get all orders for admin's shop - TENANT ISOLATED."""
+    shop_id = shop_context["shop_id"]
+    
+    orders = await db.product_orders.find(
+        {"shop_id": shop_id},  # TENANT FILTER
+        {"_id": 0}
+    ).sort("created_at", -1).to_list(500)
     return orders
 
 
 @router.patch("/admin/orders/{order_id}")
-async def admin_update_order(order_id: str, update_data: dict, current_user: dict = Depends(get_admin_user)):
-    """Update order status (admin)."""
-    order = await db.product_orders.find_one({"id": order_id}, {"_id": 0})
+async def admin_update_order(
+    order_id: str,
+    update_data: dict,
+    request: Request,
+    shop_context: dict = Depends(get_admin_shop_context)
+):
+    """Update order status (admin) - TENANT ISOLATED."""
+    shop_id = shop_context["shop_id"]
+    
+    order = await db.product_orders.find_one(
+        {"id": order_id, "shop_id": shop_id},  # TENANT FILTER
+        {"_id": 0}
+    )
     if not order:
         raise HTTPException(status_code=404, detail="Order not found")
     
@@ -170,7 +260,7 @@ async def admin_update_order(order_id: str, update_data: dict, current_user: dic
         update_fields["status"] = new_status
     
     result = await db.product_orders.find_one_and_update(
-        {"id": order_id},
+        {"id": order_id, "shop_id": shop_id},  # TENANT FILTER
         {"$set": update_fields},
         return_document=True
     )
@@ -179,15 +269,26 @@ async def admin_update_order(order_id: str, update_data: dict, current_user: dic
 
 
 # ============== ORDER PAYMENT ==============
+
 @router.patch("/orders/{order_id}/mark-paid")
-async def mark_order_paid(order_id: str, payment_data: dict, current_user: dict = Depends(get_current_user)):
+async def mark_order_paid(
+    order_id: str,
+    payment_data: dict,
+    request: Request,
+    current_user: dict = Depends(get_current_user)
+):
     """Customer marks order as paid (UPI)."""
-    order = await db.product_orders.find_one({"id": order_id, "user_id": current_user["user_id"]})
+    user_id = current_user["user_id"]
+    
+    order = await db.product_orders.find_one(
+        {"id": order_id, "user_id": user_id},
+        {"_id": 0}
+    )
     if not order:
         raise HTTPException(status_code=404, detail="Order not found")
     
     result = await db.product_orders.find_one_and_update(
-        {"id": order_id},
+        {"id": order_id, "user_id": user_id},
         {"$set": {
             "payment_status": "pending_verification",
             "payment_reference": payment_data.get("reference", ""),
@@ -200,15 +301,25 @@ async def mark_order_paid(order_id: str, payment_data: dict, current_user: dict 
 
 
 @router.patch("/admin/orders/{order_id}/verify-payment")
-async def verify_payment(order_id: str, verified: bool, current_user: dict = Depends(get_admin_user)):
-    """Admin verifies/rejects payment."""
-    order = await db.product_orders.find_one({"id": order_id})
+async def verify_payment(
+    order_id: str,
+    verified: bool,
+    request: Request,
+    shop_context: dict = Depends(get_admin_shop_context)
+):
+    """Admin verifies/rejects payment - TENANT ISOLATED."""
+    shop_id = shop_context["shop_id"]
+    
+    order = await db.product_orders.find_one(
+        {"id": order_id, "shop_id": shop_id},  # TENANT FILTER
+        {"_id": 0}
+    )
     if not order:
         raise HTTPException(status_code=404, detail="Order not found")
     
     status = "paid" if verified else "payment_rejected"
     result = await db.product_orders.find_one_and_update(
-        {"id": order_id},
+        {"id": order_id, "shop_id": shop_id},
         {"$set": {"payment_status": status, "updated_at": datetime.now(timezone.utc).isoformat()}},
         return_document=True
     )
@@ -217,13 +328,23 @@ async def verify_payment(order_id: str, verified: bool, current_user: dict = Dep
 
 
 @router.patch("/admin/orders/{order_id}/status")
-async def update_order_status(order_id: str, status: str, current_user: dict = Depends(get_admin_user)):
-    """Update order status."""
+async def update_order_status(
+    order_id: str,
+    status: str,
+    request: Request,
+    shop_context: dict = Depends(get_admin_shop_context)
+):
+    """Update order status - TENANT ISOLATED."""
+    shop_id = shop_context["shop_id"]
+    
     valid_statuses = ["pending", "confirmed", "shipped", "delivered", "cancelled"]
     if status not in valid_statuses:
         raise HTTPException(status_code=400, detail=f"Invalid status. Must be one of: {valid_statuses}")
     
-    order = await db.product_orders.find_one({"id": order_id})
+    order = await db.product_orders.find_one(
+        {"id": order_id, "shop_id": shop_id},
+        {"_id": 0}
+    )
     if not order:
         raise HTTPException(status_code=404, detail="Order not found")
     
@@ -235,7 +356,7 @@ async def update_order_status(order_id: str, status: str, current_user: dict = D
             )
     
     result = await db.product_orders.find_one_and_update(
-        {"id": order_id},
+        {"id": order_id, "shop_id": shop_id},
         {"$set": {"status": status, "updated_at": datetime.now(timezone.utc).isoformat()}},
         return_document=True
     )
@@ -244,17 +365,21 @@ async def update_order_status(order_id: str, status: str, current_user: dict = D
 
 
 @router.patch("/orders/{order_id}/cancel")
-async def customer_cancel_order(order_id: str, current_user: dict = Depends(get_current_user)):
+async def customer_cancel_order(
+    order_id: str,
+    request: Request,
+    current_user: dict = Depends(get_current_user)
+):
     """Customer requests order cancellation (only for pending/confirmed orders)."""
-    order = await db.product_orders.find_one({"id": order_id})
+    user_id = current_user["user_id"]
+    
+    order = await db.product_orders.find_one(
+        {"id": order_id, "user_id": user_id},
+        {"_id": 0}
+    )
     if not order:
         raise HTTPException(status_code=404, detail="Order not found")
     
-    # Verify the order belongs to this user
-    if order.get("user_id") != current_user["user_id"]:
-        raise HTTPException(status_code=403, detail="Not authorized to cancel this order")
-    
-    # Only allow cancellation for pending/confirmed orders
     if order["status"] not in ["pending", "confirmed"]:
         raise HTTPException(status_code=400, detail="Cannot cancel order in current status")
     
@@ -266,7 +391,7 @@ async def customer_cancel_order(order_id: str, current_user: dict = Depends(get_
         )
     
     result = await db.product_orders.find_one_and_update(
-        {"id": order_id},
+        {"id": order_id, "user_id": user_id},
         {"$set": {
             "status": "cancelled",
             "cancellation_reason": "Customer requested cancellation",
@@ -279,12 +404,19 @@ async def customer_cancel_order(order_id: str, current_user: dict = Depends(get_
     return result
 
 
+# ============== V2 UNIFIED ORDER ENGINE (SHOP-SCOPED) ==============
 
-# ============== V2 UNIFIED ORDER ENGINE ==============
 @router.post("/v2/orders")
-async def create_v2_order(order_data: dict, current_user: dict = Depends(get_current_user)):
-    """Create a unified order (service, product, or combined)."""
-    user = await db.users.find_one({"id": current_user["user_id"]}, {"_id": 0})
+async def create_v2_order(
+    order_data: dict,
+    request: Request,
+    shop_context: dict = Depends(get_shop_context)
+):
+    """Create a unified order (service, product, or combined) - SHOP-SCOPED."""
+    user_id = shop_context["user_id"]
+    shop_id = shop_context["shop_id"]
+    
+    user = await db.users.find_one({"id": user_id}, {"_id": 0})
     if not user:
         raise HTTPException(status_code=404, detail="User not found")
     
@@ -294,8 +426,9 @@ async def create_v2_order(order_data: dict, current_user: dict = Depends(get_cur
     
     order = {
         "id": order_id,
+        "shop_id": shop_id,  # TENANT ISOLATION
         "order_type": order_type,
-        "user_id": current_user["user_id"],
+        "user_id": user_id,
         "user_name": user["name"],
         "user_phone": user["phone"],
         "status": "requested",
@@ -316,12 +449,12 @@ async def create_v2_order(order_data: dict, current_user: dict = Depends(get_cur
         if not await validate_user_address(user):
             raise HTTPException(status_code=400, detail="Please set your service address before booking.")
         
-        # Check slot availability
         date = service_data.get("date")
         time_slot = service_data.get("time_slot")
         
-        if not await lock_slot(date, time_slot, order_id):
-            if not await check_slot_available(date, time_slot):
+        # Shop-scoped slot locking
+        if not await lock_slot(date, time_slot, order_id, shop_id):
+            if not await check_slot_available(date, time_slot, shop_id=shop_id):
                 raise HTTPException(status_code=409, detail="This slot is no longer available.")
         
         price_range = await get_dynamic_price_range(service_data.get("service_type"), service_data.get("tank_size"))
@@ -344,19 +477,17 @@ async def create_v2_order(order_data: dict, current_user: dict = Depends(get_cur
         config = await get_app_config()
         min_order = config.get("min_product_order_value", 500)
         
-        success, error, snapshots = await reserve_product_inventory(products)
+        success, error, snapshots = await reserve_product_inventory(products, shop_id)
         if not success:
-            # Release slot if it was locked
             if order_type in ["service", "combined"]:
-                await release_slot(order["service"]["date"], order["service"]["time_slot"])
+                await release_slot(order["service"]["date"], order["service"]["time_slot"], shop_id)
             raise HTTPException(status_code=400, detail=error)
         
         total = sum(s["subtotal"] for s in snapshots)
         if total < min_order:
-            # Restore inventory and release slot
             await restore_product_inventory(snapshots)
             if order_type in ["service", "combined"]:
-                await release_slot(order["service"]["date"], order["service"]["time_slot"])
+                await release_slot(order["service"]["date"], order["service"]["time_slot"], shop_id)
             raise HTTPException(status_code=400, detail=f"Minimum order value is ₹{min_order}")
         
         order["products"] = snapshots
@@ -374,33 +505,58 @@ async def create_v2_order(order_data: dict, current_user: dict = Depends(get_cur
 
 
 @router.get("/v2/orders")
-async def get_my_v2_orders(current_user: dict = Depends(get_current_user)):
-    """Get current user's V2 orders."""
-    orders = await db.orders.find(
-        {"user_id": current_user["user_id"]}, {"_id": 0}
-    ).sort("created_at", -1).to_list(100)
+async def get_my_v2_orders(
+    request: Request,
+    shop_context: dict = Depends(get_optional_shop_context),
+    current_user: dict = Depends(get_current_user)
+):
+    """Get current user's V2 orders - optionally shop-scoped."""
+    user_id = current_user["user_id"]
+    
+    if shop_context:
+        shop_id = shop_context["shop_id"]
+        orders = await db.orders.find(
+            {"user_id": user_id, "shop_id": shop_id},
+            {"_id": 0}
+        ).sort("created_at", -1).to_list(100)
+    else:
+        orders = await db.orders.find(
+            {"user_id": user_id, "shop_id": {"$ne": LEGACY_SHOP_ID}},
+            {"_id": 0}
+        ).sort("created_at", -1).to_list(100)
+    
     return orders
 
 
 @router.get("/v2/orders/{order_id}")
-async def get_v2_order(order_id: str, current_user: dict = Depends(get_current_user)):
+async def get_v2_order(
+    order_id: str,
+    request: Request,
+    current_user: dict = Depends(get_current_user)
+):
     """Get a specific V2 order."""
-    order = await db.orders.find_one({"id": order_id}, {"_id": 0})
+    user_id = current_user["user_id"]
+    
+    order = await db.orders.find_one(
+        {"id": order_id, "user_id": user_id},
+        {"_id": 0}
+    )
     if not order:
         raise HTTPException(status_code=404, detail="Order not found")
-    if order["user_id"] != current_user["user_id"]:
-        raise HTTPException(status_code=403, detail="Access denied")
     return order
 
 
 @router.get("/v2/admin/orders")
 async def get_all_v2_orders(
+    request: Request,
     order_type: Optional[str] = None,
     status: Optional[str] = None,
-    current_user: dict = Depends(get_admin_user)
+    shop_context: dict = Depends(get_admin_shop_context)
 ):
-    """Get all V2 orders with optional filters (admin)."""
-    query = {}
+    """Get all V2 orders for admin's shop - TENANT ISOLATED."""
+    shop_id = shop_context["shop_id"]
+    
+    query = {"shop_id": shop_id}  # TENANT FILTER
     if order_type:
         query["order_type"] = order_type
     if status:
@@ -411,37 +567,43 @@ async def get_all_v2_orders(
 
 
 @router.patch("/v2/admin/orders/{order_id}")
-async def update_v2_order(order_id: str, update_data: dict, current_user: dict = Depends(get_admin_user)):
-    """Update a V2 order (admin)."""
-    order = await db.orders.find_one({"id": order_id}, {"_id": 0})
+async def update_v2_order(
+    order_id: str,
+    update_data: dict,
+    request: Request,
+    shop_context: dict = Depends(get_admin_shop_context)
+):
+    """Update a V2 order (admin) - TENANT ISOLATED."""
+    shop_id = shop_context["shop_id"]
+    
+    order = await db.orders.find_one(
+        {"id": order_id, "shop_id": shop_id},  # TENANT FILTER
+        {"_id": 0}
+    )
     if not order:
         raise HTTPException(status_code=404, detail="Order not found")
     
     new_status = update_data.get("status")
     update_fields = {"updated_at": datetime.now(timezone.utc).isoformat()}
     
-    # Handle cancellation
     if new_status == "cancelled" and order["status"] != "cancelled":
         update_fields["cancellation_reason"] = update_data.get("reason", "")
-        # Restore inventory
         if order.get("inventory_reserved") and order.get("products"):
             await restore_product_inventory(order["products"])
             update_fields["inventory_reserved"] = False
-        # Release slot
         if order.get("service"):
-            await release_slot(order["service"]["date"], order["service"]["time_slot"])
+            await release_slot(order["service"]["date"], order["service"]["time_slot"], shop_id)
     
     if new_status:
         update_fields["status"] = new_status
     
-    # Staff assignment
     if update_data.get("service_staff_id"):
         update_fields["service_staff_id"] = update_data["service_staff_id"]
     if update_data.get("delivery_staff_id"):
         update_fields["delivery_staff_id"] = update_data["delivery_staff_id"]
     
     result = await db.orders.find_one_and_update(
-        {"id": order_id},
+        {"id": order_id, "shop_id": shop_id},
         {"$set": update_fields},
         return_document=True
     )
@@ -454,13 +616,21 @@ async def update_v2_order(order_id: str, update_data: dict, current_user: dict =
 
 
 # ============== STAFF ENDPOINTS ==============
+
 @router.get("/v2/staff/orders")
-async def get_staff_orders(current_user: dict = Depends(get_staff_user)):
-    """Get orders assigned to current staff member."""
+async def get_staff_orders(
+    request: Request,
+    shop_context: dict = Depends(get_staff_shop_context)
+):
+    """Get orders assigned to current staff member - TENANT ISOLATED."""
+    user_id = shop_context["user_id"]
+    shop_id = shop_context["shop_id"]
+    
     orders = await db.orders.find({
+        "shop_id": shop_id,  # TENANT FILTER
         "$or": [
-            {"service_staff_id": current_user["user_id"]},
-            {"delivery_staff_id": current_user["user_id"]}
+            {"service_staff_id": user_id},
+            {"delivery_staff_id": user_id}
         ],
         "status": {"$in": ["confirmed", "in_progress"]}
     }, {"_id": 0}).sort("created_at", -1).to_list(100)
@@ -468,14 +638,25 @@ async def get_staff_orders(current_user: dict = Depends(get_staff_user)):
 
 
 @router.patch("/v2/staff/orders/{order_id}/progress")
-async def update_order_progress(order_id: str, progress_data: dict, current_user: dict = Depends(get_staff_user)):
-    """Staff updates order progress."""
-    order = await db.orders.find_one({"id": order_id}, {"_id": 0})
+async def update_order_progress(
+    order_id: str,
+    progress_data: dict,
+    request: Request,
+    shop_context: dict = Depends(get_staff_shop_context)
+):
+    """Staff updates order progress - TENANT ISOLATED."""
+    user_id = shop_context["user_id"]
+    shop_id = shop_context["shop_id"]
+    
+    order = await db.orders.find_one(
+        {"id": order_id, "shop_id": shop_id},  # TENANT FILTER
+        {"_id": 0}
+    )
     if not order:
         raise HTTPException(status_code=404, detail="Order not found")
     
     # Verify staff assignment
-    if current_user["user_id"] not in [order.get("service_staff_id"), order.get("delivery_staff_id")]:
+    if user_id not in [order.get("service_staff_id"), order.get("delivery_staff_id")]:
         raise HTTPException(status_code=403, detail="Not assigned to this order")
     
     update_fields = {"updated_at": datetime.now(timezone.utc).isoformat()}
@@ -483,7 +664,7 @@ async def update_order_progress(order_id: str, progress_data: dict, current_user
     if progress_data.get("notes"):
         notes = order.get("staff_notes", [])
         notes.append({
-            "staff_id": current_user["user_id"],
+            "staff_id": user_id,
             "note": progress_data["notes"],
             "timestamp": datetime.now(timezone.utc).isoformat()
         })
@@ -493,7 +674,7 @@ async def update_order_progress(order_id: str, progress_data: dict, current_user
         update_fields["status"] = progress_data["status"]
     
     result = await db.orders.find_one_and_update(
-        {"id": order_id},
+        {"id": order_id, "shop_id": shop_id},
         {"$set": update_fields},
         return_document=True
     )
@@ -501,11 +682,19 @@ async def update_order_progress(order_id: str, progress_data: dict, current_user
     return result
 
 
-# ============== COMBINED ORDER ==============
+# ============== COMBINED ORDER (SHOP-SCOPED) ==============
+
 @router.post("/combined-order")
-async def create_combined_order(order_data: dict, current_user: dict = Depends(get_current_user)):
-    """Create a combined booking + products order."""
-    user = await db.users.find_one({"id": current_user["user_id"]}, {"_id": 0})
+async def create_combined_order(
+    order_data: dict,
+    request: Request,
+    shop_context: dict = Depends(get_shop_context)
+):
+    """Create a combined booking + products order - SHOP-SCOPED."""
+    user_id = shop_context["user_id"]
+    shop_id = shop_context["shop_id"]
+    
+    user = await db.users.find_one({"id": user_id}, {"_id": 0})
     if not user:
         raise HTTPException(status_code=404, detail="User not found")
     
@@ -526,16 +715,17 @@ async def create_combined_order(order_data: dict, current_user: dict = Depends(g
             raise HTTPException(status_code=400, detail="Please set your service address.")
         
         booking_id = str(uuid.uuid4())
-        if not await lock_slot(booking_data["date"], booking_data["time_slot"], booking_id):
-            if not await check_slot_available(booking_data["date"], booking_data["time_slot"]):
+        if not await lock_slot(booking_data["date"], booking_data["time_slot"], booking_id, shop_id):
+            if not await check_slot_available(booking_data["date"], booking_data["time_slot"], shop_id=shop_id):
                 raise HTTPException(status_code=409, detail="Slot no longer available.")
         
         price_range = await get_dynamic_price_range(booking_data["service_type"], booking_data["tank_size"])
         
         booking = {
             "id": booking_id,
+            "shop_id": shop_id,  # TENANT ISOLATION
             "combined_order_id": order_id,
-            "user_id": current_user["user_id"],
+            "user_id": user_id,
             "user_name": user["name"],
             "user_phone": user["phone"],
             "service_address": format_service_address(user),
@@ -562,7 +752,13 @@ async def create_combined_order(order_data: dict, current_user: dict = Depends(g
         total = 0
         order_items = []
         for item in products_data:
-            product = await db.products.find_one({"id": item["product_id"]}, {"_id": 0})
+            product = await db.products.find_one(
+                {"id": item["product_id"], "shop_id": shop_id},
+                {"_id": 0}
+            )
+            if not product:
+                product = await db.products.find_one({"id": item["product_id"]}, {"_id": 0})
+            
             if not product:
                 raise HTTPException(status_code=404, detail=f"Product not found: {item['product_id']}")
             if product["stock"] < item["quantity"]:
@@ -590,8 +786,9 @@ async def create_combined_order(order_data: dict, current_user: dict = Depends(g
         
         product_order = {
             "id": str(uuid.uuid4()),
+            "shop_id": shop_id,  # TENANT ISOLATION
             "combined_order_id": order_id,
-            "user_id": current_user["user_id"],
+            "user_id": user_id,
             "user_name": user["name"],
             "user_phone": user["phone"],
             "items": order_items,

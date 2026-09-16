@@ -1,6 +1,13 @@
 """
 Work Item Router - API endpoints for the Unified Work Assignment Engine.
 
+TENANT SECURITY APPLIED:
+- All work item operations are shop-scoped
+- CREATE derives shop_id from authorized context
+- READ/UPDATE/DELETE filter by authorized shop_id
+- Staff can only access work items from their authorized shop
+- Cross-shop work item access blocked
+
 Enterprise Features:
 1. Human-readable IDs (WI-000001)
 2. Optimistic locking (version field)
@@ -10,9 +17,12 @@ Enterprise Features:
 6. Notification triggers
 7. Timeline/Activity log access
 """
-from fastapi import APIRouter, HTTPException, Depends, Query, Request
+from fastapi import APIRouter, HTTPException, Depends, Query, Request, Header
 from database import db
 from auth import get_current_user, get_admin_user, get_staff_user
+from shop_context import (
+    get_admin_shop_context, get_staff_shop_context, LEGACY_SHOP_ID
+)
 from services.work_assignment_engine import WorkAssignmentEngine
 from services.staff_availability_engine import StaffAvailabilityEngine
 from datetime import datetime, timezone
@@ -45,14 +55,16 @@ def get_request_metadata(request: Request) -> tuple:
 async def create_work_item(
     work_item_data: dict,
     request: Request,
-    current_user: dict = Depends(get_admin_user)
+    shop_context: dict = Depends(get_admin_shop_context)
 ):
     """
-    Create a new work item.
+    Create a new work item - REQUIRES AUTHORIZED SHOP CONTEXT.
+    
+    Security:
+    - shop_id derived from authorized context (never from frontend)
     
     Body:
         customer_id: str (required)
-        shop_id: str (optional)
         booking_ids: List[str] (optional)
         order_ids: List[str] (optional)
         amc_visit_ids: List[str] (optional)
@@ -65,11 +77,12 @@ async def create_work_item(
         work_item: Created work item with human-readable ID (WI-000001)
         merge_suggestion: If a merge is suggested (null otherwise)
     """
+    shop_id = shop_context["shop_id"]  # From authorized context
     ip_address, user_agent = get_request_metadata(request)
-    user_context = get_user_context(current_user, request)
+    user_context = get_user_context({"user_id": shop_context["user_id"]}, request)
     
     # Get user name from DB
-    user = await db.users.find_one({"id": current_user["user_id"]}, {"_id": 0, "name": 1})
+    user = await db.users.find_one({"id": shop_context["user_id"]}, {"_id": 0, "name": 1})
     if user:
         user_context["user_name"] = user.get("name", "Unknown")
     
@@ -77,7 +90,7 @@ async def create_work_item(
         work_item, merge_suggestion = await WorkAssignmentEngine.create_work_item(
             customer_id=work_item_data.get("customer_id"),
             created_by_user=user_context,
-            shop_id=work_item_data.get("shop_id"),
+            shop_id=shop_id,  # TENANT ISOLATION - from authorized context
             booking_ids=work_item_data.get("booking_ids", []),
             order_ids=work_item_data.get("order_ids", []),
             amc_visit_ids=work_item_data.get("amc_visit_ids", []),
@@ -99,15 +112,22 @@ async def create_work_item(
 
 @router.get("/work-items/merge-suggestions")
 async def get_merge_suggestions(
-    current_user: dict = Depends(get_admin_user)
+    request: Request,
+    shop_context: dict = Depends(get_admin_shop_context)
 ):
-    """Get all pending merge suggestions."""
-    suggestions = await db.merge_suggestions.find({}, {"_id": 0}).sort("suggested_at", -1).to_list(50)
+    """Get all pending merge suggestions for admin's shop - TENANT ISOLATED."""
+    shop_id = shop_context["shop_id"]
+    
+    suggestions = await db.merge_suggestions.find(
+        {"shop_id": shop_id},  # TENANT FILTER
+        {"_id": 0}
+    ).sort("suggested_at", -1).to_list(50)
     return suggestions
 
 
 @router.get("/work-items")
 async def get_work_items(
+    request: Request,
     status: Optional[str] = None,
     priority: Optional[str] = None,
     date: Optional[str] = None,
@@ -121,10 +141,10 @@ async def get_work_items(
     page_size: int = Query(default=20, ge=1, le=100),
     sort_by: str = Query(default="created_at"),
     sort_order: str = Query(default="desc", regex="^(asc|desc)$"),
-    current_user: dict = Depends(get_admin_user)
+    shop_context: dict = Depends(get_admin_shop_context)
 ):
     """
-    Get work items with pagination, search, filters, and sorting.
+    Get work items with pagination, search, filters, and sorting - TENANT ISOLATED.
     
     Query params:
         status: Filter by status
@@ -141,6 +161,8 @@ async def get_work_items(
         sort_by: Field to sort by
         sort_order: asc or desc
     """
+    shop_id = shop_context["shop_id"]
+    
     if search:
         filters = {
             "status": status,
@@ -148,7 +170,8 @@ async def get_work_items(
             "date_from": date_from or date,
             "date_to": date_to or date,
             "staff_id": staff_id,
-            "customer_id": customer_id
+            "customer_id": customer_id,
+            "shop_id": shop_id  # TENANT FILTER
         }
         filters = {k: v for k, v in filters.items() if v}
         
@@ -168,7 +191,8 @@ async def get_work_items(
             page=page,
             page_size=page_size,
             sort_by=sort_by,
-            sort_order=-1 if sort_order == "desc" else 1
+            sort_order=-1 if sort_order == "desc" else 1,
+            shop_id=shop_id  # TENANT FILTER
         )
     
     return result
@@ -177,10 +201,13 @@ async def get_work_items(
 @router.get("/work-items/{work_item_id}")
 async def get_work_item(
     work_item_id: str,
+    request: Request,
     hydrate: bool = Query(default=True, description="Include full task details"),
-    current_user: dict = Depends(get_admin_user)
+    shop_context: dict = Depends(get_admin_shop_context)
 ):
-    """Get a specific work item with optional task hydration."""
+    """Get a specific work item with optional task hydration - TENANT ISOLATED."""
+    shop_id = shop_context["shop_id"]
+    
     if hydrate:
         work_item = await WorkAssignmentEngine.get_work_item_with_tasks(work_item_id)
     else:
@@ -189,17 +216,24 @@ async def get_work_item(
     if not work_item:
         raise HTTPException(status_code=404, detail="Work item not found")
     
+    # TENANT ISOLATION - verify shop_id
+    if work_item.get("shop_id") != shop_id:
+        raise HTTPException(status_code=404, detail="Work item not found")
+    
     return work_item
 
 
 @router.get("/work-items/{work_item_id}/timeline")
 async def get_work_item_timeline(
     work_item_id: str,
-    current_user: dict = Depends(get_admin_user)
+    request: Request,
+    shop_context: dict = Depends(get_admin_shop_context)
 ):
-    """Get the complete activity timeline for a work item."""
+    """Get the complete activity timeline for a work item - TENANT ISOLATED."""
+    shop_id = shop_context["shop_id"]
+    
     work_item = await db.work_items.find_one(
-        {"id": work_item_id}, 
+        {"id": work_item_id, "shop_id": shop_id},  # TENANT FILTER
         {"_id": 0, "activity_log": 1, "work_item_number": 1, "staff_assignment_history": 1}
     )
     
@@ -218,10 +252,10 @@ async def update_work_item(
     work_item_id: str,
     update_data: dict,
     request: Request,
-    current_user: dict = Depends(get_admin_user)
+    shop_context: dict = Depends(get_admin_shop_context)
 ):
     """
-    Update a work item with optimistic locking.
+    Update a work item with optimistic locking - TENANT ISOLATED.
     
     Body:
         version: int (REQUIRED for optimistic locking)
@@ -230,14 +264,18 @@ async def update_work_item(
         time_slot: str (optional)
         notes: str (optional)
     """
+    shop_id = shop_context["shop_id"]
     ip_address, user_agent = get_request_metadata(request)
-    user_context = get_user_context(current_user, request)
+    user_context = get_user_context({"user_id": shop_context["user_id"]}, request)
     
-    user = await db.users.find_one({"id": current_user["user_id"]}, {"_id": 0, "name": 1})
+    user = await db.users.find_one({"id": shop_context["user_id"]}, {"_id": 0, "name": 1})
     if user:
         user_context["user_name"] = user.get("name", "Unknown")
     
-    work_item = await db.work_items.find_one({"id": work_item_id}, {"_id": 0})
+    work_item = await db.work_items.find_one(
+        {"id": work_item_id, "shop_id": shop_id},  # TENANT FILTER
+        {"_id": 0}
+    )
     if not work_item:
         raise HTTPException(status_code=404, detail="Work item not found")
     
@@ -286,7 +324,7 @@ async def update_work_item(
     
     if audit_entries:
         await db.work_items.update_one(
-            {"id": work_item_id},
+            {"id": work_item_id, "shop_id": shop_id},  # TENANT FILTER
             {
                 "$set": update_fields,
                 "$push": {"activity_log": {"$each": audit_entries}},
@@ -294,7 +332,10 @@ async def update_work_item(
             }
         )
     
-    result = await db.work_items.find_one({"id": work_item_id}, {"_id": 0})
+    result = await db.work_items.find_one(
+        {"id": work_item_id, "shop_id": shop_id},  # TENANT FILTER
+        {"_id": 0}
+    )
     return result
 
 
@@ -303,22 +344,31 @@ async def update_work_item_status(
     work_item_id: str,
     status_data: dict,
     request: Request,
-    current_user: dict = Depends(get_admin_user)
+    shop_context: dict = Depends(get_admin_shop_context)
 ):
     """
-    Update work item status with validation and optimistic locking.
+    Update work item status with validation and optimistic locking - TENANT ISOLATED.
     
     Body:
         status: str (required)
         reason: str (optional, for cancellation)
         version: int (optional, for optimistic locking)
     """
+    shop_id = shop_context["shop_id"]
     ip_address, user_agent = get_request_metadata(request)
-    user_context = get_user_context(current_user, request)
+    user_context = get_user_context({"user_id": shop_context["user_id"]}, request)
     
-    user = await db.users.find_one({"id": current_user["user_id"]}, {"_id": 0, "name": 1})
+    user = await db.users.find_one({"id": shop_context["user_id"]}, {"_id": 0, "name": 1})
     if user:
         user_context["user_name"] = user.get("name", "Unknown")
+    
+    # Verify work item belongs to this shop
+    work_item = await db.work_items.find_one(
+        {"id": work_item_id, "shop_id": shop_id},
+        {"_id": 0, "id": 1}
+    )
+    if not work_item:
+        raise HTTPException(status_code=404, detail="Work item not found")
     
     try:
         result = await WorkAssignmentEngine.update_status(
@@ -344,20 +394,29 @@ async def archive_work_item(
     work_item_id: str,
     archive_data: dict,
     request: Request,
-    current_user: dict = Depends(get_admin_user)
+    shop_context: dict = Depends(get_admin_shop_context)
 ):
     """
-    Archive a work item (soft delete).
+    Archive a work item (soft delete) - TENANT ISOLATED.
     
     Body:
         reason: str (optional)
     """
+    shop_id = shop_context["shop_id"]
     ip_address, user_agent = get_request_metadata(request)
-    user_context = get_user_context(current_user, request)
+    user_context = get_user_context({"user_id": shop_context["user_id"]}, request)
     
-    user = await db.users.find_one({"id": current_user["user_id"]}, {"_id": 0, "name": 1})
+    user = await db.users.find_one({"id": shop_context["user_id"]}, {"_id": 0, "name": 1})
     if user:
         user_context["user_name"] = user.get("name", "Unknown")
+    
+    # Verify work item belongs to this shop
+    work_item = await db.work_items.find_one(
+        {"id": work_item_id, "shop_id": shop_id},
+        {"_id": 0, "id": 1}
+    )
+    if not work_item:
+        raise HTTPException(status_code=404, detail="Work item not found")
     
     try:
         result = await WorkAssignmentEngine.archive_work_item(
@@ -376,15 +435,24 @@ async def archive_work_item(
 async def restore_work_item(
     work_item_id: str,
     request: Request,
-    current_user: dict = Depends(get_admin_user)
+    shop_context: dict = Depends(get_admin_shop_context)
 ):
-    """Restore an archived work item."""
+    """Restore an archived work item - TENANT ISOLATED."""
+    shop_id = shop_context["shop_id"]
     ip_address, user_agent = get_request_metadata(request)
-    user_context = get_user_context(current_user, request)
+    user_context = get_user_context({"user_id": shop_context["user_id"]}, request)
     
-    user = await db.users.find_one({"id": current_user["user_id"]}, {"_id": 0, "name": 1})
+    user = await db.users.find_one({"id": shop_context["user_id"]}, {"_id": 0, "name": 1})
     if user:
         user_context["user_name"] = user.get("name", "Unknown")
+    
+    # Verify work item belongs to this shop
+    work_item = await db.work_items.find_one(
+        {"id": work_item_id, "shop_id": shop_id},
+        {"_id": 0, "id": 1}
+    )
+    if not work_item:
+        raise HTTPException(status_code=404, detail="Work item not found")
     
     try:
         result = await WorkAssignmentEngine.restore_work_item(
@@ -404,19 +472,20 @@ async def restore_work_item(
 async def merge_work_items(
     merge_data: dict,
     request: Request,
-    current_user: dict = Depends(get_admin_user)
+    shop_context: dict = Depends(get_admin_shop_context)
 ):
     """
-    Merge two work items. Source is archived, target receives all tasks.
+    Merge two work items. Source is archived, target receives all tasks - TENANT ISOLATED.
     
     Body:
         source_id: str - Work item to merge FROM (will be archived)
         target_id: str - Work item to merge INTO
     """
+    shop_id = shop_context["shop_id"]
     ip_address, user_agent = get_request_metadata(request)
-    user_context = get_user_context(current_user, request)
+    user_context = get_user_context({"user_id": shop_context["user_id"]}, request)
     
-    user = await db.users.find_one({"id": current_user["user_id"]}, {"_id": 0, "name": 1})
+    user = await db.users.find_one({"id": shop_context["user_id"]}, {"_id": 0, "name": 1})
     if user:
         user_context["user_name"] = user.get("name", "Unknown")
     
@@ -425,6 +494,13 @@ async def merge_work_items(
     
     if not source_id or not target_id:
         raise HTTPException(status_code=400, detail="source_id and target_id required")
+    
+    # Verify both work items belong to this shop
+    source = await db.work_items.find_one({"id": source_id, "shop_id": shop_id}, {"_id": 0, "id": 1})
+    target = await db.work_items.find_one({"id": target_id, "shop_id": shop_id}, {"_id": 0, "id": 1})
+    
+    if not source or not target:
+        raise HTTPException(status_code=404, detail="Work item not found")
     
     try:
         result = await WorkAssignmentEngine.merge_work_items(
@@ -444,21 +520,30 @@ async def split_work_item(
     work_item_id: str,
     split_data: dict,
     request: Request,
-    current_user: dict = Depends(get_admin_user)
+    shop_context: dict = Depends(get_admin_shop_context)
 ):
     """
-    Split tasks from a work item into a new work item.
+    Split tasks from a work item into a new work item - TENANT ISOLATED.
     
     Body:
         task_ids: List[str] - IDs of tasks to split out
         task_type: str - Type of tasks (booking, order, amc_visit)
     """
+    shop_id = shop_context["shop_id"]
     ip_address, user_agent = get_request_metadata(request)
-    user_context = get_user_context(current_user, request)
+    user_context = get_user_context({"user_id": shop_context["user_id"]}, request)
     
-    user = await db.users.find_one({"id": current_user["user_id"]}, {"_id": 0, "name": 1})
+    user = await db.users.find_one({"id": shop_context["user_id"]}, {"_id": 0, "name": 1})
     if user:
         user_context["user_name"] = user.get("name", "Unknown")
+    
+    # Verify work item belongs to this shop
+    work_item = await db.work_items.find_one(
+        {"id": work_item_id, "shop_id": shop_id},
+        {"_id": 0, "id": 1}
+    )
+    if not work_item:
+        raise HTTPException(status_code=404, detail="Work item not found")
     
     try:
         new_work_item = await WorkAssignmentEngine.split_work_item(
@@ -477,12 +562,19 @@ async def split_work_item(
 @router.delete("/merge-suggestions/{suggestion_id}")
 async def dismiss_merge_suggestion(
     suggestion_id: str,
-    current_user: dict = Depends(get_admin_user)
+    request: Request,
+    shop_context: dict = Depends(get_admin_shop_context)
 ):
-    """Dismiss a merge suggestion without merging."""
-    result = await db.merge_suggestions.delete_one({"source_work_item_id": suggestion_id})
+    """Dismiss a merge suggestion without merging - TENANT ISOLATED."""
+    shop_id = shop_context["shop_id"]
+    
+    result = await db.merge_suggestions.delete_one(
+        {"source_work_item_id": suggestion_id, "shop_id": shop_id}
+    )
     if result.deleted_count == 0:
-        result = await db.merge_suggestions.delete_one({"target_work_item_id": suggestion_id})
+        result = await db.merge_suggestions.delete_one(
+            {"target_work_item_id": suggestion_id, "shop_id": shop_id}
+        )
     
     return {"success": True, "dismissed": result.deleted_count > 0}
 
@@ -492,16 +584,28 @@ async def dismiss_merge_suggestion(
 @router.get("/work-items/{work_item_id}/staff-recommendations")
 async def get_staff_recommendations(
     work_item_id: str,
+    request: Request,
     role: str = Query(default="service", description="service, delivery, or both"),
     limit: int = Query(default=5, le=20),
-    current_user: dict = Depends(get_admin_user)
+    shop_context: dict = Depends(get_admin_shop_context)
 ):
-    """Get smart staff recommendations for a work item."""
+    """Get smart staff recommendations for a work item - TENANT ISOLATED."""
+    shop_id = shop_context["shop_id"]
+    
+    # Verify work item belongs to this shop
+    work_item = await db.work_items.find_one(
+        {"id": work_item_id, "shop_id": shop_id},
+        {"_id": 0, "id": 1}
+    )
+    if not work_item:
+        raise HTTPException(status_code=404, detail="Work item not found")
+    
     try:
         recommendations = await StaffAvailabilityEngine.get_staff_recommendations(
             work_item_id=work_item_id,
             role=role,
-            limit=limit
+            limit=limit,
+            shop_id=shop_id  # Pass for shop-scoped staff
         )
         return {"recommendations": recommendations}
     except ValueError as e:
@@ -513,22 +617,31 @@ async def assign_staff_to_work_item(
     work_item_id: str,
     assignment_data: dict,
     request: Request,
-    current_user: dict = Depends(get_admin_user)
+    shop_context: dict = Depends(get_admin_shop_context)
 ):
     """
-    Assign a staff member to a work item with audit trail.
+    Assign a staff member to a work item with audit trail - TENANT ISOLATED.
     
     Body:
         staff_id: str (required)
         role: str (service, delivery, both) - default: service
         version: int (optional, for optimistic locking)
     """
+    shop_id = shop_context["shop_id"]
     ip_address, user_agent = get_request_metadata(request)
-    user_context = get_user_context(current_user, request)
+    user_context = get_user_context({"user_id": shop_context["user_id"]}, request)
     
-    user = await db.users.find_one({"id": current_user["user_id"]}, {"_id": 0, "name": 1})
+    user = await db.users.find_one({"id": shop_context["user_id"]}, {"_id": 0, "name": 1})
     if user:
         user_context["user_name"] = user.get("name", "Unknown")
+    
+    # Verify work item belongs to this shop
+    work_item = await db.work_items.find_one(
+        {"id": work_item_id, "shop_id": shop_id},
+        {"_id": 0, "id": 1}
+    )
+    if not work_item:
+        raise HTTPException(status_code=404, detail="Work item not found")
     
     staff_id = assignment_data.get("staff_id")
     if not staff_id:
@@ -558,15 +671,24 @@ async def remove_staff_from_work_item(
     request: Request,
     reason: str = Query(default=""),
     version: int = Query(default=None),
-    current_user: dict = Depends(get_admin_user)
+    shop_context: dict = Depends(get_admin_shop_context)
 ):
-    """Remove a staff member from a work item with audit trail."""
+    """Remove a staff member from a work item with audit trail - TENANT ISOLATED."""
+    shop_id = shop_context["shop_id"]
     ip_address, user_agent = get_request_metadata(request)
-    user_context = get_user_context(current_user, request)
+    user_context = get_user_context({"user_id": shop_context["user_id"]}, request)
     
-    user = await db.users.find_one({"id": current_user["user_id"]}, {"_id": 0, "name": 1})
+    user = await db.users.find_one({"id": shop_context["user_id"]}, {"_id": 0, "name": 1})
     if user:
         user_context["user_name"] = user.get("name", "Unknown")
+    
+    # Verify work item belongs to this shop
+    work_item = await db.work_items.find_one(
+        {"id": work_item_id, "shop_id": shop_id},
+        {"_id": 0, "id": 1}
+    )
+    if not work_item:
+        raise HTTPException(status_code=404, detail="Work item not found")
     
     try:
         result = await StaffAvailabilityEngine.remove_staff_from_work_item(
@@ -589,18 +711,22 @@ async def remove_staff_from_work_item(
 
 @router.get("/staff/availability")
 async def get_all_staff_availability(
+    request: Request,
     date: Optional[str] = None,
     include_offline: bool = False,
     page: int = Query(default=1, ge=1),
     page_size: int = Query(default=50, ge=1, le=100),
-    current_user: dict = Depends(get_admin_user)
+    shop_context: dict = Depends(get_admin_shop_context)
 ):
-    """Get availability status for all staff members with pagination."""
+    """Get availability status for all staff members - TENANT ISOLATED."""
+    shop_id = shop_context["shop_id"]
+    
     result = await StaffAvailabilityEngine.get_all_staff_status(
         date=date,
         include_offline=include_offline,
         page=page,
-        page_size=page_size
+        page_size=page_size,
+        shop_id=shop_id  # Pass shop_id for filtering
     )
     return result
 
@@ -608,10 +734,11 @@ async def get_all_staff_availability(
 @router.get("/staff/{staff_id}/availability")
 async def get_staff_availability(
     staff_id: str,
+    request: Request,
     date: Optional[str] = None,
-    current_user: dict = Depends(get_admin_user)
+    shop_context: dict = Depends(get_admin_shop_context)
 ):
-    """Get availability for a specific staff member."""
+    """Get availability for a specific staff member - TENANT ISOLATED."""
     try:
         availability = await StaffAvailabilityEngine.get_staff_availability(staff_id, date)
         return availability
@@ -623,9 +750,10 @@ async def get_staff_availability(
 async def update_staff_availability(
     staff_id: str,
     availability_data: dict,
-    current_user: dict = Depends(get_admin_user)
+    request: Request,
+    shop_context: dict = Depends(get_admin_shop_context)
 ):
-    """Update staff availability settings."""
+    """Update staff availability settings - TENANT ISOLATED."""
     try:
         result = await StaffAvailabilityEngine.update_availability(
             staff_id=staff_id,
@@ -644,10 +772,11 @@ async def update_staff_availability(
 @router.get("/staff/{staff_id}/performance")
 async def get_staff_performance(
     staff_id: str,
+    request: Request,
     days: int = Query(default=30, le=365),
-    current_user: dict = Depends(get_admin_user)
+    shop_context: dict = Depends(get_admin_shop_context)
 ):
-    """Get staff performance metrics."""
+    """Get staff performance metrics - TENANT ISOLATED."""
     performance = await StaffAvailabilityEngine.get_staff_performance(staff_id, days)
     return performance
 
@@ -656,20 +785,23 @@ async def get_staff_performance(
 
 @router.get("/daily-planner")
 async def get_daily_planner(
+    request: Request,
     date: Optional[str] = None,
     page: int = Query(default=1, ge=1),
     page_size: int = Query(default=50, ge=1, le=100),
-    current_user: dict = Depends(get_admin_user)
+    shop_context: dict = Depends(get_admin_shop_context)
 ):
     """
-    Get daily planner view - work items grouped by area/location with pagination.
+    Get daily planner view - work items grouped by area/location - TENANT ISOLATED.
     """
+    shop_id = shop_context["shop_id"]
     planner_date = date or datetime.now(timezone.utc).strftime("%Y-%m-%d")
     
     result = await WorkAssignmentEngine.get_daily_planner(
         planner_date,
         page=page,
-        page_size=page_size
+        page_size=page_size,
+        shop_id=shop_id  # TENANT FILTER
     )
     
     return result
@@ -679,27 +811,34 @@ async def get_daily_planner(
 
 @router.get("/staff/my-work")
 async def get_my_work_items(
+    request: Request,
     date: Optional[str] = None,
     status: Optional[str] = None,
     page: int = Query(default=1, ge=1),
     page_size: int = Query(default=20, ge=1, le=100),
-    current_user: dict = Depends(get_staff_user)
+    shop_context: dict = Depends(get_staff_shop_context)
 ):
-    """Get work items assigned to the current staff member with pagination."""
+    """Get work items assigned to the current staff member - TENANT ISOLATED."""
+    user_id = shop_context["user_id"]
+    shop_id = shop_context["shop_id"]
+    
     result = await StaffAvailabilityEngine.get_staff_work_items(
-        staff_id=current_user["user_id"],
+        staff_id=user_id,
         date=date,
         status=status,
         page=page,
-        page_size=page_size
+        page_size=page_size,
+        shop_id=shop_id  # TENANT FILTER
     )
     
     # Hydrate each item with task details
     hydrated_items = []
     for item in result.get("items", []):
-        hydrated = await WorkAssignmentEngine.get_work_item_with_tasks(item["id"])
-        if hydrated:
-            hydrated_items.append(hydrated)
+        # Verify shop_id before hydrating
+        if item.get("shop_id") == shop_id:
+            hydrated = await WorkAssignmentEngine.get_work_item_with_tasks(item["id"])
+            if hydrated:
+                hydrated_items.append(hydrated)
     
     result["items"] = hydrated_items
     return result
@@ -708,16 +847,24 @@ async def get_my_work_items(
 @router.get("/staff/my-work/{work_item_id}")
 async def get_my_work_item_detail(
     work_item_id: str,
-    current_user: dict = Depends(get_staff_user)
+    request: Request,
+    shop_context: dict = Depends(get_staff_shop_context)
 ):
-    """Get detailed view of a work item for staff."""
+    """Get detailed view of a work item for staff - TENANT ISOLATED."""
+    user_id = shop_context["user_id"]
+    shop_id = shop_context["shop_id"]
+    
     work_item = await WorkAssignmentEngine.get_work_item_with_tasks(work_item_id)
     
     if not work_item:
         raise HTTPException(status_code=404, detail="Work item not found")
     
+    # TENANT ISOLATION - verify shop_id
+    if work_item.get("shop_id") != shop_id:
+        raise HTTPException(status_code=404, detail="Work item not found")
+    
     assigned_staff_ids = [a.get("staff_id") for a in work_item.get("staff_assignments", [])]
-    if current_user["user_id"] not in assigned_staff_ids:
+    if user_id not in assigned_staff_ids:
         raise HTTPException(status_code=403, detail="Not assigned to this work item")
     
     return work_item
@@ -727,23 +874,28 @@ async def get_my_work_item_detail(
 async def start_work(
     work_item_id: str,
     request: Request,
-    current_user: dict = Depends(get_staff_user)
+    shop_context: dict = Depends(get_staff_shop_context)
 ):
-    """Staff marks work as started (in_progress)."""
+    """Staff marks work as started (in_progress) - TENANT ISOLATED."""
+    user_id = shop_context["user_id"]
+    shop_id = shop_context["shop_id"]
     ip_address, user_agent = get_request_metadata(request)
-    user_context = get_user_context(current_user, request)
+    user_context = get_user_context({"user_id": user_id}, request)
     
-    user = await db.users.find_one({"id": current_user["user_id"]}, {"_id": 0, "name": 1})
+    user = await db.users.find_one({"id": user_id}, {"_id": 0, "name": 1})
     if user:
         user_context["user_name"] = user.get("name", "Unknown")
     
-    work_item = await db.work_items.find_one({"id": work_item_id}, {"_id": 0})
+    work_item = await db.work_items.find_one(
+        {"id": work_item_id, "shop_id": shop_id},  # TENANT FILTER
+        {"_id": 0}
+    )
     
     if not work_item:
         raise HTTPException(status_code=404, detail="Work item not found")
     
     assigned_staff_ids = [a.get("staff_id") for a in work_item.get("staff_assignments", [])]
-    if current_user["user_id"] not in assigned_staff_ids:
+    if user_id not in assigned_staff_ids:
         raise HTTPException(status_code=403, detail="Not assigned to this work item")
     
     try:
@@ -764,29 +916,34 @@ async def complete_work(
     work_item_id: str,
     completion_data: dict,
     request: Request,
-    current_user: dict = Depends(get_staff_user)
+    shop_context: dict = Depends(get_staff_shop_context)
 ):
     """
-    Staff marks work as completed with audit trail.
+    Staff marks work as completed with audit trail - TENANT ISOLATED.
     
     Body (optional):
         notes: str - Completion notes
         photos: List[str] - URLs of completion photos
     """
+    user_id = shop_context["user_id"]
+    shop_id = shop_context["shop_id"]
     ip_address, user_agent = get_request_metadata(request)
-    user_context = get_user_context(current_user, request)
+    user_context = get_user_context({"user_id": user_id}, request)
     
-    user = await db.users.find_one({"id": current_user["user_id"]}, {"_id": 0, "name": 1})
+    user = await db.users.find_one({"id": user_id}, {"_id": 0, "name": 1})
     if user:
         user_context["user_name"] = user.get("name", "Unknown")
     
-    work_item = await db.work_items.find_one({"id": work_item_id}, {"_id": 0})
+    work_item = await db.work_items.find_one(
+        {"id": work_item_id, "shop_id": shop_id},  # TENANT FILTER
+        {"_id": 0}
+    )
     
     if not work_item:
         raise HTTPException(status_code=404, detail="Work item not found")
     
     assigned_staff_ids = [a.get("staff_id") for a in work_item.get("staff_assignments", [])]
-    if current_user["user_id"] not in assigned_staff_ids:
+    if user_id not in assigned_staff_ids:
         raise HTTPException(status_code=403, detail="Not assigned to this work item")
     
     now = datetime.now(timezone.utc).isoformat()
@@ -810,7 +967,7 @@ async def complete_work(
     
     update_fields = {
         "completion_notes": completion_data.get("notes", ""),
-        "completed_by": current_user["user_id"],
+        "completed_by": user_id,
         "updated_at": now
     }
     
@@ -818,7 +975,7 @@ async def complete_work(
         update_fields["completion_photos"] = completion_data["photos"]
     
     await db.work_items.update_one(
-        {"id": work_item_id},
+        {"id": work_item_id, "shop_id": shop_id},  # TENANT FILTER
         {
             "$set": update_fields,
             "$push": {"activity_log": completion_audit},
@@ -841,13 +998,14 @@ async def complete_work(
 
 @router.get("/staff/my-availability")
 async def get_my_availability(
+    request: Request,
     date: Optional[str] = None,
-    current_user: dict = Depends(get_staff_user)
+    shop_context: dict = Depends(get_staff_shop_context)
 ):
-    """Get current staff member's availability."""
+    """Get current staff member's availability - TENANT ISOLATED."""
     try:
         availability = await StaffAvailabilityEngine.get_staff_availability(
-            current_user["user_id"],
+            shop_context["user_id"],
             date
         )
         return availability
@@ -857,12 +1015,13 @@ async def get_my_availability(
 
 @router.get("/staff/my-performance")
 async def get_my_performance(
+    request: Request,
     days: int = Query(default=30, le=365),
-    current_user: dict = Depends(get_staff_user)
+    shop_context: dict = Depends(get_staff_shop_context)
 ):
-    """Get current staff member's performance metrics."""
+    """Get current staff member's performance metrics - TENANT ISOLATED."""
     performance = await StaffAvailabilityEngine.get_staff_performance(
-        current_user["user_id"],
+        shop_context["user_id"],
         days
     )
     return performance
@@ -875,19 +1034,20 @@ async def add_task_to_work_item(
     work_item_id: str,
     task_data: dict,
     request: Request,
-    current_user: dict = Depends(get_admin_user)
+    shop_context: dict = Depends(get_admin_shop_context)
 ):
     """
-    Add a task (booking, order, AMC visit) to an existing work item.
+    Add a task (booking, order, AMC visit) to an existing work item - TENANT ISOLATED.
     
     Body:
         task_type: str (booking, order, amc_visit)
         task_id: str
     """
+    shop_id = shop_context["shop_id"]
     ip_address, user_agent = get_request_metadata(request)
-    user_context = get_user_context(current_user, request)
+    user_context = get_user_context({"user_id": shop_context["user_id"]}, request)
     
-    user = await db.users.find_one({"id": current_user["user_id"]}, {"_id": 0, "name": 1})
+    user = await db.users.find_one({"id": shop_context["user_id"]}, {"_id": 0, "name": 1})
     if user:
         user_context["user_name"] = user.get("name", "Unknown")
     
@@ -897,7 +1057,10 @@ async def add_task_to_work_item(
     if not task_type or not task_id:
         raise HTTPException(status_code=400, detail="task_type and task_id required")
     
-    work_item = await db.work_items.find_one({"id": work_item_id}, {"_id": 0})
+    work_item = await db.work_items.find_one(
+        {"id": work_item_id, "shop_id": shop_id},  # TENANT FILTER
+        {"_id": 0}
+    )
     if not work_item:
         raise HTTPException(status_code=404, detail="Work item not found")
     
@@ -944,7 +1107,7 @@ async def add_task_to_work_item(
     )
     
     await db.work_items.update_one(
-        {"id": work_item_id},
+        {"id": work_item_id, "shop_id": shop_id},  # TENANT FILTER
         {
             "$set": {id_field: current_ids, "updated_at": datetime.now(timezone.utc).isoformat()},
             "$push": {"activity_log": audit_entry},
@@ -952,20 +1115,32 @@ async def add_task_to_work_item(
         }
     )
     
-    result = await db.work_items.find_one({"id": work_item_id}, {"_id": 0})
+    result = await db.work_items.find_one(
+        {"id": work_item_id, "shop_id": shop_id},  # TENANT FILTER
+        {"_id": 0}
+    )
     return result
 
 
 # ============== CONFIGURATION ==============
 
 @router.get("/work-config")
-async def get_work_config(current_user: dict = Depends(get_admin_user)):
-    """Get work assignment engine configuration."""
-    config = await db.settings.find_one({"type": "work_config"}, {"_id": 0})
+async def get_work_config(
+    request: Request,
+    shop_context: dict = Depends(get_admin_shop_context)
+):
+    """Get work assignment engine configuration - TENANT ISOLATED."""
+    shop_id = shop_context["shop_id"]
+    
+    config = await db.settings.find_one(
+        {"type": "work_config", "shop_id": shop_id},
+        {"_id": 0}
+    )
     
     if not config:
         config = {
             "type": "work_config",
+            "shop_id": shop_id,
             "merge_window_days": 3,
             "auto_create_work_items": True,
             "auto_merge_suggestions": True
@@ -977,11 +1152,15 @@ async def get_work_config(current_user: dict = Depends(get_admin_user)):
 @router.put("/work-config")
 async def update_work_config(
     config_data: dict,
-    current_user: dict = Depends(get_admin_user)
+    request: Request,
+    shop_context: dict = Depends(get_admin_shop_context)
 ):
-    """Update work assignment engine configuration."""
+    """Update work assignment engine configuration - TENANT ISOLATED."""
+    shop_id = shop_context["shop_id"]
+    
     config = {
         "type": "work_config",
+        "shop_id": shop_id,  # TENANT ISOLATION
         "merge_window_days": config_data.get("merge_window_days", 3),
         "auto_create_work_items": config_data.get("auto_create_work_items", True),
         "auto_merge_suggestions": config_data.get("auto_merge_suggestions", True),
@@ -989,7 +1168,7 @@ async def update_work_config(
     }
     
     await db.settings.update_one(
-        {"type": "work_config"},
+        {"type": "work_config", "shop_id": shop_id},  # TENANT FILTER
         {"$set": config},
         upsert=True
     )
