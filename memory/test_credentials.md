@@ -3,8 +3,10 @@
 ## Shops
 - **Shop A ID**: `943dccc3-5e1a-4fcf-b21b-fed62d18c0d1`
 - **Shop A Name**: TEST Shop 6660
+- **Shop A Timezone**: Asia/Kolkata
 - **Shop B ID**: `545646d9-d28c-44a6-b60e-9ccfa161f796`
 - **Shop B Name**: ABC Test Shop 1
+- **Shop B Timezone**: Asia/Kolkata
 - **Legacy Shop ID**: `00000000-0000-0000-0000-000000000001`
 
 ## Users

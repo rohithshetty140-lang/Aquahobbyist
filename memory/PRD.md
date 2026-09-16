@@ -1,12 +1,68 @@
 # Matsya - PRD
 
-## Current Status: TASK ASSIGNMENT WORKFLOW COMPLETE
+## Current Status: ATTENDANCE BACKEND PHASE 1 COMPLETE
 **Date:** September 2026  
 **App Name:** Matsya (formerly Aquaworld Nature Gallery)
 
 ---
 
 ## Completed Implementation
+
+### STAFF ATTENDANCE - PHASE 1 BACKEND (September 2026) ✅
+
+#### Schema/Model
+- **shops.timezone**: Added IANA timezone field (e.g., "Asia/Kolkata")
+- **attendance collection**: Full attendance document structure
+  - `id`, `shop_id`, `staff_id`, `date` (shop local)
+  - `first_check_in`, `last_check_out` (UTC)
+  - `check_events[]` - Array of {time: UTC, type: "in"/"out", auto: bool}
+  - `total_minutes` - Calculated from IN→OUT pairs
+  - `auto_checkout` - Flag for system auto-checkout
+  - `corrections[]` - Owner correction audit trail
+  - `location_captures[]` - Future GPS readiness (not exposed)
+
+#### Unique Index
+- `(shop_id, staff_id, date)` - Ensures exactly 1 record per staff+shop+date
+
+#### APIs (attendance_router.py)
+| Endpoint | Method | Access | Purpose |
+|----------|--------|--------|---------|
+| `/api/attendance/check-in` | POST | Staff | Server-time check-in |
+| `/api/attendance/check-out` | POST | Staff | Server-time check-out |
+| `/api/attendance/my/today` | GET | Staff | View today's attendance |
+| `/api/attendance/my/history` | GET | Staff | View attendance history |
+| `/api/attendance` | GET | Owner | View shop attendance |
+| `/api/attendance/{id}` | GET | Owner | View attendance detail |
+| `/api/attendance/{id}/correct` | PATCH | Owner | Correct with audit |
+| `/api/attendance/shop/timezone` | GET/PATCH | Owner | Manage timezone |
+| `/api/attendance/admin/auto-checkout` | POST | Admin | Manual trigger |
+
+#### Business Rules Implemented
+- Server UTC timestamp is ONLY source of truth
+- Device/client time NEVER trusted
+- Shop timezone determines local attendance date
+- Multiple IN→OUT cycles = 1 attendance record
+- Duplicate check-in rejected
+- Check-out without check-in rejected
+- Concurrency protection via atomic MongoDB operations
+- Auto-checkout service function ready (scheduler not implemented)
+
+#### Correction Audit
+- Owner-only corrections
+- Stores: field, old_value, new_value, reason, corrected_by, corrected_at (UTC)
+- Staff cannot edit/delete attendance
+
+#### Tests: 20/20 PASS
+- Shop timezone setup
+- Check-in creates record
+- Duplicate check-in rejected
+- Check-out without check-in rejected
+- Normal IN→OUT flow
+- Multiple cycles one record
+- Cross-shop access blocked
+- Staff cannot correct
+- Owner correction with audit
+- Super admin access
 
 ### TASK ASSIGNMENT UI & CORE WORKFLOW (September 2026) ✅
 

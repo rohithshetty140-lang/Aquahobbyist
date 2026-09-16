@@ -45,6 +45,7 @@ from routers.upload_router import router as upload_router
 from routers.work_item_router import router as work_item_router
 from routers.tank_notes_router import router as tank_notes_router
 from routers.staff_router import router as staff_router
+from routers.attendance_router import router as attendance_router
 
 # Logging
 logging.basicConfig(level=logging.INFO, format='%(asctime)s - %(name)s - %(levelname)s - %(message)s')
@@ -83,6 +84,7 @@ app.include_router(upload_router, prefix="/api")
 app.include_router(work_item_router, prefix="/api")
 app.include_router(tank_notes_router, prefix="/api")
 app.include_router(staff_router, prefix="/api")
+app.include_router(attendance_router, prefix="/api")
 app.include_router(auth_pin_router)  # PIN auth endpoints under /api/auth
 
 
