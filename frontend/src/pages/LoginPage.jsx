@@ -101,36 +101,78 @@ const LoginPage = () => {
     }
   };
 
-  // PIN input handlers
-  const handlePinChange = (index, value, isConfirm = false) => {
+  // PIN input handlers - using onInput for immediate response
+  const handlePinInput = (index, e, isConfirm = false) => {
     const refs = isConfirm ? confirmPinRefs : pinRefs;
     const setter = isConfirm ? setConfirmPin : setPin;
     const currentPin = isConfirm ? [...confirmPin] : [...pin];
     
-    // Only allow single digit
-    if (value && !/^\d$/.test(value)) return;
+    // Get the input value and extract only the last digit typed
+    const inputValue = e.target.value;
+    const digit = inputValue.replace(/\D/g, '').slice(-1);
     
-    currentPin[index] = value;
+    // Update the current box with the digit (or empty if cleared)
+    currentPin[index] = digit;
     setter(currentPin);
     
-    // Auto-focus next input on digit entry
-    if (value && index < PIN_LENGTH - 1) {
-      refs[index + 1].current?.focus();
+    // Auto-focus next input immediately after entering a digit
+    if (digit && index < PIN_LENGTH - 1) {
+      // Use setTimeout to ensure state update completes before focus
+      setTimeout(() => {
+        refs[index + 1].current?.focus();
+        refs[index + 1].current?.select();
+      }, 0);
     }
   };
 
   const handlePinKeyDown = (index, e, isConfirm = false) => {
     const refs = isConfirm ? confirmPinRefs : pinRefs;
-    const currentPin = isConfirm ? confirmPin : pin;
+    const setter = isConfirm ? setConfirmPin : setPin;
+    const currentPin = isConfirm ? [...confirmPin] : [...pin];
     
-    // Backspace moves focus back
-    if (e.key === 'Backspace' && !currentPin[index] && index > 0) {
+    if (e.key === 'Backspace') {
+      e.preventDefault();
+      if (currentPin[index]) {
+        // Clear current box and stay focused on it
+        currentPin[index] = '';
+        setter([...currentPin]);
+        // Re-focus to maintain position after state update
+        setTimeout(() => {
+          refs[index].current?.focus();
+        }, 0);
+      } else if (index > 0) {
+        // Move to previous box and clear it
+        currentPin[index - 1] = '';
+        setter([...currentPin]);
+        setTimeout(() => {
+          refs[index - 1].current?.focus();
+        }, 0);
+      }
+    } else if (e.key >= '0' && e.key <= '9') {
+      // Handle digit keys directly for more reliable input
+      e.preventDefault();
+      currentPin[index] = e.key;
+      setter([...currentPin]);
+      
+      if (index < PIN_LENGTH - 1) {
+        setTimeout(() => {
+          refs[index + 1].current?.focus();
+          refs[index + 1].current?.select();
+        }, 0);
+      }
+    } else if (e.key === 'ArrowLeft' && index > 0) {
+      e.preventDefault();
       refs[index - 1].current?.focus();
+    } else if (e.key === 'ArrowRight' && index < PIN_LENGTH - 1) {
+      e.preventDefault();
+      refs[index + 1].current?.focus();
     }
   };
 
   const handlePinPaste = (e, isConfirm = false) => {
     e.preventDefault();
+    const refs = isConfirm ? confirmPinRefs : pinRefs;
+    const setter = isConfirm ? setConfirmPin : setPin;
     const pastedData = e.clipboardData.getData('text').replace(/\D/g, '').slice(0, PIN_LENGTH);
     const newPin = ['', '', '', ''];
     
@@ -138,17 +180,13 @@ const LoginPage = () => {
       newPin[i] = pastedData[i];
     }
     
-    if (isConfirm) {
-      setConfirmPin(newPin);
-      if (pastedData.length === PIN_LENGTH) {
-        confirmPinRefs[PIN_LENGTH - 1].current?.focus();
-      }
-    } else {
-      setPin(newPin);
-      if (pastedData.length === PIN_LENGTH) {
-        pinRefs[PIN_LENGTH - 1].current?.focus();
-      }
-    }
+    setter(newPin);
+    
+    // Focus on the appropriate box after paste
+    const focusIndex = Math.min(pastedData.length, PIN_LENGTH - 1);
+    setTimeout(() => {
+      refs[focusIndex].current?.focus();
+    }, 0);
   };
 
   // Login with PIN (existing user)
@@ -292,14 +330,18 @@ const LoginPage = () => {
           <input
             key={index}
             ref={refs[index]}
-            type="password"
+            type="text"
             inputMode="numeric"
+            pattern="[0-9]*"
             maxLength={1}
             value={digit}
-            onChange={(e) => handlePinChange(index, e.target.value, isConfirm)}
+            onInput={(e) => handlePinInput(index, e, isConfirm)}
             onKeyDown={(e) => handlePinKeyDown(index, e, isConfirm)}
             onPaste={(e) => handlePinPaste(e, isConfirm)}
+            onFocus={(e) => e.target.select()}
+            autoComplete="off"
             className="w-14 h-14 text-center text-2xl font-bold bg-slate-50/80 border-2 border-slate-200 focus:border-sky-500 focus:ring-2 focus:ring-sky-200 rounded-xl outline-none transition-all"
+            style={{ caretColor: 'transparent' }}
             data-testid={`pin-input-${isConfirm ? 'confirm-' : ''}${index}`}
           />
         ))}
