@@ -467,16 +467,22 @@ class StaffAvailabilityEngine:
         
         # CRITICAL: Validate staff is active in this shop via shop_staff
         if effective_shop_id:
-            staff_membership = await db.shop_staff.find_one({
+            # First check if ANY shop_staff record exists for this user+shop
+            any_shop_staff_record = await db.shop_staff.find_one({
                 "shop_id": effective_shop_id,
-                "staff_id": staff_id,
-                "status": "active"
-            })
-            # Also check legacy pattern: associated_shop_id
-            legacy_staff = staff.get("associated_shop_id") == effective_shop_id
+                "staff_id": staff_id
+            }, {"_id": 0, "status": 1})
             
-            if not staff_membership and not legacy_staff:
-                raise ValueError(f"Staff {staff.get('name', staff_id)} is not active staff in this shop")
+            if any_shop_staff_record:
+                # shop_staff record exists - MUST be active, ignore legacy associated_shop_id
+                if any_shop_staff_record.get("status") != "active":
+                    raise ValueError(f"Staff {staff.get('name', staff_id)} membership is {any_shop_staff_record.get('status')} - cannot assign tasks")
+                # Active membership - proceed
+            else:
+                # No shop_staff record - fall back to legacy associated_shop_id pattern
+                legacy_staff = staff.get("associated_shop_id") == effective_shop_id
+                if not legacy_staff:
+                    raise ValueError(f"Staff {staff.get('name', staff_id)} is not active staff in this shop")
         
         schedule_date = work_item.get("schedule_date") or datetime.now(timezone.utc).strftime("%Y-%m-%d")
         availability = await StaffAvailabilityEngine.get_staff_availability(staff_id, schedule_date)

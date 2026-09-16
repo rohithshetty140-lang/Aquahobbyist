@@ -1,0 +1,57 @@
+{
+  "summary": "Tested Task Assignment UI & Core Staff Task Workflow (backend + frontend). Created /app/backend/tests/test_task_assignment_workflow.py with 15 tests covering work item creation, cross-shop staff assignment blocking, inactive staff blocking, staff task views, staff recommendations shop-scoping, and status transitions (assigned -> in_progress -> completed/not_completed with completion_reason). Result: 13/15 passed. Frontend StaffTaskApp verified: bottom nav (Home/Tasks/Profile) renders, task cards show correct status badges, task detail dialog shows Customer name, phone, notes, schedule date, and Start Work action.",
+  "backend_issues": {
+    "critical": [
+      {
+        "endpoint": "POST /api/work-items/{id}/assign",
+        "issue": "SECURITY: Inactive staff can still be assigned to work items if user.associated_shop_id matches. Deactivating a shop_staff membership does NOT block assignment because the legacy fallback `staff.get('associated_shop_id') == effective_shop_id` in StaffAvailabilityEngine.assign_staff_to_work_item (line 476-478) bypasses the deactivation. Reproduction: (1) Deactivate Staff A membership via PATCH /api/staff/{mid}/deactivate; (2) POST /api/work-items/{wid}/assign with staff_id=Staff A → returns 200 (assignment succeeds) instead of 400. Fix: When shop_staff membership exists and is 'inactive', explicitly reject even if legacy associated_shop_id matches. Legacy path should only be used when NO shop_staff record exists.",
+        "priority": "HIGH"
+      }
+    ],
+    "minor": [
+      {
+        "endpoint": "PATCH /api/staff/my/tasks/{id}/status",
+        "issue": "Frontend sends completion_reason as human-readable label text (e.g. 'Customer unavailable') and prepends 'Other: ' for other-explanation. Storing enum value (e.g. 'customer_unavailable') would be preferable for reporting/analytics. Backend accepts any string, so this is a frontend choice."
+      },
+      {
+        "endpoint": "POST /api/auth/login/pin (Staff B)",
+        "issue": "Login for Staff B (phone 9930597679, PIN 1234) returns 401 'Invalid PIN'. Credentials in review_request/test_credentials.md may be stale — could not test Staff B cross-shop manipulation scenario via login."
+      }
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Task detail dialog", "issues": ["Phone number is displayed but there is no explicit 'Phone' label — only an icon precedes the number. Adequate but could be clearer for accessibility."]}
+    ]
+  },
+  "test_report_links": [
+    "/app/backend/tests/test_task_assignment_workflow.py",
+    "/app/test_reports/pytest/task_workflow.xml"
+  ],
+  "action_items": [
+    "HIGH: Fix inactive-staff assignment bypass in services/staff_availability_engine.py assign_staff_to_work_item. When shop_staff record exists with status != 'active', block assignment regardless of legacy associated_shop_id.",
+    "Verify Staff B PIN in DB (phone 9930597679) — login returns 401. Either update /app/memory/test_credentials.md or reset PIN.",
+    "Optional: Send completion_reason enum value from frontend instead of label text; keep label separately in `notes`."
+  ],
+  "critical_code_review_comments": [
+    "staff_availability_engine.assign_staff_to_work_item legacy fallback creates security gap for deactivated staff — see backend_issues.critical.",
+    "work_item_router already validates work_item.shop_id vs shop_context — cross-tenant path well-protected (404 on foreign shop).",
+    "staff_router.get_my_assigned_tasks correctly enforces X-Shop-Id + active membership (with legacy fallback documented).",
+    "models.work_item.can_transition + VALID_STATUS_TRANSITIONS correctly enforces assigned -> in_progress -> completed / not_completed and rejects invalid direct transitions (verified in tests).",
+    "StaffTaskApp.jsx: reasonable component structure. Consider splitting into TaskList/TaskDetailDialog/BottomNav files (currently 753 lines in one file).",
+    "StaffTaskApp.jsx sends localized reason text to backend — recommend sending machine-readable enum value in completion_reason and label in notes for analytics.",
+    "asyncio index creation at import-time in staff_router.py is fragile (also flagged in prev iteration) — move to startup event."
+  ],
+  "updated_files": [
+    "/app/backend/tests/test_task_assignment_workflow.py (created)"
+  ],
+  "success_rate": {"backend": "87% (13/15 - 1 real bug found, 1 test errored due to Staff B login)", "frontend": "100% for tested flows"},
+  "test_credentials": "Used credentials from /app/memory/test_credentials.md. Staff B (9930597679/1234) login FAILED with 401 — credentials file may be stale.",
+  "seed_data_creation": "Test suite creates ~10 TEST_task_workflow work items in Shop A/B during runs. Not cleaned up. Consider adding teardown fixture.",
+  "retest_needed": true,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Task assignment workflow is functionally solid — 13/15 backend tests pass. One HIGH security bug: inactive staff can still be assigned if their user.associated_shop_id matches the shop (legacy fallback bypass in staff_availability_engine.py:476-478). Frontend StaffTaskApp renders correctly with bottom nav, task list, and detail dialog per master spec. Rerun `pytest /app/backend/tests/test_task_assignment_workflow.py -v` after main agent fixes the bypass to confirm test_inactive_staff_assignment_blocked passes.",
+  "rca of the issue": "In StaffAvailabilityEngine.assign_staff_to_work_item, the validation is: `if not staff_membership and not legacy_staff: raise`. This allows assignment when EITHER an active shop_staff membership OR a legacy associated_shop_id match exists. When a shop_staff record is deactivated (status='inactive'), staff_membership becomes None because the query filters status='active'; however, the legacy_staff check `staff.get('associated_shop_id') == effective_shop_id` still evaluates True because deactivation only updates shop_staff, not users.associated_shop_id. Fix: If ANY shop_staff record exists for (shop_id, staff_id), enforce its status regardless of legacy field. Only fall back to legacy when NO shop_staff record exists."
+}

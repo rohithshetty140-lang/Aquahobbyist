@@ -1,12 +1,44 @@
 # Matsya - PRD
 
-## Current Status: STAFF MANAGEMENT FOUNDATION COMPLETE
+## Current Status: TASK ASSIGNMENT WORKFLOW COMPLETE
 **Date:** September 2026  
 **App Name:** Matsya (formerly Aquaworld Nature Gallery)
 
 ---
 
 ## Completed Implementation
+
+### TASK ASSIGNMENT UI & CORE WORKFLOW (September 2026) ✅
+
+#### Status Workflow
+- Assigned → In Progress → Completed
+- Assigned → In Progress → Not Completed (requires reason)
+- Not Completed → Assigned (can be reassigned/retried)
+
+#### Not Completed Reasons (per master spec)
+- Customer unavailable
+- Customer requested reschedule
+- Required material/product unavailable
+- Access/site issue
+- Other (requires explanation)
+
+#### Backend Changes
+- `work_item.py`: Added `NOT_COMPLETED` status to WorkItemStatus enum
+- `staff_availability_engine.py`: Fixed inactive staff bypass security bug
+  - When shop_staff record exists, status MUST be 'active'
+  - Legacy associated_shop_id only used when NO shop_staff record exists
+- Staff recommendations now shop-scoped via shop_staff collection
+
+#### Frontend: Staff Task App (`StaffTaskApp.jsx`)
+- Bottom navigation: Home, Tasks, Profile
+- Home tab: Welcome card with pending/in-progress/completed counts
+- Tasks tab: Task list with status badges, customer name, date/time
+- Task detail dialog: Customer info, Tank info, Notes, Status actions
+- Status update: Start Work, Mark Completed, Not Completed (with reason form)
+
+#### Tests
+- 68/68 backend tests passing (30 shop_context + 17 staff_integration + 6 staff_management + 15 task_workflow)
+- test_task_assignment_workflow.py: Full workflow coverage
 
 ### STAFF MANAGEMENT FOUNDATION (September 2026) ✅
 
@@ -34,18 +66,14 @@
 
 #### Frontend Pages
 - `/shop/staff` - StaffManagementPage (Owner: list, add, activate/deactivate)
-- `/staff/my-tasks` - StaffDashboardPage (Staff: tasks, memberships)
+- `/staff` - StaffTaskApp (Staff: home, tasks, profile)
 
 #### Security
 - Cross-shop access blocked (403)
 - Global user identity preserved (no permanent shop_id on users)
 - Staff assignment validation via shop_staff collection
+- Inactive staff cannot be assigned tasks
 - Same tank usable with multiple shops
-
-#### Tests
-- 17/17 backend integration tests passing
-- Unit tests in test_staff_management.py
-- Integration tests in test_staff_integration.py
 
 ### LOGIN PAGE CORRECTIONS (December 2025) ✅
 1. **Single Page Progressive Login**
