@@ -543,7 +543,7 @@ async def get_my_assigned_tasks(
         [("schedule_date", 1), ("priority", -1), ("created_at", -1)]
     ).skip(skip).limit(page_size).to_list(page_size)
     
-    # Hydrate customer details
+    # Hydrate customer and tank details for list view
     for item in work_items:
         customer = await db.users.find_one(
             {"id": item.get("customer_id")},
@@ -553,6 +553,16 @@ async def get_my_assigned_tasks(
             item["customer_name"] = customer.get("name", "Unknown")
             item["customer_phone"] = customer.get("phone", "")
             item["customer_address"] = customer.get("address", "")
+        
+        # Hydrate tank summary for list view
+        if item.get("tank_id"):
+            tank = await db.user_tanks.find_one(
+                {"id": item["tank_id"]},
+                {"_id": 0, "name": 1, "size_liters": 1}
+            )
+            if tank:
+                item["tank_name"] = tank.get("name", "")
+                item["tank_size"] = tank.get("size_liters")
     
     return {
         "tasks": work_items,

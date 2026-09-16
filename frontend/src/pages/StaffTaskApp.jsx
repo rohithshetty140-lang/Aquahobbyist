@@ -1,0 +1,752 @@
+/**
+ * StaffTaskApp - Staff's Main Task Application
+ * 
+ * Master spec compliant:
+ * - Bottom navigation: Home, Tasks, Profile
+ * - Tasks list with: Due, Customer, Tank, Service/Order, Status, Action
+ * - Task detail: Customer Name, Tank info, Notes
+ * - Status workflow: Assigned → In Progress → Completed / Not Completed
+ * - Not Completed requires reason
+ */
+import { useState, useEffect, useCallback } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { useAuth } from '@/context/AuthContext';
+import { useShop } from '@/context/ShopContext';
+import { Button } from '@/components/ui/button';
+import { Badge } from '@/components/ui/badge';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Label } from '@/components/ui/label';
+import { Textarea } from '@/components/ui/textarea';
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogFooter,
+} from '@/components/ui/dialog';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
+import { toast } from 'sonner';
+import { 
+  Home,
+  ListTodo,
+  User,
+  Calendar,
+  Clock,
+  Phone,
+  MapPin,
+  Droplets,
+  Fish,
+  ChevronRight,
+  Play,
+  CheckCircle2,
+  XCircle,
+  AlertCircle,
+  Loader2,
+  FileText,
+  MessageSquare,
+  RefreshCcw
+} from 'lucide-react';
+import axios from 'axios';
+import { format } from 'date-fns';
+
+const API = `${process.env.REACT_APP_BACKEND_URL}/api`;
+
+// Status configuration per master spec
+const STATUS_CONFIG = {
+  assigned: { label: 'Assigned', color: 'bg-blue-100 text-blue-700', icon: AlertCircle },
+  confirmed: { label: 'Confirmed', color: 'bg-sky-100 text-sky-700', icon: CheckCircle2 },
+  in_progress: { label: 'In Progress', color: 'bg-purple-100 text-purple-700', icon: RefreshCcw },
+  completed: { label: 'Completed', color: 'bg-emerald-100 text-emerald-700', icon: CheckCircle2 },
+  not_completed: { label: 'Not Completed', color: 'bg-red-100 text-red-700', icon: XCircle },
+  cancelled: { label: 'Cancelled', color: 'bg-gray-100 text-gray-700', icon: XCircle },
+};
+
+// Not Completed reasons per master spec
+const NOT_COMPLETED_REASONS = [
+  { value: 'customer_unavailable', label: 'Customer unavailable' },
+  { value: 'customer_reschedule', label: 'Customer requested reschedule' },
+  { value: 'material_unavailable', label: 'Required material/product unavailable' },
+  { value: 'access_issue', label: 'Access/site issue' },
+  { value: 'other', label: 'Other' },
+];
+
+// Bottom Nav Tab component
+const BottomNav = ({ activeTab, onTabChange }) => (
+  <div className="fixed bottom-0 left-0 right-0 bg-white border-t border-slate-200 safe-area-inset-bottom z-50">
+    <div className="flex justify-around items-center py-2 max-w-md mx-auto">
+      <button
+        onClick={() => onTabChange('home')}
+        className={`flex flex-col items-center py-2 px-6 rounded-lg transition-colors ${
+          activeTab === 'home' ? 'text-blue-600 bg-blue-50' : 'text-slate-500'
+        }`}
+        data-testid="nav-home"
+      >
+        <Home className="w-6 h-6" />
+        <span className="text-xs mt-1 font-medium">Home</span>
+      </button>
+      
+      <button
+        onClick={() => onTabChange('tasks')}
+        className={`flex flex-col items-center py-2 px-6 rounded-lg transition-colors ${
+          activeTab === 'tasks' ? 'text-blue-600 bg-blue-50' : 'text-slate-500'
+        }`}
+        data-testid="nav-tasks"
+      >
+        <ListTodo className="w-6 h-6" />
+        <span className="text-xs mt-1 font-medium">Tasks</span>
+      </button>
+      
+      <button
+        onClick={() => onTabChange('profile')}
+        className={`flex flex-col items-center py-2 px-6 rounded-lg transition-colors ${
+          activeTab === 'profile' ? 'text-blue-600 bg-blue-50' : 'text-slate-500'
+        }`}
+        data-testid="nav-profile"
+      >
+        <User className="w-6 h-6" />
+        <span className="text-xs mt-1 font-medium">Profile</span>
+      </button>
+    </div>
+  </div>
+);
+
+// Task Card for list view
+const TaskCard = ({ task, onClick }) => {
+  const statusConfig = STATUS_CONFIG[task.status] || STATUS_CONFIG.assigned;
+  const StatusIcon = statusConfig.icon;
+  
+  return (
+    <Card 
+      className="mb-3 cursor-pointer hover:shadow-md transition-shadow"
+      onClick={onClick}
+      data-testid={`task-card-${task.id}`}
+    >
+      <CardContent className="p-4">
+        <div className="flex items-start justify-between">
+          <div className="flex-1">
+            {/* Due Date & Status */}
+            <div className="flex items-center gap-2 mb-2">
+              <Badge className={statusConfig.color}>
+                <StatusIcon className="w-3 h-3 mr-1" />
+                {statusConfig.label}
+              </Badge>
+              {task.schedule_date && (
+                <span className="text-xs text-slate-500 flex items-center gap-1">
+                  <Calendar className="w-3 h-3" />
+                  {format(new Date(task.schedule_date), 'MMM d')}
+                </span>
+              )}
+              {task.time_slot && (
+                <span className="text-xs text-slate-500 flex items-center gap-1">
+                  <Clock className="w-3 h-3" />
+                  {task.time_slot}
+                </span>
+              )}
+            </div>
+            
+            {/* Customer */}
+            <h3 className="font-semibold text-slate-900">{task.customer_name || 'Customer'}</h3>
+            
+            {/* Tank info if available */}
+            {task.tank_name && (
+              <div className="text-sm text-slate-600 mt-1 flex items-center gap-1">
+                <Fish className="w-3 h-3" />
+                {task.tank_name}
+                {task.tank_size && <span className="text-slate-400">({task.tank_size}L)</span>}
+              </div>
+            )}
+            
+            {/* Service/Order type */}
+            <div className="text-xs text-slate-500 mt-1">
+              {task.booking_ids?.length > 0 && <span>Service</span>}
+              {task.order_ids?.length > 0 && <span>Delivery</span>}
+              {task.amc_visit_ids?.length > 0 && <span>AMC Visit</span>}
+            </div>
+          </div>
+          
+          <ChevronRight className="w-5 h-5 text-slate-400" />
+        </div>
+      </CardContent>
+    </Card>
+  );
+};
+
+// Task Detail Dialog
+const TaskDetailDialog = ({ task, isOpen, onClose, onStatusUpdate, token, shopId }) => {
+  const [loading, setLoading] = useState(false);
+  const [showNotCompletedForm, setShowNotCompletedForm] = useState(false);
+  const [notCompletedReason, setNotCompletedReason] = useState('');
+  const [otherExplanation, setOtherExplanation] = useState('');
+  const [updating, setUpdating] = useState(false);
+  
+  if (!task) return null;
+  
+  const statusConfig = STATUS_CONFIG[task.status] || STATUS_CONFIG.assigned;
+  const StatusIcon = statusConfig.icon;
+  
+  // Determine available actions based on current status (per master spec)
+  const getAvailableActions = () => {
+    switch (task.status) {
+      case 'assigned':
+        return [
+          { status: 'in_progress', label: 'Start Work', icon: Play, color: 'bg-purple-600 hover:bg-purple-700' }
+        ];
+      case 'confirmed':
+        return [
+          { status: 'in_progress', label: 'Start Work', icon: Play, color: 'bg-purple-600 hover:bg-purple-700' }
+        ];
+      case 'in_progress':
+        return [
+          { status: 'completed', label: 'Mark Completed', icon: CheckCircle2, color: 'bg-emerald-600 hover:bg-emerald-700' },
+          { status: 'not_completed', label: 'Not Completed', icon: XCircle, color: 'bg-red-600 hover:bg-red-700', special: true }
+        ];
+      default:
+        return [];
+    }
+  };
+  
+  const handleStatusChange = async (newStatus) => {
+    if (newStatus === 'not_completed') {
+      setShowNotCompletedForm(true);
+      return;
+    }
+    
+    setUpdating(true);
+    try {
+      await axios.patch(
+        `${API}/staff/my/tasks/${task.id}/status`,
+        { status: newStatus },
+        {
+          headers: {
+            Authorization: `Bearer ${token}`,
+            'X-Shop-Id': shopId
+          }
+        }
+      );
+      toast.success(`Task ${newStatus === 'completed' ? 'completed' : 'updated'}`);
+      onStatusUpdate();
+      onClose();
+    } catch (err) {
+      toast.error(err.response?.data?.detail || 'Failed to update status');
+    } finally {
+      setUpdating(false);
+    }
+  };
+  
+  const handleNotCompletedSubmit = async () => {
+    if (!notCompletedReason) {
+      toast.error('Please select a reason');
+      return;
+    }
+    if (notCompletedReason === 'other' && !otherExplanation.trim()) {
+      toast.error('Please provide an explanation');
+      return;
+    }
+    
+    setUpdating(true);
+    try {
+      const reasonText = notCompletedReason === 'other' 
+        ? `Other: ${otherExplanation}` 
+        : NOT_COMPLETED_REASONS.find(r => r.value === notCompletedReason)?.label;
+      
+      await axios.patch(
+        `${API}/staff/my/tasks/${task.id}/status`,
+        { 
+          status: 'not_completed',
+          completion_reason: reasonText,
+          notes: `Not completed: ${reasonText}`
+        },
+        {
+          headers: {
+            Authorization: `Bearer ${token}`,
+            'X-Shop-Id': shopId
+          }
+        }
+      );
+      toast.success('Task marked as not completed');
+      setShowNotCompletedForm(false);
+      onStatusUpdate();
+      onClose();
+    } catch (err) {
+      toast.error(err.response?.data?.detail || 'Failed to update status');
+    } finally {
+      setUpdating(false);
+    }
+  };
+  
+  const actions = getAvailableActions();
+  
+  return (
+    <Dialog open={isOpen} onOpenChange={onClose}>
+      <DialogContent className="max-w-md max-h-[90vh] overflow-y-auto" data-testid="task-detail-dialog">
+        <DialogHeader>
+          <DialogTitle className="flex items-center gap-2">
+            <Badge className={statusConfig.color}>
+              <StatusIcon className="w-3 h-3 mr-1" />
+              {statusConfig.label}
+            </Badge>
+            <span className="font-mono text-sm text-slate-500">{task.work_item_number}</span>
+          </DialogTitle>
+        </DialogHeader>
+        
+        {showNotCompletedForm ? (
+          <div className="space-y-4 py-4">
+            <div>
+              <Label className="text-base font-medium">Why couldn't this task be completed?</Label>
+              <Select value={notCompletedReason} onValueChange={setNotCompletedReason}>
+                <SelectTrigger className="mt-2" data-testid="not-completed-reason">
+                  <SelectValue placeholder="Select a reason" />
+                </SelectTrigger>
+                <SelectContent>
+                  {NOT_COMPLETED_REASONS.map((reason) => (
+                    <SelectItem key={reason.value} value={reason.value}>
+                      {reason.label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            
+            {notCompletedReason === 'other' && (
+              <div>
+                <Label>Please explain</Label>
+                <Textarea
+                  placeholder="Provide details..."
+                  value={otherExplanation}
+                  onChange={(e) => setOtherExplanation(e.target.value)}
+                  className="mt-2"
+                  data-testid="other-explanation"
+                />
+              </div>
+            )}
+            
+            <div className="flex gap-2 pt-4">
+              <Button variant="outline" onClick={() => setShowNotCompletedForm(false)} className="flex-1">
+                Back
+              </Button>
+              <Button 
+                onClick={handleNotCompletedSubmit}
+                disabled={updating}
+                className="flex-1 bg-red-600 hover:bg-red-700"
+                data-testid="submit-not-completed"
+              >
+                {updating ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : null}
+                Submit
+              </Button>
+            </div>
+          </div>
+        ) : (
+          <div className="space-y-4">
+            {/* Customer Info */}
+            <div className="bg-slate-50 rounded-lg p-4">
+              <h4 className="font-semibold text-slate-900 mb-2 flex items-center gap-2">
+                <User className="w-4 h-4" />
+                Customer
+              </h4>
+              <p className="font-medium">{task.customer_name}</p>
+              {task.customer_phone && (
+                <a 
+                  href={`tel:${task.customer_phone}`}
+                  className="text-sm text-blue-600 flex items-center gap-1 mt-1"
+                >
+                  <Phone className="w-3 h-3" />
+                  {task.customer_phone}
+                </a>
+              )}
+              {task.customer_address && (
+                <p className="text-sm text-slate-500 flex items-center gap-1 mt-1">
+                  <MapPin className="w-3 h-3" />
+                  {task.customer_address}
+                </p>
+              )}
+            </div>
+            
+            {/* Tank Info - per master spec */}
+            {task.tank && (
+              <div className="bg-blue-50 rounded-lg p-4">
+                <h4 className="font-semibold text-slate-900 mb-2 flex items-center gap-2">
+                  <Droplets className="w-4 h-4 text-blue-600" />
+                  Tank
+                </h4>
+                
+                {/* Tank Photo */}
+                {task.tank.photo_url && (
+                  <img 
+                    src={task.tank.photo_url} 
+                    alt={task.tank.name}
+                    className="w-full h-32 object-cover rounded-lg mb-3"
+                  />
+                )}
+                
+                {/* Tank Name */}
+                <p className="font-medium">{task.tank.name}</p>
+                
+                {/* Size */}
+                {task.tank.size_liters && (
+                  <p className="text-sm text-slate-600">{task.tank.size_liters}L</p>
+                )}
+                
+                {/* Type */}
+                {task.tank.tank_type && (
+                  <p className="text-sm text-slate-600 capitalize">{task.tank.tank_type}</p>
+                )}
+                
+                {/* Livestock */}
+                {task.tank.livestock && (
+                  <div className="flex items-center gap-1 text-sm text-slate-600 mt-1">
+                    <Fish className="w-3 h-3" />
+                    {task.tank.livestock}
+                  </div>
+                )}
+              </div>
+            )}
+            
+            {/* Customer Note */}
+            {task.notes && (
+              <div className="bg-amber-50 rounded-lg p-4">
+                <h4 className="font-semibold text-slate-900 mb-2 flex items-center gap-2">
+                  <MessageSquare className="w-4 h-4 text-amber-600" />
+                  Customer Note
+                </h4>
+                <p className="text-sm text-slate-700">{task.notes}</p>
+              </div>
+            )}
+            
+            {/* Shop Note */}
+            {task.shop_notes && (
+              <div className="bg-purple-50 rounded-lg p-4">
+                <h4 className="font-semibold text-slate-900 mb-2 flex items-center gap-2">
+                  <FileText className="w-4 h-4 text-purple-600" />
+                  Shop Note
+                </h4>
+                <p className="text-sm text-slate-700">{task.shop_notes}</p>
+              </div>
+            )}
+            
+            {/* Schedule */}
+            <div className="flex items-center gap-4 text-sm text-slate-600">
+              {task.schedule_date && (
+                <div className="flex items-center gap-1">
+                  <Calendar className="w-4 h-4" />
+                  {format(new Date(task.schedule_date), 'EEEE, MMM d, yyyy')}
+                </div>
+              )}
+              {task.time_slot && (
+                <div className="flex items-center gap-1">
+                  <Clock className="w-4 h-4" />
+                  {task.time_slot}
+                </div>
+              )}
+            </div>
+            
+            {/* Action Buttons */}
+            {actions.length > 0 && (
+              <div className="flex flex-col gap-2 pt-4 border-t">
+                {actions.map((action) => (
+                  <Button
+                    key={action.status}
+                    onClick={() => handleStatusChange(action.status)}
+                    disabled={updating}
+                    className={`w-full ${action.color}`}
+                    data-testid={`action-${action.status}`}
+                  >
+                    {updating ? (
+                      <Loader2 className="w-4 h-4 animate-spin mr-2" />
+                    ) : (
+                      <action.icon className="w-4 h-4 mr-2" />
+                    )}
+                    {action.label}
+                  </Button>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+      </DialogContent>
+    </Dialog>
+  );
+};
+
+// Home Tab Content
+const HomeTab = ({ user, stats, onViewAllTasks }) => (
+  <div className="space-y-6 pb-24">
+    {/* Welcome Card */}
+    <div className="bg-gradient-to-r from-blue-600 to-blue-700 rounded-2xl p-6 text-white">
+      <h2 className="text-xl font-bold">Welcome, {user?.name?.split(' ')[0]}!</h2>
+      <p className="text-blue-100 mt-1">You have {stats.pending} pending tasks</p>
+      
+      <div className="flex gap-4 mt-4">
+        <div className="bg-white/20 rounded-lg px-4 py-2">
+          <p className="text-2xl font-bold">{stats.pending}</p>
+          <p className="text-xs text-blue-100">Pending</p>
+        </div>
+        <div className="bg-white/20 rounded-lg px-4 py-2">
+          <p className="text-2xl font-bold">{stats.inProgress}</p>
+          <p className="text-xs text-blue-100">In Progress</p>
+        </div>
+        <div className="bg-white/20 rounded-lg px-4 py-2">
+          <p className="text-2xl font-bold">{stats.completed}</p>
+          <p className="text-xs text-blue-100">Completed</p>
+        </div>
+      </div>
+    </div>
+    
+    {/* Quick Action */}
+    <Button 
+      onClick={onViewAllTasks}
+      className="w-full bg-slate-900 hover:bg-slate-800"
+      data-testid="view-all-tasks-btn"
+    >
+      <ListTodo className="w-4 h-4 mr-2" />
+      View All Tasks
+    </Button>
+  </div>
+);
+
+// Tasks Tab Content
+const TasksTab = ({ tasks, loading, onTaskClick, onRefresh }) => (
+  <div className="pb-24">
+    <div className="flex items-center justify-between mb-4">
+      <h2 className="text-lg font-semibold text-slate-900">My Tasks</h2>
+      <Button variant="ghost" size="sm" onClick={onRefresh}>
+        <RefreshCcw className="w-4 h-4" />
+      </Button>
+    </div>
+    
+    {loading ? (
+      <div className="flex items-center justify-center py-12">
+        <Loader2 className="w-8 h-8 animate-spin text-blue-600" />
+      </div>
+    ) : tasks.length === 0 ? (
+      <Card>
+        <CardContent className="py-12 text-center">
+          <ListTodo className="w-12 h-12 mx-auto text-slate-300 mb-4" />
+          <h3 className="text-lg font-medium text-slate-700">No Tasks Assigned</h3>
+          <p className="text-slate-500 mt-2">You have no tasks at the moment</p>
+        </CardContent>
+      </Card>
+    ) : (
+      <div>
+        {tasks.map((task) => (
+          <TaskCard 
+            key={task.id} 
+            task={task} 
+            onClick={() => onTaskClick(task)} 
+          />
+        ))}
+      </div>
+    )}
+  </div>
+);
+
+// Profile Tab Content
+const ProfileTab = ({ user, memberships, onLogout }) => (
+  <div className="pb-24 space-y-4">
+    {/* Profile Card */}
+    <Card>
+      <CardContent className="pt-6">
+        <div className="flex items-center gap-4">
+          <div className="w-16 h-16 bg-blue-100 rounded-full flex items-center justify-center">
+            <span className="text-2xl font-bold text-blue-700">
+              {user?.name?.charAt(0)?.toUpperCase() || '?'}
+            </span>
+          </div>
+          <div>
+            <h2 className="text-xl font-semibold">{user?.name}</h2>
+            <p className="text-slate-500">{user?.phone}</p>
+          </div>
+        </div>
+      </CardContent>
+    </Card>
+    
+    {/* Shop Memberships */}
+    {memberships.length > 0 && (
+      <Card>
+        <CardHeader className="pb-2">
+          <CardTitle className="text-base">My Shops</CardTitle>
+        </CardHeader>
+        <CardContent>
+          {memberships.map((m) => (
+            <div key={m.id} className="flex items-center justify-between py-2 border-b last:border-0">
+              <div>
+                <p className="font-medium">{m.shop_name}</p>
+                <p className="text-xs text-slate-500 capitalize">{m.role}</p>
+              </div>
+              <Badge className={m.status === 'active' ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-100'}>
+                {m.status}
+              </Badge>
+            </div>
+          ))}
+        </CardContent>
+      </Card>
+    )}
+    
+    {/* Logout */}
+    <Button 
+      variant="outline" 
+      className="w-full text-red-600 border-red-200 hover:bg-red-50"
+      onClick={onLogout}
+      data-testid="logout-btn"
+    >
+      Logout
+    </Button>
+  </div>
+);
+
+// Main StaffTaskApp Component
+export default function StaffTaskApp() {
+  const navigate = useNavigate();
+  const { token, user, logout } = useAuth();
+  const { currentShop } = useShop();
+  
+  const [activeTab, setActiveTab] = useState('home');
+  const [tasks, setTasks] = useState([]);
+  const [memberships, setMemberships] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [stats, setStats] = useState({ pending: 0, inProgress: 0, completed: 0 });
+  
+  // Task Detail Dialog
+  const [selectedTask, setSelectedTask] = useState(null);
+  const [showTaskDetail, setShowTaskDetail] = useState(false);
+
+  const fetchTasks = useCallback(async () => {
+    if (!currentShop?.id) return;
+    
+    setLoading(true);
+    try {
+      const res = await axios.get(`${API}/staff/my/tasks`, {
+        headers: {
+          Authorization: `Bearer ${token}`,
+          'X-Shop-Id': currentShop.id
+        }
+      });
+      
+      const taskList = res.data.tasks || [];
+      setTasks(taskList);
+      
+      // Calculate stats
+      setStats({
+        pending: taskList.filter(t => ['assigned', 'confirmed'].includes(t.status)).length,
+        inProgress: taskList.filter(t => t.status === 'in_progress').length,
+        completed: taskList.filter(t => t.status === 'completed').length
+      });
+    } catch (err) {
+      if (err.response?.status !== 403) {
+        console.error('Failed to fetch tasks:', err);
+      }
+    } finally {
+      setLoading(false);
+    }
+  }, [token, currentShop]);
+
+  const fetchMemberships = useCallback(async () => {
+    try {
+      const res = await axios.get(`${API}/staff/my/membership`, {
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      setMemberships(res.data.memberships || []);
+    } catch (err) {
+      console.error('Failed to fetch memberships:', err);
+    }
+  }, [token]);
+
+  const fetchTaskDetail = async (task) => {
+    try {
+      const res = await axios.get(`${API}/staff/my/tasks/${task.id}`, {
+        headers: {
+          Authorization: `Bearer ${token}`,
+          'X-Shop-Id': currentShop.id
+        }
+      });
+      setSelectedTask(res.data);
+    } catch (err) {
+      setSelectedTask(task); // Fallback to basic info
+    }
+    setShowTaskDetail(true);
+  };
+
+  useEffect(() => {
+    fetchTasks();
+    fetchMemberships();
+  }, [fetchTasks, fetchMemberships]);
+
+  const handleTaskClick = (task) => {
+    fetchTaskDetail(task);
+  };
+
+  const handleStatusUpdate = () => {
+    fetchTasks();
+  };
+
+  const handleLogout = () => {
+    logout();
+    navigate('/login');
+  };
+
+  if (!currentShop) {
+    return (
+      <div className="min-h-screen bg-slate-50 flex flex-col items-center justify-center p-4">
+        <AlertCircle className="w-12 h-12 text-amber-500 mb-4" />
+        <h2 className="text-xl font-semibold text-slate-700">No Shop Selected</h2>
+        <p className="text-slate-500 mt-2 text-center">Please select a shop to view your tasks.</p>
+      </div>
+    );
+  }
+
+  return (
+    <div className="min-h-screen bg-slate-50" data-testid="staff-task-app">
+      {/* Header */}
+      <div className="bg-white border-b border-slate-200 p-4 sticky top-0 z-40">
+        <h1 className="font-bold text-slate-900">{currentShop.name}</h1>
+        <p className="text-xs text-slate-500">Staff Dashboard</p>
+      </div>
+      
+      {/* Main Content */}
+      <main className="p-4 max-w-md mx-auto">
+        {activeTab === 'home' && (
+          <HomeTab 
+            user={user} 
+            stats={stats} 
+            onViewAllTasks={() => setActiveTab('tasks')} 
+          />
+        )}
+        
+        {activeTab === 'tasks' && (
+          <TasksTab 
+            tasks={tasks} 
+            loading={loading} 
+            onTaskClick={handleTaskClick}
+            onRefresh={fetchTasks}
+          />
+        )}
+        
+        {activeTab === 'profile' && (
+          <ProfileTab 
+            user={user} 
+            memberships={memberships}
+            onLogout={handleLogout}
+          />
+        )}
+      </main>
+      
+      {/* Bottom Navigation */}
+      <BottomNav activeTab={activeTab} onTabChange={setActiveTab} />
+      
+      {/* Task Detail Dialog */}
+      <TaskDetailDialog
+        task={selectedTask}
+        isOpen={showTaskDetail}
+        onClose={() => setShowTaskDetail(false)}
+        onStatusUpdate={handleStatusUpdate}
+        token={token}
+        shopId={currentShop?.id}
+      />
+    </div>
+  );
+}

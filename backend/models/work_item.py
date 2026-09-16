@@ -21,6 +21,7 @@ class WorkItemStatus(str, Enum):
     IN_PROGRESS = "in_progress"
     WAITING_CUSTOMER = "waiting_customer"
     COMPLETED = "completed"
+    NOT_COMPLETED = "not_completed"  # Task could not be completed with reason
     REVIEW_PENDING = "review_pending"
     CLOSED = "closed"
     CANCELLED = "cancelled"
@@ -216,11 +217,12 @@ class PaginatedResponse(BaseModel):
 VALID_STATUS_TRANSITIONS = {
     WorkItemStatus.CREATED: [WorkItemStatus.PENDING_ASSIGNMENT, WorkItemStatus.CANCELLED],
     WorkItemStatus.PENDING_ASSIGNMENT: [WorkItemStatus.ASSIGNED, WorkItemStatus.CANCELLED],
-    WorkItemStatus.ASSIGNED: [WorkItemStatus.CONFIRMED, WorkItemStatus.PENDING_ASSIGNMENT, WorkItemStatus.CANCELLED],
+    WorkItemStatus.ASSIGNED: [WorkItemStatus.CONFIRMED, WorkItemStatus.IN_PROGRESS, WorkItemStatus.PENDING_ASSIGNMENT, WorkItemStatus.CANCELLED],
     WorkItemStatus.CONFIRMED: [WorkItemStatus.IN_PROGRESS, WorkItemStatus.ASSIGNED, WorkItemStatus.CANCELLED],
-    WorkItemStatus.IN_PROGRESS: [WorkItemStatus.WAITING_CUSTOMER, WorkItemStatus.COMPLETED, WorkItemStatus.CANCELLED],
-    WorkItemStatus.WAITING_CUSTOMER: [WorkItemStatus.IN_PROGRESS, WorkItemStatus.COMPLETED, WorkItemStatus.CANCELLED],
+    WorkItemStatus.IN_PROGRESS: [WorkItemStatus.WAITING_CUSTOMER, WorkItemStatus.COMPLETED, WorkItemStatus.NOT_COMPLETED, WorkItemStatus.CANCELLED],
+    WorkItemStatus.WAITING_CUSTOMER: [WorkItemStatus.IN_PROGRESS, WorkItemStatus.COMPLETED, WorkItemStatus.NOT_COMPLETED, WorkItemStatus.CANCELLED],
     WorkItemStatus.COMPLETED: [WorkItemStatus.REVIEW_PENDING],
+    WorkItemStatus.NOT_COMPLETED: [WorkItemStatus.ASSIGNED, WorkItemStatus.IN_PROGRESS],  # Can be reassigned or retried
     WorkItemStatus.REVIEW_PENDING: [WorkItemStatus.CLOSED],
     WorkItemStatus.CLOSED: [],
     WorkItemStatus.CANCELLED: []

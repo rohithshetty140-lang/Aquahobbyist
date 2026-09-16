@@ -31,6 +31,7 @@ import SuperAdminDashboard from "@/pages/SuperAdminDashboard";
 import ActivityHistoryPage from "@/pages/ActivityHistoryPage";
 import StaffManagementPage from "@/pages/StaffManagementPage";
 import StaffDashboardPage from "@/pages/StaffDashboardPage";
+import StaffTaskApp from "@/pages/StaffTaskApp";
 import "@/App.css";
 
 const ProtectedRoute = ({ children, requiredRoles = [], staffOnly = false, adminOnly = false }) => {
@@ -177,14 +178,14 @@ function AppRoutes() {
       {/* Staff Dashboard Routes */}
       <Route path="/staff" element={
         <ProtectedRoute requiredRoles={[ROLE_EMPLOYEE, ROLE_SHOP_ADMIN, ROLE_SUPER_ADMIN]}>
-          <StaffDashboard />
+          <StaffTaskApp />
         </ProtectedRoute>
       } />
       
       {/* Staff My Tasks Dashboard - New Staff View */}
       <Route path="/staff/my-tasks" element={
         <ProtectedRoute requiredRoles={[ROLE_EMPLOYEE, ROLE_SHOP_ADMIN, ROLE_SUPER_ADMIN]}>
-          <StaffDashboardPage />
+          <StaffTaskApp />
         </ProtectedRoute>
       } />
       
