@@ -655,7 +655,8 @@ async def assign_staff_to_work_item(
             assigned_by_user=user_context,
             expected_version=assignment_data.get("version"),
             ip_address=ip_address,
-            user_agent=user_agent
+            user_agent=user_agent,
+            shop_id=shop_id  # Pass shop_id for staff membership validation
         )
         return result
     except ValueError as e:

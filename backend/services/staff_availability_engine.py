@@ -215,12 +215,43 @@ class StaffAvailabilityEngine:
         page: int = 1,
         page_size: int = 50
     ) -> Dict[str, Any]:
-        """Get availability status for all staff members with pagination."""
+        """Get availability status for all staff members with pagination - shop-scoped."""
         from auth import ROLE_EMPLOYEE
         
-        query = {"roles": ROLE_EMPLOYEE}
+        # Collect staff IDs for this shop
+        staff_ids = set()
+        
         if shop_id:
-            query["associated_shop_id"] = shop_id
+            # Get active staff from shop_staff collection
+            shop_staff_records = await db.shop_staff.find(
+                {"shop_id": shop_id, "status": "active"},
+                {"_id": 0, "staff_id": 1}
+            ).to_list(100)
+            staff_ids.update(s["staff_id"] for s in shop_staff_records)
+            
+            # Also include legacy staff with associated_shop_id
+            legacy_staff = await db.users.find(
+                {"associated_shop_id": shop_id, "roles": ROLE_EMPLOYEE},
+                {"_id": 0, "id": 1}
+            ).to_list(100)
+            staff_ids.update(s["id"] for s in legacy_staff)
+            
+            if not staff_ids:
+                return {
+                    "staff": [],
+                    "date": date or datetime.now(timezone.utc).strftime("%Y-%m-%d"),
+                    "pagination": {
+                        "page": page,
+                        "page_size": page_size,
+                        "total": 0,
+                        "total_pages": 1
+                    }
+                }
+            
+            query = {"id": {"$in": list(staff_ids)}}
+        else:
+            # Fallback: all employees (legacy behavior)
+            query = {"roles": ROLE_EMPLOYEE}
         
         total = await db.users.count_documents(query)
         skip = (page - 1) * page_size
@@ -268,21 +299,56 @@ class StaffAvailabilityEngine:
     async def get_staff_recommendations(
         work_item_id: str,
         role: str = "service",
-        limit: int = 5
+        limit: int = 5,
+        shop_id: str = None
     ) -> List[Dict[str, Any]]:
-        """Get smart staff recommendations for a work item."""
+        """Get smart staff recommendations for a work item - shop-scoped."""
         from auth import ROLE_EMPLOYEE
         
         work_item = await db.work_items.find_one({"id": work_item_id}, {"_id": 0})
         if not work_item:
             raise ValueError(f"Work item not found: {work_item_id}")
         
+        # Use work item's shop_id if not provided
+        effective_shop_id = shop_id or work_item.get("shop_id")
+        
         schedule_date = work_item.get("schedule_date") or datetime.now(timezone.utc).strftime("%Y-%m-%d")
         customer_id = work_item.get("customer_id")
         customer_area = work_item.get("customer_area")
         
-        query = {"roles": ROLE_EMPLOYEE}
-        staff_users = await db.users.find(query, {"_id": 0, "id": 1, "name": 1, "phone": 1}).to_list(100)
+        # Get staff for this shop from shop_staff collection
+        staff_ids = set()
+        
+        if effective_shop_id:
+            # Get active staff from shop_staff
+            shop_staff_records = await db.shop_staff.find(
+                {"shop_id": effective_shop_id, "status": "active"},
+                {"_id": 0, "staff_id": 1}
+            ).to_list(100)
+            staff_ids.update(s["staff_id"] for s in shop_staff_records)
+            
+            # Also include legacy staff with associated_shop_id
+            legacy_staff = await db.users.find(
+                {"associated_shop_id": effective_shop_id, "roles": ROLE_EMPLOYEE},
+                {"_id": 0, "id": 1}
+            ).to_list(100)
+            staff_ids.update(s["id"] for s in legacy_staff)
+        else:
+            # Fallback: all employees (legacy behavior)
+            all_staff = await db.users.find(
+                {"roles": ROLE_EMPLOYEE},
+                {"_id": 0, "id": 1}
+            ).to_list(100)
+            staff_ids = set(s["id"] for s in all_staff)
+        
+        if not staff_ids:
+            return []
+        
+        # Get user details for staff
+        staff_users = await db.users.find(
+            {"id": {"$in": list(staff_ids)}},
+            {"_id": 0, "id": 1, "name": 1, "phone": 1}
+        ).to_list(100)
         
         recommendations = []
         
@@ -371,7 +437,8 @@ class StaffAvailabilityEngine:
         assigned_by_user: Dict[str, Any],
         expected_version: int = None,
         ip_address: str = None,
-        user_agent: str = None
+        user_agent: str = None,
+        shop_id: str = None  # Required for shop_staff validation
     ) -> Dict[str, Any]:
         """Assign a staff member to a work item with full audit trail."""
         work_item = await db.work_items.find_one({"id": work_item_id}, {"_id": 0})
@@ -380,6 +447,13 @@ class StaffAvailabilityEngine:
         
         if work_item.get("is_archived"):
             raise ValueError("Cannot assign staff to archived work item")
+        
+        # Get shop_id from work item if not provided
+        work_item_shop_id = work_item.get("shop_id")
+        if shop_id and work_item_shop_id and shop_id != work_item_shop_id:
+            raise ValueError("Shop ID mismatch with work item")
+        
+        effective_shop_id = shop_id or work_item_shop_id
         
         # Optimistic locking
         if expected_version is not None:
@@ -390,6 +464,19 @@ class StaffAvailabilityEngine:
         staff = await db.users.find_one({"id": staff_id}, {"_id": 0})
         if not staff:
             raise ValueError(f"Staff not found: {staff_id}")
+        
+        # CRITICAL: Validate staff is active in this shop via shop_staff
+        if effective_shop_id:
+            staff_membership = await db.shop_staff.find_one({
+                "shop_id": effective_shop_id,
+                "staff_id": staff_id,
+                "status": "active"
+            })
+            # Also check legacy pattern: associated_shop_id
+            legacy_staff = staff.get("associated_shop_id") == effective_shop_id
+            
+            if not staff_membership and not legacy_staff:
+                raise ValueError(f"Staff {staff.get('name', staff_id)} is not active staff in this shop")
         
         schedule_date = work_item.get("schedule_date") or datetime.now(timezone.utc).strftime("%Y-%m-%d")
         availability = await StaffAvailabilityEngine.get_staff_availability(staff_id, schedule_date)
