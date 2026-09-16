@@ -21,6 +21,19 @@
 - **PIN**: 1234
 - **Roles**: shop_admin
 
+### Staff A (Shop A Staff Member)
+- **Phone**: 9115502224
+- **Name**: TEST Customer Staff
+- **PIN**: 1234
+- **User ID**: `8ef9baf3-f890-44a9-bed3-050a8179a4e0`
+- **Staff Membership**: Active in Shop A (employee role)
+
+### Staff B (Shop B Staff Member)
+- **Phone**: 9930597679
+- **Name**: ROHIT SHETTY
+- **PIN**: 1234
+- **Staff Membership**: Active in Shop B (senior_staff role)
+
 ### Customer (Connected to BOTH shops)
 - **Phone**: 3333333333
 - **Name**: FAQ User
@@ -41,6 +54,13 @@ All test accounts use PIN: **1234**
 - Max failed attempts: 5
 - Lockout duration: 15 minutes
 - PIN reset available via `/api/auth/reset-pin`
+
+## Staff Management Test Scenarios
+- **Owner A → Shop A staff**: ALLOWED (list, add, activate/deactivate)
+- **Owner A → Shop B staff**: BLOCKED (403)
+- **Staff A → Own membership**: ALLOWED
+- **Staff A → Shop A tasks**: ALLOWED
+- **Staff A → Shop B tasks**: BLOCKED (403)
 
 ## Phase 1 Security Test Scenarios
 - **A**: Shop A → Shop A data = ALLOWED

@@ -109,8 +109,11 @@ export default function StaffManagementPage() {
       });
       setStaff(res.data.staff || []);
     } catch (err) {
-      console.error('Failed to fetch staff:', err);
-      toast.error('Failed to load staff list');
+      // Suppress 403 errors during shop context transition
+      if (err.response?.status !== 403) {
+        console.error('Failed to fetch staff:', err);
+        toast.error('Failed to load staff list');
+      }
     } finally {
       setLoading(false);
     }
