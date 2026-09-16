@@ -1,7 +1,9 @@
-"""Service router - Services, extra charges, and pricing management."""
-from fastapi import APIRouter, HTTPException, Depends
+"""Service router - Services, extra charges, pricing with TENANT SECURITY."""
+from fastapi import APIRouter, HTTPException, Depends, Header
+from typing import Optional
 from database import db
 from auth import get_current_user, get_admin_user
+from shop_context import get_admin_shop_context, LEGACY_SHOP_ID
 from datetime import datetime, timezone
 import uuid
 
@@ -9,31 +11,47 @@ router = APIRouter(tags=["services"])
 
 
 @router.get("/services")
-async def get_active_services():
-    """Get all active services (public)."""
-    services = await db.services.find({"is_active": True}, {"_id": 0}).to_list(50)
+async def get_active_services(x_shop_id: Optional[str] = Header(None, alias="X-Shop-Id")):
+    """Get all active services - SHOP-SCOPED if header provided."""
+    query = {"is_active": True}
+    
+    if x_shop_id:
+        query["shop_id"] = x_shop_id
+    else:
+        query["shop_id"] = {"$ne": LEGACY_SHOP_ID}
+    
+    services = await db.services.find(query, {"_id": 0}).to_list(50)
     return services
 
 
 @router.get("/admin/services")
-async def get_all_services(current_user: dict = Depends(get_admin_user)):
-    """Get all services including inactive (admin)."""
-    services = await db.services.find({}, {"_id": 0}).to_list(50)
+async def get_all_services(shop_context: dict = Depends(get_admin_shop_context)):
+    """Get all services for admin's shop - ENFORCES SHOP ISOLATION."""
+    shop_id = shop_context["shop_id"]
+    
+    services = await db.services.find(
+        {"shop_id": shop_id},
+        {"_id": 0}
+    ).to_list(50)
     return services
 
 
 @router.post("/admin/services")
-async def create_service(service_data: dict, current_user: dict = Depends(get_admin_user)):
-    """Create a new service."""
+async def create_service(
+    service_data: dict,
+    shop_context: dict = Depends(get_admin_shop_context)
+):
+    """Create a new service - SCOPED TO ADMIN'S SHOP."""
+    shop_id = shop_context["shop_id"]
     now = datetime.now(timezone.utc).isoformat()
     
-    # Convert pricing if it's a Pydantic model
     pricing = service_data.get("pricing", {})
     if hasattr(pricing, "dict"):
         pricing = pricing.dict()
     
     service = {
         "id": str(uuid.uuid4()),
+        "shop_id": shop_id,  # TENANT ISOLATION
         "name": service_data.get("name"),
         "service_key": service_data.get("service_key"),
         "description": service_data.get("description", ""),
@@ -48,8 +66,22 @@ async def create_service(service_data: dict, current_user: dict = Depends(get_ad
 
 
 @router.put("/admin/services/{service_id}")
-async def update_service(service_id: str, service_data: dict, current_user: dict = Depends(get_admin_user)):
-    """Update a service."""
+async def update_service(
+    service_id: str,
+    service_data: dict,
+    shop_context: dict = Depends(get_admin_shop_context)
+):
+    """Update a service - ENFORCES SHOP ISOLATION."""
+    shop_id = shop_context["shop_id"]
+    
+    # Verify service belongs to this shop
+    existing = await db.services.find_one(
+        {"id": service_id, "shop_id": shop_id},
+        {"_id": 0}
+    )
+    if not existing:
+        raise HTTPException(status_code=404, detail="Service not found")
+    
     update_fields = {"updated_at": datetime.now(timezone.utc).isoformat()}
     
     for field in ["name", "service_key", "description", "is_active"]:
@@ -63,21 +95,25 @@ async def update_service(service_id: str, service_data: dict, current_user: dict
         update_fields["pricing"] = pricing
     
     result = await db.services.find_one_and_update(
-        {"id": service_id},
+        {"id": service_id, "shop_id": shop_id},  # TENANT FILTER
         {"$set": update_fields},
         return_document=True
     )
-    if not result:
-        raise HTTPException(status_code=404, detail="Service not found")
-    result.pop("_id", None)
+    if result:
+        result.pop("_id", None)
     return result
 
 
 @router.delete("/admin/services/{service_id}")
-async def delete_service(service_id: str, current_user: dict = Depends(get_admin_user)):
-    """Soft delete a service (set inactive)."""
+async def delete_service(
+    service_id: str,
+    shop_context: dict = Depends(get_admin_shop_context)
+):
+    """Soft delete a service - ENFORCES SHOP ISOLATION."""
+    shop_id = shop_context["shop_id"]
+    
     result = await db.services.update_one(
-        {"id": service_id},
+        {"id": service_id, "shop_id": shop_id},  # TENANT FILTER
         {"$set": {"is_active": False, "updated_at": datetime.now(timezone.utc).isoformat()}}
     )
     if result.modified_count == 0:
@@ -87,25 +123,43 @@ async def delete_service(service_id: str, current_user: dict = Depends(get_admin
 
 # ============== EXTRA CHARGES ==============
 @router.get("/extra-charges")
-async def get_active_extra_charges():
-    """Get all active extra charges (public)."""
-    charges = await db.extra_charges.find({"is_active": True}, {"_id": 0}).to_list(50)
+async def get_active_extra_charges(x_shop_id: Optional[str] = Header(None, alias="X-Shop-Id")):
+    """Get all active extra charges - SHOP-SCOPED if header provided."""
+    query = {"is_active": True}
+    
+    if x_shop_id:
+        query["shop_id"] = x_shop_id
+    else:
+        query["shop_id"] = {"$ne": LEGACY_SHOP_ID}
+    
+    charges = await db.extra_charges.find(query, {"_id": 0}).to_list(50)
     return charges
 
 
 @router.get("/admin/extra-charges")
-async def get_all_extra_charges(current_user: dict = Depends(get_admin_user)):
-    """Get all extra charges including inactive (admin)."""
-    charges = await db.extra_charges.find({}, {"_id": 0}).to_list(50)
+async def get_all_extra_charges(shop_context: dict = Depends(get_admin_shop_context)):
+    """Get all extra charges for admin's shop - ENFORCES SHOP ISOLATION."""
+    shop_id = shop_context["shop_id"]
+    
+    charges = await db.extra_charges.find(
+        {"shop_id": shop_id},
+        {"_id": 0}
+    ).to_list(50)
     return charges
 
 
 @router.post("/admin/extra-charges")
-async def create_extra_charge(charge_data: dict, current_user: dict = Depends(get_admin_user)):
-    """Create a new extra charge."""
+async def create_extra_charge(
+    charge_data: dict,
+    shop_context: dict = Depends(get_admin_shop_context)
+):
+    """Create a new extra charge - SCOPED TO ADMIN'S SHOP."""
+    shop_id = shop_context["shop_id"]
     now = datetime.now(timezone.utc).isoformat()
+    
     charge = {
         "id": str(uuid.uuid4()),
+        "shop_id": shop_id,  # TENANT ISOLATION
         "name": charge_data.get("name"),
         "description": charge_data.get("description", ""),
         "price": charge_data.get("price", 0),
@@ -118,8 +172,14 @@ async def create_extra_charge(charge_data: dict, current_user: dict = Depends(ge
 
 
 @router.put("/admin/extra-charges/{charge_id}")
-async def update_extra_charge(charge_id: str, charge_data: dict, current_user: dict = Depends(get_admin_user)):
-    """Update an extra charge."""
+async def update_extra_charge(
+    charge_id: str,
+    charge_data: dict,
+    shop_context: dict = Depends(get_admin_shop_context)
+):
+    """Update an extra charge - ENFORCES SHOP ISOLATION."""
+    shop_id = shop_context["shop_id"]
+    
     update_fields = {"updated_at": datetime.now(timezone.utc).isoformat()}
     
     for field in ["name", "description", "price", "is_active"]:
@@ -127,7 +187,7 @@ async def update_extra_charge(charge_id: str, charge_data: dict, current_user: d
             update_fields[field] = charge_data[field]
     
     result = await db.extra_charges.find_one_and_update(
-        {"id": charge_id},
+        {"id": charge_id, "shop_id": shop_id},  # TENANT FILTER
         {"$set": update_fields},
         return_document=True
     )
@@ -138,10 +198,15 @@ async def update_extra_charge(charge_id: str, charge_data: dict, current_user: d
 
 
 @router.delete("/admin/extra-charges/{charge_id}")
-async def delete_extra_charge(charge_id: str, current_user: dict = Depends(get_admin_user)):
-    """Soft delete an extra charge (set inactive)."""
+async def delete_extra_charge(
+    charge_id: str,
+    shop_context: dict = Depends(get_admin_shop_context)
+):
+    """Soft delete an extra charge - ENFORCES SHOP ISOLATION."""
+    shop_id = shop_context["shop_id"]
+    
     result = await db.extra_charges.update_one(
-        {"id": charge_id},
+        {"id": charge_id, "shop_id": shop_id},  # TENANT FILTER
         {"$set": {"is_active": False, "updated_at": datetime.now(timezone.utc).isoformat()}}
     )
     if result.modified_count == 0:

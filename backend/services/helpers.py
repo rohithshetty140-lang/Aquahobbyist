@@ -6,35 +6,57 @@ import logging
 logger = logging.getLogger(__name__)
 
 
-async def lock_slot(date: str, time_slot: str, booking_id: str) -> bool:
-    """Attempt to lock a slot atomically - returns False if already locked."""
+async def lock_slot(date: str, time_slot: str, booking_id: str, shop_id: str = None) -> bool:
+    """Attempt to lock a slot atomically - returns False if already locked.
+    
+    Shop-scoped: if shop_id provided, lock is per-shop.
+    """
     try:
+        query = {"date": date, "time_slot": time_slot}
+        if shop_id:
+            query["shop_id"] = shop_id
+        
+        insert_doc = {
+            "booking_id": booking_id,
+            "locked_at": datetime.now(timezone.utc).isoformat()
+        }
+        if shop_id:
+            insert_doc["shop_id"] = shop_id
+        
         result = await db.slot_locks.update_one(
-            {"date": date, "time_slot": time_slot},
-            {"$setOnInsert": {"booking_id": booking_id, "locked_at": datetime.now(timezone.utc).isoformat()}},
+            query,
+            {"$setOnInsert": insert_doc},
             upsert=True
         )
         if result.upserted_id:
             return True
-        existing = await db.slot_locks.find_one({"date": date, "time_slot": time_slot})
+        existing = await db.slot_locks.find_one(query)
         return existing and existing.get("booking_id") == booking_id
     except Exception as e:
         logger.error(f"Slot lock error: {e}")
         return False
 
 
-async def release_slot(date: str, time_slot: str):
+async def release_slot(date: str, time_slot: str, shop_id: str = None):
     """Release a slot lock."""
-    await db.slot_locks.delete_one({"date": date, "time_slot": time_slot})
+    query = {"date": date, "time_slot": time_slot}
+    if shop_id:
+        query["shop_id"] = shop_id
+    await db.slot_locks.delete_one(query)
 
 
-async def check_slot_available(date: str, time_slot: str, exclude_booking_id: str = None) -> bool:
-    """Check if a slot is available (not already booked)."""
+async def check_slot_available(date: str, time_slot: str, exclude_booking_id: str = None, shop_id: str = None) -> bool:
+    """Check if a slot is available (not already booked).
+    
+    Shop-scoped: if shop_id provided, checks only that shop's bookings.
+    """
     query = {
         "date": date,
         "time_slot": time_slot,
         "status": {"$in": ["requested", "confirmed", "rescheduled"]}
     }
+    if shop_id:
+        query["shop_id"] = shop_id
     if exclude_booking_id:
         query["id"] = {"$ne": exclude_booking_id}
     existing = await db.bookings.find_one(query)
