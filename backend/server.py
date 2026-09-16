@@ -1,5 +1,5 @@
 """
-Aquaworld Nature Gallery - Backend API Server (V2 Modular Architecture)
+Matsya - Backend API Server (V2 Modular Architecture)
 
 This is the main FastAPI application that combines all modular routers.
 All route logic has been extracted into separate router modules for maintainability.
@@ -29,6 +29,7 @@ import logging
 
 # Import all routers
 from routers.auth_router import router as auth_router
+from routers.auth_pin_router import router as auth_pin_router  # PIN authentication (MongoDB)
 from routers.booking_router import router as booking_router
 from routers.order_router import router as order_router
 from routers.shop_router import router as shop_router
@@ -49,7 +50,7 @@ logger = logging.getLogger(__name__)
 
 # Create the main app
 app = FastAPI(
-    title="Aquaworld Nature Gallery API",
+    title="Matsya API",
     description="Backend API for aquarium service business",
     version="2.0.0"
 )
@@ -78,6 +79,7 @@ app.include_router(service_router, prefix="/api")
 app.include_router(amc_router, prefix="/api")
 app.include_router(upload_router, prefix="/api")
 app.include_router(work_item_router, prefix="/api")
+app.include_router(auth_pin_router)  # PIN auth endpoints under /api/auth
 
 
 # ============== WEBSOCKET ENDPOINTS ==============

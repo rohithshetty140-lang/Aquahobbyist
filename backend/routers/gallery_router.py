@@ -1,11 +1,13 @@
-"""Gallery router - Photo gallery management."""
+"""Gallery router - Photo gallery management with Emergent Object Storage."""
 from fastapi import APIRouter, HTTPException, Depends, UploadFile, File, Form
-from database import db, UPLOAD_DIR
+from database import db
 from auth import get_current_user, get_admin_user
+from services.storage_service import put_object, get_storage_path
 from datetime import datetime, timezone
 import uuid
-import aiofiles
+import logging
 
+logger = logging.getLogger(__name__)
 router = APIRouter(tags=["gallery"])
 
 
@@ -22,7 +24,7 @@ async def upload_gallery_item(
     notes: str = Form(""),
     current_user: dict = Depends(get_admin_user)
 ):
-    """Upload a new gallery image."""
+    """Upload a new gallery image to Emergent Object Storage."""
     # Validate file type
     allowed_types = ["image/jpeg", "image/png", "image/webp", "image/gif"]
     if file.content_type not in allowed_types:
@@ -31,18 +33,26 @@ async def upload_gallery_item(
     # Generate unique filename
     ext = file.filename.split(".")[-1] if "." in file.filename else "jpg"
     filename = f"gallery_{uuid.uuid4().hex[:12]}.{ext}"
-    filepath = UPLOAD_DIR / filename
+    content = await file.read()
     
-    # Save file
-    async with aiofiles.open(filepath, 'wb') as f:
-        content = await file.read()
-        await f.write(content)
+    # Upload to object storage
+    storage_path = get_storage_path("gallery", filename)
+    result = put_object(storage_path, content, file.content_type or "image/jpeg")
+    
+    if not result:
+        raise HTTPException(
+            status_code=503,
+            detail="File storage service unavailable. Please try again later."
+        )
+    
+    logger.info(f"Uploaded gallery image {filename} to object storage")
     
     # Create gallery entry
     now = datetime.now(timezone.utc).isoformat()
     item = {
         "id": str(uuid.uuid4()),
         "filename": filename,
+        "storage_path": result.get("path", storage_path),
         "image_url": f"/api/uploads/{filename}",
         "notes": notes,
         "uploaded_by": current_user["user_id"],
@@ -74,17 +84,17 @@ async def update_gallery_item(item_id: str, update_data: dict, current_user: dic
 
 @router.delete("/admin/gallery/{item_id}")
 async def delete_gallery_item(item_id: str, current_user: dict = Depends(get_admin_user)):
-    """Delete a gallery item."""
+    """Delete a gallery item.
+    
+    Note: Object storage doesn't support delete, so we only remove the DB reference.
+    The file remains in storage but becomes inaccessible.
+    """
     item = await db.gallery.find_one({"id": item_id})
     if not item:
         raise HTTPException(status_code=404, detail="Gallery item not found")
     
-    # Delete file
-    filepath = UPLOAD_DIR / item.get("filename", "")
-    if filepath.exists():
-        filepath.unlink()
-    
-    # Delete from database
+    # Delete from database (soft delete - storage has no delete API)
     await db.gallery.delete_one({"id": item_id})
     
+    logger.info(f"Deleted gallery item {item_id} (storage file remains)")
     return {"success": True}

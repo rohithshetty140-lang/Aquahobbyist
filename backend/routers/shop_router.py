@@ -1,4 +1,4 @@
-"""Shop router - Shops, role requests, notifications."""
+"""Shop router - Shops, role requests, notifications, customer shop connections."""
 from fastapi import APIRouter, HTTPException, Depends, Query
 from database import db
 from auth import (
@@ -10,6 +10,183 @@ from typing import Optional
 import uuid
 
 router = APIRouter(tags=["shops"])
+
+
+# ============== CUSTOMER SHOP CONNECTIONS ==============
+
+@router.get("/customer/shops")
+async def get_customer_shops(current_user: dict = Depends(get_current_user)):
+    """Get shops connected to this customer."""
+    user = await db.users.find_one({"id": current_user["user_id"]}, {"_id": 0})
+    if not user:
+        raise HTTPException(status_code=404, detail="User not found")
+    
+    connected_shop_ids = user.get("connected_shops", [])
+    current_shop_id = user.get("current_shop_id")
+    
+    # If no connected shops, return empty with default shop if exists
+    if not connected_shop_ids:
+        # Check if there's a default/first active shop to show
+        default_shop = await db.shops.find_one({"status": "active"}, {"_id": 0})
+        if default_shop:
+            return {
+                "connected_shops": [],
+                "current_shop": default_shop,
+                "current_shop_id": default_shop["id"],
+                "has_connections": False
+            }
+        return {
+            "connected_shops": [],
+            "current_shop": None,
+            "current_shop_id": None,
+            "has_connections": False
+        }
+    
+    # Get connected shops
+    shops = await db.shops.find(
+        {"id": {"$in": connected_shop_ids}, "status": "active"}, 
+        {"_id": 0}
+    ).to_list(50)
+    
+    # Determine current shop
+    current_shop = None
+    if current_shop_id:
+        current_shop = next((s for s in shops if s["id"] == current_shop_id), None)
+    if not current_shop and shops:
+        current_shop = shops[0]
+        current_shop_id = current_shop["id"]
+    
+    return {
+        "connected_shops": shops,
+        "current_shop": current_shop,
+        "current_shop_id": current_shop_id,
+        "has_connections": True
+    }
+
+
+@router.post("/customer/shops/connect")
+async def connect_to_shop(data: dict, current_user: dict = Depends(get_current_user)):
+    """Connect customer to a shop."""
+    shop_id = data.get("shop_id")
+    if not shop_id:
+        raise HTTPException(status_code=400, detail="shop_id required")
+    
+    # Verify shop exists and is active
+    shop = await db.shops.find_one({"id": shop_id, "status": "active"}, {"_id": 0})
+    if not shop:
+        raise HTTPException(status_code=404, detail="Shop not found or not active")
+    
+    # Add to connected shops
+    result = await db.users.update_one(
+        {"id": current_user["user_id"]},
+        {
+            "$addToSet": {"connected_shops": shop_id},
+            "$set": {"updated_at": datetime.now(timezone.utc).isoformat()}
+        }
+    )
+    
+    # If this is the first shop, set as current
+    user = await db.users.find_one({"id": current_user["user_id"]}, {"_id": 0})
+    if not user.get("current_shop_id"):
+        await db.users.update_one(
+            {"id": current_user["user_id"]},
+            {"$set": {"current_shop_id": shop_id}}
+        )
+    
+    return {"message": f"Connected to {shop['name']}", "shop": shop}
+
+
+@router.post("/customer/shops/disconnect")
+async def disconnect_from_shop(data: dict, current_user: dict = Depends(get_current_user)):
+    """Disconnect customer from a shop."""
+    shop_id = data.get("shop_id")
+    if not shop_id:
+        raise HTTPException(status_code=400, detail="shop_id required")
+    
+    user = await db.users.find_one({"id": current_user["user_id"]}, {"_id": 0})
+    connected_shops = user.get("connected_shops", [])
+    
+    if shop_id not in connected_shops:
+        raise HTTPException(status_code=400, detail="Not connected to this shop")
+    
+    # Remove from connected shops
+    await db.users.update_one(
+        {"id": current_user["user_id"]},
+        {
+            "$pull": {"connected_shops": shop_id},
+            "$set": {"updated_at": datetime.now(timezone.utc).isoformat()}
+        }
+    )
+    
+    # If this was current shop, switch to another
+    if user.get("current_shop_id") == shop_id:
+        remaining = [s for s in connected_shops if s != shop_id]
+        new_current = remaining[0] if remaining else None
+        await db.users.update_one(
+            {"id": current_user["user_id"]},
+            {"$set": {"current_shop_id": new_current}}
+        )
+    
+    return {"message": "Disconnected from shop"}
+
+
+@router.post("/customer/shops/switch")
+async def switch_current_shop(data: dict, current_user: dict = Depends(get_current_user)):
+    """Switch customer's current/active shop."""
+    shop_id = data.get("shop_id")
+    if not shop_id:
+        raise HTTPException(status_code=400, detail="shop_id required")
+    
+    user = await db.users.find_one({"id": current_user["user_id"]}, {"_id": 0})
+    connected_shops = user.get("connected_shops", [])
+    
+    # Allow switching even if not in connected_shops (for discovery)
+    # But verify shop is active
+    shop = await db.shops.find_one({"id": shop_id, "status": "active"}, {"_id": 0})
+    if not shop:
+        raise HTTPException(status_code=404, detail="Shop not found or not active")
+    
+    # Auto-connect if not connected
+    if shop_id not in connected_shops:
+        await db.users.update_one(
+            {"id": current_user["user_id"]},
+            {"$addToSet": {"connected_shops": shop_id}}
+        )
+    
+    # Set as current shop
+    await db.users.update_one(
+        {"id": current_user["user_id"]},
+        {"$set": {"current_shop_id": shop_id, "updated_at": datetime.now(timezone.utc).isoformat()}}
+    )
+    
+    return {"message": f"Switched to {shop['name']}", "current_shop": shop}
+
+
+@router.get("/customer/current-shop")
+async def get_current_shop(current_user: dict = Depends(get_current_user)):
+    """Get customer's current shop context."""
+    user = await db.users.find_one({"id": current_user["user_id"]}, {"_id": 0})
+    if not user:
+        raise HTTPException(status_code=404, detail="User not found")
+    
+    current_shop_id = user.get("current_shop_id")
+    
+    if current_shop_id:
+        shop = await db.shops.find_one({"id": current_shop_id, "status": "active"}, {"_id": 0})
+        if shop:
+            return {"shop": shop}
+    
+    # Fallback to first active shop
+    shop = await db.shops.find_one({"status": "active"}, {"_id": 0})
+    if shop:
+        # Auto-set as current
+        await db.users.update_one(
+            {"id": current_user["user_id"]},
+            {"$set": {"current_shop_id": shop["id"]}, "$addToSet": {"connected_shops": shop["id"]}}
+        )
+        return {"shop": shop}
+    
+    return {"shop": None}
 
 
 # ============== SHOPS ==============
@@ -142,6 +319,7 @@ async def create_role_request(request_data: dict, current_user: dict = Depends(g
             )
         
         role_request.pop("_id", None)
+        shop.pop("_id", None)
         return {"message": "Shop registration submitted for approval", "request": role_request, "shop": shop}
     
     else:  # ROLE_EMPLOYEE

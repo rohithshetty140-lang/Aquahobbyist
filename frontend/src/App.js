@@ -1,6 +1,7 @@
 import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 import { Toaster } from "@/components/ui/sonner";
 import { AuthProvider, useAuth, ROLE_SHOP_ADMIN, ROLE_SUPER_ADMIN, ROLE_EMPLOYEE, ROLE_CUSTOMER } from "@/context/AuthContext";
+import { ShopProvider } from "@/context/ShopContext";
 import LoginPage from "@/pages/LoginPage";
 import HomePage from "@/pages/HomePage";
 import CustomerHome from "@/pages/CustomerHome";
@@ -259,8 +260,10 @@ function App() {
   return (
     <BrowserRouter>
       <AuthProvider>
-        <AppRoutes />
-        <Toaster position="top-center" richColors />
+        <ShopProvider>
+          <AppRoutes />
+          <Toaster position="top-center" richColors />
+        </ShopProvider>
       </AuthProvider>
     </BrowserRouter>
   );

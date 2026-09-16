@@ -134,7 +134,7 @@ const HomePage = () => {
   return (
     <div className="min-h-screen bg-gradient-to-b from-slate-50 to-sky-50">
       {/* Common Header */}
-      <CommonHeader title="Aquaworld Nature Gallery" subtitle="Thane" />
+      <CommonHeader title="Matsya" subtitle="Aquarium Services" />
 
       {/* Decorative blobs */}
       <div className="fixed inset-0 overflow-hidden pointer-events-none">
@@ -240,7 +240,7 @@ const HomePage = () => {
           className="mt-12 text-center"
         >
           <p className="text-xs text-slate-400">
-            Aquaworld Nature Gallery • Professional Aquarium Service — Hiranandani, Thane
+            Matsya • Professional Aquarium Services
           </p>
         </motion.footer>
       </div>

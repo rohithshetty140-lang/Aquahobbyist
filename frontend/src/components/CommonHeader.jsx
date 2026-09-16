@@ -91,7 +91,7 @@ const CommonHeader = ({ title, subtitle, showBack = false, variant = 'light' }) 
           </div>
           
           <div>
-            <h1 className={`font-heading text-lg font-bold ${textClass}`}>{title || 'Aquaworld'}</h1>
+            <h1 className={`font-heading text-lg font-bold ${textClass}`}>{title || 'Matsya'}</h1>
             {subtitle && <p className={`text-xs ${subtextClass}`}>{subtitle}</p>}
           </div>
         </div>

@@ -1,7 +1,9 @@
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '@/context/AuthContext';
+import { useShop } from '@/context/ShopContext';
 import BottomNav from '@/components/customer/BottomNav';
+import ShopSelector from '@/components/customer/ShopSelector';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -37,6 +39,7 @@ const API = `${process.env.REACT_APP_BACKEND_URL}/api`;
 
 const CustomerProfilePage = () => {
   const { user, logout, getAuthHeaders } = useAuth();
+  const { currentShop, connectedShops, loading: shopLoading } = useShop();
   const navigate = useNavigate();
   const [profile, setProfile] = useState(null);
   const [tanks, setTanks] = useState([]);
@@ -56,12 +59,6 @@ const CustomerProfilePage = () => {
     image_url: ''
   });
   const [uploadingImage, setUploadingImage] = useState(false);
-
-  // Shop info (future: will be fetched from user's associated shop)
-  const shopInfo = {
-    id: 'AQ001',
-    name: 'Aquaworld Nature Gallery'
-  };
 
   useEffect(() => {
     fetchProfile();
@@ -284,16 +281,21 @@ const CustomerProfilePage = () => {
             </div>
           </div>
 
-          {/* Shop Info */}
+          {/* Shop Info - Multi-shop support */}
           <div className="mt-4 pt-4 border-t border-slate-100">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
                 <Store className="w-4 h-4 text-slate-400" />
-                <span className="text-sm text-slate-600">{shopInfo.name}</span>
+                <span className="text-xs text-slate-500 uppercase tracking-wide">Current Shop</span>
               </div>
-              <span className="text-xs font-semibold text-slate-500 bg-slate-100 px-2.5 py-1 rounded-md">
-                {shopInfo.id}
-              </span>
+              {connectedShops.length > 1 && (
+                <span className="text-xs text-sky-600">
+                  {connectedShops.length} shops connected
+                </span>
+              )}
+            </div>
+            <div className="mt-2">
+              <ShopSelector variant="default" showLabel={false} className="w-full" />
             </div>
           </div>
         </motion.div>
