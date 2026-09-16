@@ -1,0 +1,270 @@
+[
+  {
+    "id": "5be0c87d-fd1d-4a17-b304-40ea0e17f654",
+    "user_id": "ecac8e33-1537-49d5-8331-291c539ea9b6",
+    "title": "New Shop Registration Request",
+    "message": "TEST Customer RR has requested to register a new shop: TEST Shop 6660",
+    "type": "new_shop_request",
+    "related_id": "8917b76b-dac2-4858-a2ae-a45568358322",
+    "read": true,
+    "created_at": "2026-06-28T08:51:35.339465+00:00",
+    "read_at": "2026-06-28T08:53:32.283903+00:00"
+  },
+  {
+    "id": "8c878388-fb2a-45a5-97ad-fd5469c700a8",
+    "user_id": "df731580-2eba-478f-8de4-a13855c579e9",
+    "title": "Shop Registration Approved!",
+    "message": "Congratulations! Your shop 'TEST Shop 6660' has been approved. You can now manage your shop.",
+    "type": "role_approved",
+    "related_id": "8917b76b-dac2-4858-a2ae-a45568358322",
+    "read": true,
+    "created_at": "2026-06-28T08:51:36.396560+00:00",
+    "read_at": "2026-06-28T08:51:38.331338+00:00"
+  },
+  {
+    "id": "fdcebefd-e3d0-419c-a9ef-073a300a26e5",
+    "user_id": "df731580-2eba-478f-8de4-a13855c579e9",
+    "title": "New Staff Request",
+    "message": "TEST Customer Staff (9115502224) wants to join your shop as staff.",
+    "type": "new_staff_request",
+    "related_id": "a1fda6f6-ceba-4b4a-adbe-74fafe76ab93",
+    "read": true,
+    "created_at": "2026-06-28T08:51:37.336952+00:00",
+    "read_at": "2026-06-28T08:51:38.233363+00:00"
+  },
+  {
+    "id": "5c51507b-5f93-41d0-90a2-5a25c4794030",
+    "user_id": "8ef9baf3-f890-44a9-bed3-050a8179a4e0",
+    "title": "Staff Request Approved!",
+    "message": "Great news! TEST Shop 6660 has approved your staff request. You can now access the staff dashboard.",
+    "type": "role_approved",
+    "related_id": "a1fda6f6-ceba-4b4a-adbe-74fafe76ab93",
+    "read": false,
+    "created_at": "2026-06-28T08:51:37.727496+00:00"
+  },
+  {
+    "id": "ae236282-9f11-441d-af34-3703bb9aa3c2",
+    "user_id": "ecac8e33-1537-49d5-8331-291c539ea9b6",
+    "title": "New Shop Registration Request",
+    "message": "Rohit shetty has requested to register a new shop: ABC Test Shop 1",
+    "type": "new_shop_request",
+    "related_id": "25378886-209f-4d96-871e-3ed082d64c82",
+    "read": true,
+    "created_at": "2026-06-28T08:53:03.203737+00:00",
+    "read_at": "2026-06-28T08:53:26.970152+00:00"
+  },
+  {
+    "id": "4b4b4a2d-2590-46e5-a7e6-ab2c1b8ed1ec",
+    "user_id": "ed1eac5a-29dc-4d4e-a726-90a55d6ebf44",
+    "title": "Shop Registration Approved!",
+    "message": "Congratulations! Your shop 'ABC Test Shop 1' has been approved. You can now manage your shop.",
+    "type": "role_approved",
+    "related_id": "25378886-209f-4d96-871e-3ed082d64c82",
+    "read": true,
+    "created_at": "2026-06-28T08:54:54.305088+00:00",
+    "read_at": "2026-06-28T08:56:31.968541+00:00"
+  },
+  {
+    "id": "30e6e989-32a1-4755-ad99-14baf21122c5",
+    "user_id": "ed1eac5a-29dc-4d4e-a726-90a55d6ebf44",
+    "title": "New Staff Request",
+    "message": "Rohit shetty (8369748043) wants to join your shop as staff.",
+    "type": "new_staff_request",
+    "related_id": "8d260707-9f0b-424d-a185-728848acf67d",
+    "read": true,
+    "created_at": "2026-06-28T08:57:14.116684+00:00",
+    "read_at": "2026-06-28T08:57:52.653647+00:00"
+  },
+  {
+    "id": "ebb27ae7-9c15-480e-8284-67a126005d55",
+    "user_id": "ed1eac5a-29dc-4d4e-a726-90a55d6ebf44",
+    "title": "New Staff Request",
+    "message": "Harsh Hatim (9930597679) wants to join your shop as staff.",
+    "type": "new_staff_request",
+    "related_id": "096b7379-adf3-4763-94ef-be22d5bbdf1f",
+    "read": true,
+    "created_at": "2026-06-28T09:00:29.487800+00:00",
+    "read_at": "2026-06-28T09:42:28.561738+00:00"
+  },
+  {
+    "id": "c3208ad4-0e3b-4011-a246-eaef0b4db5fc",
+    "user_id": "775bbf29-ecae-457a-b9a9-5ddb87b73fb5",
+    "title": "Staff Request Approved!",
+    "message": "Great news! ABC Test Shop 1 has approved your staff request. You can now access the staff dashboard.",
+    "type": "role_approved",
+    "related_id": "096b7379-adf3-4763-94ef-be22d5bbdf1f",
+    "read": true,
+    "created_at": "2026-06-28T09:01:16.148429+00:00",
+    "read_at": "2026-06-28T09:40:48.366550+00:00"
+  },
+  {
+    "id": "0e3927ba-b76f-4d2d-8c81-52d4055de3b8",
+    "user_id": "ecac8e33-1537-49d5-8331-291c539ea9b6",
+    "type": "status_changed",
+    "title": "Work Item WI-000001",
+    "message": "Work Item WI-000001 status: pending_assignment",
+    "work_item_id": "8c22fa7c-cd64-47c9-924a-eebddc19a557",
+    "read": true,
+    "created_at": "2026-07-02T23:50:12.066083+00:00"
+  },
+  {
+    "id": "d9b9da46-c534-40f4-b63b-e9d62dc1f411",
+    "user_id": "ecac8e33-1537-49d5-8331-291c539ea9b6",
+    "type": "work_item_created",
+    "title": "Work Item WI-000001",
+    "message": "New Work Item WI-000001 created for ROHIT SHETTY",
+    "work_item_id": "8c22fa7c-cd64-47c9-924a-eebddc19a557",
+    "read": true,
+    "created_at": "2026-07-02T23:50:12.076236+00:00"
+  },
+  {
+    "id": "0e504c56-1a78-4151-8d68-bff3f3c532ca",
+    "user_id": "ecac8e33-1537-49d5-8331-291c539ea9b6",
+    "type": "status_changed",
+    "title": "Work Item WI-000002",
+    "message": "Work Item WI-000002 status: pending_assignment",
+    "work_item_id": "b54a8885-d546-4eec-8165-c7c034d580be",
+    "read": true,
+    "created_at": "2026-07-02T23:50:39.466132+00:00"
+  },
+  {
+    "id": "1a031829-a75f-444f-91d4-5ef2bbab1dee",
+    "user_id": "ecac8e33-1537-49d5-8331-291c539ea9b6",
+    "type": "work_item_created",
+    "title": "Work Item WI-000002",
+    "message": "New Work Item WI-000002 created for ROHIT SHETTY",
+    "work_item_id": "b54a8885-d546-4eec-8165-c7c034d580be",
+    "read": true,
+    "created_at": "2026-07-02T23:50:39.466978+00:00"
+  },
+  {
+    "id": "112fe60e-ef70-4a4a-8278-c2a87ce8784e",
+    "user_id": "775bbf29-ecae-457a-b9a9-5ddb87b73fb5",
+    "type": "staff_assigned",
+    "title": "Work Item WI-000002",
+    "message": "You have been assigned to Work Item WI-000002",
+    "work_item_id": "b54a8885-d546-4eec-8165-c7c034d580be",
+    "read": true,
+    "created_at": "2026-07-02T23:50:39.881333+00:00"
+  },
+  {
+    "id": "fa3e10c1-e48f-49fd-8090-9208be2b8134",
+    "user_id": "ecac8e33-1537-49d5-8331-291c539ea9b6",
+    "type": "staff_assigned",
+    "title": "Work Item WI-000002",
+    "message": "You have been assigned to Work Item WI-000002",
+    "work_item_id": "b54a8885-d546-4eec-8165-c7c034d580be",
+    "read": true,
+    "created_at": "2026-07-02T23:50:39.881333+00:00"
+  },
+  {
+    "id": "010cecfe-3478-4422-9cac-da59fd99bc90",
+    "user_id": "9610e78f-9345-4c92-b28c-1b3504a7ec2b",
+    "type": "staff_assigned",
+    "title": "Service Update",
+    "message": "You have been assigned to Work Item WI-000002",
+    "work_item_id": "b54a8885-d546-4eec-8165-c7c034d580be",
+    "read": true,
+    "created_at": "2026-07-02T23:50:39.881333+00:00"
+  },
+  {
+    "id": "3cb92608-ea03-4f48-9493-22453572a4a3",
+    "user_id": "775bbf29-ecae-457a-b9a9-5ddb87b73fb5",
+    "type": "status_changed",
+    "title": "Work Item ",
+    "message": "Work Item None status: confirmed",
+    "work_item_id": "51deec93-fbbe-4bd7-a6b5-c9effd929fe3",
+    "read": true,
+    "created_at": "2026-07-03T07:37:15.946754+00:00"
+  },
+  {
+    "id": "35ba7726-9379-4b3a-a2a7-ace456808783",
+    "user_id": "ecac8e33-1537-49d5-8331-291c539ea9b6",
+    "type": "status_changed",
+    "title": "Work Item ",
+    "message": "Work Item None status: confirmed",
+    "work_item_id": "51deec93-fbbe-4bd7-a6b5-c9effd929fe3",
+    "read": true,
+    "created_at": "2026-07-03T07:37:15.946754+00:00"
+  },
+  {
+    "id": "bb527b94-f7dd-46b5-a156-62ed8ce276ca",
+    "user_id": "1d196366-045c-4d90-9b96-c3a08c3b3da9",
+    "type": "staff_assigned",
+    "title": "Work Item WI-000001",
+    "message": "You have been assigned to Work Item WI-000001",
+    "work_item_id": "8c22fa7c-cd64-47c9-924a-eebddc19a557",
+    "read": false,
+    "created_at": "2026-07-05T05:04:13.450738+00:00"
+  },
+  {
+    "id": "52f0d506-7f95-4352-9d11-66a8d856f5a6",
+    "user_id": "ecac8e33-1537-49d5-8331-291c539ea9b6",
+    "type": "staff_assigned",
+    "title": "Work Item WI-000001",
+    "message": "You have been assigned to Work Item WI-000001",
+    "work_item_id": "8c22fa7c-cd64-47c9-924a-eebddc19a557",
+    "read": true,
+    "created_at": "2026-07-05T05:04:13.450738+00:00"
+  },
+  {
+    "id": "af29e188-e209-4bc8-9877-881b4c74e7c2",
+    "user_id": "9610e78f-9345-4c92-b28c-1b3504a7ec2b",
+    "type": "staff_assigned",
+    "title": "Service Update",
+    "message": "You have been assigned to Work Item WI-000001",
+    "work_item_id": "8c22fa7c-cd64-47c9-924a-eebddc19a557",
+    "read": false,
+    "created_at": "2026-07-05T05:04:13.450738+00:00"
+  },
+  {
+    "id": "ea67d8da-93c3-4ef0-b75b-e1f12f9263ff",
+    "user_id": "1d196366-045c-4d90-9b96-c3a08c3b3da9",
+    "type": "status_changed",
+    "title": "Work Item WI-000001",
+    "message": "Work Item WI-000001 status: confirmed",
+    "work_item_id": "8c22fa7c-cd64-47c9-924a-eebddc19a557",
+    "read": false,
+    "created_at": "2026-07-05T05:05:29.937302+00:00"
+  },
+  {
+    "id": "aa4ac036-12f1-4e5c-8904-e6e9ac1b618b",
+    "user_id": "ecac8e33-1537-49d5-8331-291c539ea9b6",
+    "type": "status_changed",
+    "title": "Work Item WI-000001",
+    "message": "Work Item WI-000001 status: confirmed",
+    "work_item_id": "8c22fa7c-cd64-47c9-924a-eebddc19a557",
+    "read": true,
+    "created_at": "2026-07-05T05:05:29.937302+00:00"
+  },
+  {
+    "id": "ff25b602-fa98-41ef-a0b7-2c9eb17fbf80",
+    "user_id": "775bbf29-ecae-457a-b9a9-5ddb87b73fb5",
+    "type": "staff_assigned",
+    "title": "Work Item ",
+    "message": "You have been assigned to Work Item None",
+    "work_item_id": "51deec93-fbbe-4bd7-a6b5-c9effd929fe3",
+    "read": false,
+    "created_at": "2026-07-05T05:22:50.489509+00:00"
+  },
+  {
+    "id": "8a843695-0728-44c8-b7f5-9355c6584832",
+    "user_id": "ecac8e33-1537-49d5-8331-291c539ea9b6",
+    "type": "staff_assigned",
+    "title": "Work Item ",
+    "message": "You have been assigned to Work Item None",
+    "work_item_id": "51deec93-fbbe-4bd7-a6b5-c9effd929fe3",
+    "read": true,
+    "created_at": "2026-07-05T05:22:50.489509+00:00"
+  },
+  {
+    "id": "124eb46b-07cd-430c-8034-bf5aae6bd8cc",
+    "user_id": "9610e78f-9345-4c92-b28c-1b3504a7ec2b",
+    "type": "staff_assigned",
+    "title": "Service Update",
+    "message": "You have been assigned to Work Item None",
+    "work_item_id": "51deec93-fbbe-4bd7-a6b5-c9effd929fe3",
+    "read": false,
+    "created_at": "2026-07-05T05:22:50.489509+00:00"
+  }
+]

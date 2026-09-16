@@ -1,0 +1,483 @@
+[
+  {
+    "id": "51deec93-fbbe-4bd7-a6b5-c9effd929fe3",
+    "customer_id": "9610e78f-9345-4c92-b28c-1b3504a7ec2b",
+    "customer_name": "ROHIT SHETTY",
+    "customer_phone": "9988663322",
+    "customer_address": "Thane",
+    "customer_area": null,
+    "shop_id": null,
+    "booking_ids": [],
+    "order_ids": [],
+    "amc_visit_ids": [],
+    "staff_assignments": [
+      {
+        "staff_id": "775bbf29-ecae-457a-b9a9-5ddb87b73fb5",
+        "staff_name": "Harsh Hatim",
+        "staff_phone": "9930597679",
+        "role": "service",
+        "status": "assigned",
+        "assigned_at": "2026-07-05T05:22:50.488225+00:00",
+        "assigned_by": "ed1eac5a-29dc-4d4e-a726-90a55d6ebf44"
+      }
+    ],
+    "schedule_date": "2026-07-03",
+    "time_slot": null,
+    "priority": "normal",
+    "status": "confirmed",
+    "notes": "Test work item for Priority 7 demo\n[Merged from 2420f876]: Second work item - should suggest merge",
+    "completion_photos": [],
+    "completion_notes": "",
+    "review_status": null,
+    "review_rating": null,
+    "review_feedback": null,
+    "created_at": "2026-07-02T23:33:37.693041+00:00",
+    "updated_at": "2026-07-05T05:22:50.488225+00:00",
+    "activity_log": [
+      {
+        "action": "status_change",
+        "timestamp": "2026-07-03T07:37:15.939371+00:00",
+        "user_id": "ed1eac5a-29dc-4d4e-a726-90a55d6ebf44",
+        "user_name": "Rohit shetty",
+        "user_role": "shop_admin",
+        "old_value": "assigned",
+        "new_value": "confirmed",
+        "details": "Status changed from assigned to confirmed",
+        "ip_address": "10.231.128.208",
+        "user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/149.0.0.0 Safari/537.36"
+      },
+      {
+        "action": "unassignment",
+        "timestamp": "2026-07-03T07:38:05.446714+00:00",
+        "user_id": "ed1eac5a-29dc-4d4e-a726-90a55d6ebf44",
+        "user_name": "Rohit shetty",
+        "user_role": "shop_admin",
+        "old_value": {
+          "staff_id": "775bbf29-ecae-457a-b9a9-5ddb87b73fb5",
+          "staff_name": "ROHIT SHETTY",
+          "role": "service"
+        },
+        "new_value": null,
+        "details": "Staff ROHIT SHETTY removed from work item",
+        "ip_address": "10.231.128.208",
+        "user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/149.0.0.0 Safari/537.36"
+      },
+      {
+        "action": "assignment",
+        "timestamp": "2026-07-05T05:22:50.488253+00:00",
+        "user_id": "ed1eac5a-29dc-4d4e-a726-90a55d6ebf44",
+        "user_name": "ROHIT SHETTY",
+        "user_role": "shop_admin",
+        "old_value": null,
+        "new_value": {
+          "staff_id": "775bbf29-ecae-457a-b9a9-5ddb87b73fb5",
+          "staff_name": "Harsh Hatim",
+          "role": "service"
+        },
+        "details": "Staff Harsh Hatim assigned as service",
+        "ip_address": "10.231.128.196",
+        "user_agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/149.0.0.0 Safari/537.36"
+      }
+    ],
+    "version": 3,
+    "staff_assignment_history": [
+      {
+        "staff_id": "775bbf29-ecae-457a-b9a9-5ddb87b73fb5",
+        "staff_name": "ROHIT SHETTY",
+        "role": "service",
+        "action": "removed",
+        "timestamp": "2026-07-03T07:38:05.446704+00:00",
+        "performed_by": "ed1eac5a-29dc-4d4e-a726-90a55d6ebf44",
+        "performed_by_name": "Rohit shetty",
+        "reason": ""
+      },
+      {
+        "staff_id": "775bbf29-ecae-457a-b9a9-5ddb87b73fb5",
+        "staff_name": "Harsh Hatim",
+        "role": "service",
+        "action": "assigned",
+        "timestamp": "2026-07-05T05:22:50.488242+00:00",
+        "performed_by": "ed1eac5a-29dc-4d4e-a726-90a55d6ebf44",
+        "performed_by_name": "ROHIT SHETTY",
+        "reason": null
+      }
+    ]
+  },
+  {
+    "id": "2420f876-7ba8-4a6c-afba-55eecb09aac3",
+    "customer_id": "9610e78f-9345-4c92-b28c-1b3504a7ec2b",
+    "customer_name": "ROHIT SHETTY",
+    "customer_phone": "9988663322",
+    "customer_address": "Thane",
+    "customer_area": null,
+    "shop_id": null,
+    "booking_ids": [],
+    "order_ids": [],
+    "amc_visit_ids": [],
+    "staff_assignments": [],
+    "schedule_date": "2026-07-03",
+    "time_slot": null,
+    "priority": "high",
+    "status": "cancelled",
+    "notes": "Second work item - should suggest merge",
+    "completion_photos": [],
+    "completion_notes": "",
+    "review_status": null,
+    "review_rating": null,
+    "review_feedback": null,
+    "created_at": "2026-07-02T23:33:54.222301+00:00",
+    "updated_at": "2026-07-02T23:34:36.231218+00:00",
+    "cancellation_reason": "Merged into 51deec93-fbbe-4bd7-a6b5-c9effd929fe3",
+    "merged_at": "2026-07-02T23:34:36.231218+00:00",
+    "merged_by": "ecac8e33-1537-49d5-8331-291c539ea9b6",
+    "merged_into": "51deec93-fbbe-4bd7-a6b5-c9effd929fe3"
+  },
+  {
+    "id": "8c22fa7c-cd64-47c9-924a-eebddc19a557",
+    "work_item_number": "WI-000001",
+    "sequence_number": 1,
+    "customer_id": "9610e78f-9345-4c92-b28c-1b3504a7ec2b",
+    "customer_name": "ROHIT SHETTY",
+    "customer_phone": "9988663322",
+    "customer_address": "Thane",
+    "customer_area": null,
+    "shop_id": null,
+    "booking_ids": [],
+    "order_ids": [
+      "test-order-001"
+    ],
+    "amc_visit_ids": [],
+    "staff_assignments": [],
+    "staff_assignment_history": [
+      {
+        "staff_id": "1d196366-045c-4d90-9b96-c3a08c3b3da9",
+        "staff_name": "T2",
+        "role": "service",
+        "action": "assigned",
+        "timestamp": "2026-07-05T05:04:13.449556+00:00",
+        "performed_by": "ed1eac5a-29dc-4d4e-a726-90a55d6ebf44",
+        "performed_by_name": "ROHIT SHETTY",
+        "reason": null
+      },
+      {
+        "staff_id": "1d196366-045c-4d90-9b96-c3a08c3b3da9",
+        "staff_name": "T2",
+        "role": "service",
+        "action": "removed",
+        "timestamp": "2026-07-21T16:49:16.002435+00:00",
+        "performed_by": "ecac8e33-1537-49d5-8331-291c539ea9b6",
+        "performed_by_name": "ROHIT SHETTY",
+        "reason": ""
+      }
+    ],
+    "schedule_date": "2026-07-04",
+    "time_slot": null,
+    "priority": "high",
+    "status": "confirmed",
+    "notes": "Updated notes with optimistic locking",
+    "completion_photos": [],
+    "completion_notes": "",
+    "review_status": null,
+    "review_rating": null,
+    "review_feedback": null,
+    "version": 9,
+    "is_archived": false,
+    "activity_log": [
+      {
+        "action": "created",
+        "timestamp": "2026-07-02T23:50:12.059139+00:00",
+        "user_id": "ecac8e33-1537-49d5-8331-291c539ea9b6",
+        "user_name": "Admin",
+        "user_role": "customer",
+        "old_value": null,
+        "new_value": {
+          "customer_id": "9610e78f-9345-4c92-b28c-1b3504a7ec2b",
+          "booking_ids": [],
+          "order_ids": [],
+          "amc_visit_ids": []
+        },
+        "details": "Work Item WI-000001 created",
+        "ip_address": "10.231.128.208",
+        "user_agent": "curl/7.88.1"
+      },
+      {
+        "action": "status_change",
+        "timestamp": "2026-07-02T23:50:12.063500+00:00",
+        "user_id": "ecac8e33-1537-49d5-8331-291c539ea9b6",
+        "user_name": "Admin",
+        "user_role": "customer",
+        "old_value": "created",
+        "new_value": "pending_assignment",
+        "details": "Status changed from created to pending_assignment",
+        "ip_address": "10.231.128.208",
+        "user_agent": "curl/7.88.1"
+      },
+      {
+        "action": "notes_updated",
+        "timestamp": "2026-07-02T23:50:26.632948+00:00",
+        "user_id": "ecac8e33-1537-49d5-8331-291c539ea9b6",
+        "user_name": "Admin",
+        "user_role": "customer",
+        "old_value": "Enterprise features test",
+        "new_value": "Updated notes with optimistic locking",
+        "details": "notes updated",
+        "ip_address": "10.231.128.196",
+        "user_agent": "curl/7.88.1"
+      },
+      {
+        "action": "archive",
+        "timestamp": "2026-07-02T23:50:26.896846+00:00",
+        "user_id": "ecac8e33-1537-49d5-8331-291c539ea9b6",
+        "user_name": "Admin",
+        "user_role": "customer",
+        "old_value": {
+          "is_archived": false
+        },
+        "new_value": {
+          "is_archived": true
+        },
+        "details": "Testing soft delete",
+        "ip_address": "10.231.128.208",
+        "user_agent": "curl/7.88.1"
+      },
+      {
+        "action": "restore",
+        "timestamp": "2026-07-02T23:50:27.220611+00:00",
+        "user_id": "ecac8e33-1537-49d5-8331-291c539ea9b6",
+        "user_name": "Admin",
+        "user_role": "customer",
+        "old_value": {
+          "is_archived": true
+        },
+        "new_value": {
+          "is_archived": false
+        },
+        "details": "Work item restored from archive",
+        "ip_address": "10.231.128.208",
+        "user_agent": "curl/7.88.1"
+      },
+      {
+        "action": "merge",
+        "timestamp": "2026-07-03T00:04:03.692014+00:00",
+        "user_id": "ed1eac5a-29dc-4d4e-a726-90a55d6ebf44",
+        "user_name": "rohit",
+        "user_role": "shop_admin",
+        "old_value": {
+          "booking_ids": [],
+          "order_ids": [],
+          "amc_visit_ids": []
+        },
+        "new_value": {
+          "booking_ids": [],
+          "order_ids": [
+            "test-order-001"
+          ],
+          "amc_visit_ids": [],
+          "merged_from": "WI-000002"
+        },
+        "details": "Merged WI-000002 into this work item",
+        "ip_address": "10.231.128.196",
+        "user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/149.0.0.0 Safari/537.36"
+      },
+      {
+        "action": "assignment",
+        "timestamp": "2026-07-05T05:04:13.449569+00:00",
+        "user_id": "ed1eac5a-29dc-4d4e-a726-90a55d6ebf44",
+        "user_name": "ROHIT SHETTY",
+        "user_role": "shop_admin",
+        "old_value": null,
+        "new_value": {
+          "staff_id": "1d196366-045c-4d90-9b96-c3a08c3b3da9",
+          "staff_name": "T2",
+          "role": "service"
+        },
+        "details": "Staff T2 assigned as service",
+        "ip_address": "10.231.128.208",
+        "user_agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/149.0.0.0 Safari/537.36"
+      },
+      {
+        "action": "status_change",
+        "timestamp": "2026-07-05T05:04:13.449574+00:00",
+        "user_id": "ed1eac5a-29dc-4d4e-a726-90a55d6ebf44",
+        "user_name": "ROHIT SHETTY",
+        "user_role": "shop_admin",
+        "old_value": "pending_assignment",
+        "new_value": "assigned",
+        "details": "Status auto-updated on staff assignment",
+        "ip_address": "10.231.128.208",
+        "user_agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/149.0.0.0 Safari/537.36"
+      },
+      {
+        "action": "status_change",
+        "timestamp": "2026-07-05T05:05:29.935938+00:00",
+        "user_id": "ed1eac5a-29dc-4d4e-a726-90a55d6ebf44",
+        "user_name": "ROHIT SHETTY",
+        "user_role": "shop_admin",
+        "old_value": "assigned",
+        "new_value": "confirmed",
+        "details": "Status changed from assigned to confirmed",
+        "ip_address": "10.231.128.208",
+        "user_agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/149.0.0.0 Safari/537.36"
+      },
+      {
+        "action": "unassignment",
+        "timestamp": "2026-07-21T16:49:16.002450+00:00",
+        "user_id": "ecac8e33-1537-49d5-8331-291c539ea9b6",
+        "user_name": "ROHIT SHETTY",
+        "user_role": "shop_admin",
+        "old_value": {
+          "staff_id": "1d196366-045c-4d90-9b96-c3a08c3b3da9",
+          "staff_name": "T2",
+          "role": "service"
+        },
+        "new_value": null,
+        "details": "Staff T2 removed from work item",
+        "ip_address": "10.231.142.133",
+        "user_agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/150.0.0.0 Safari/537.36"
+      }
+    ],
+    "created_by": "ecac8e33-1537-49d5-8331-291c539ea9b6",
+    "created_at": "2026-07-02T23:50:12.038563+00:00",
+    "updated_at": "2026-07-21T16:49:16.002419+00:00",
+    "archive_reason": "Testing soft delete",
+    "archived_at": "2026-07-02T23:50:26.896829+00:00",
+    "archived_by": "ecac8e33-1537-49d5-8331-291c539ea9b6",
+    "restored_at": "2026-07-02T23:50:27.220597+00:00",
+    "restored_by": "ecac8e33-1537-49d5-8331-291c539ea9b6"
+  },
+  {
+    "id": "b54a8885-d546-4eec-8165-c7c034d580be",
+    "work_item_number": "WI-000002",
+    "sequence_number": 2,
+    "customer_id": "9610e78f-9345-4c92-b28c-1b3504a7ec2b",
+    "customer_name": "ROHIT SHETTY",
+    "customer_phone": "9988663322",
+    "customer_address": "Thane",
+    "customer_area": null,
+    "shop_id": null,
+    "booking_ids": [],
+    "order_ids": [
+      "test-order-001"
+    ],
+    "amc_visit_ids": [],
+    "staff_assignments": [
+      {
+        "staff_id": "775bbf29-ecae-457a-b9a9-5ddb87b73fb5",
+        "staff_name": "Rohit shetty",
+        "staff_phone": "9930597679",
+        "role": "delivery",
+        "status": "assigned",
+        "assigned_at": "2026-07-02T23:50:39.880231+00:00",
+        "assigned_by": "ecac8e33-1537-49d5-8331-291c539ea9b6"
+      }
+    ],
+    "staff_assignment_history": [
+      {
+        "staff_id": "775bbf29-ecae-457a-b9a9-5ddb87b73fb5",
+        "staff_name": "Rohit shetty",
+        "role": "delivery",
+        "action": "assigned",
+        "timestamp": "2026-07-02T23:50:39.880246+00:00",
+        "performed_by": "ecac8e33-1537-49d5-8331-291c539ea9b6",
+        "performed_by_name": "Admin",
+        "reason": null
+      }
+    ],
+    "schedule_date": "2026-07-05",
+    "time_slot": null,
+    "priority": "normal",
+    "status": "cancelled",
+    "notes": "",
+    "completion_photos": [],
+    "completion_notes": "",
+    "review_status": null,
+    "review_rating": null,
+    "review_feedback": null,
+    "version": 4,
+    "is_archived": true,
+    "activity_log": [
+      {
+        "action": "created",
+        "timestamp": "2026-07-02T23:50:39.463376+00:00",
+        "user_id": "ecac8e33-1537-49d5-8331-291c539ea9b6",
+        "user_name": "Admin",
+        "user_role": "customer",
+        "old_value": null,
+        "new_value": {
+          "customer_id": "9610e78f-9345-4c92-b28c-1b3504a7ec2b",
+          "booking_ids": [],
+          "order_ids": [
+            "test-order-001"
+          ],
+          "amc_visit_ids": []
+        },
+        "details": "Work Item WI-000002 created",
+        "ip_address": "10.231.128.196",
+        "user_agent": "curl/7.88.1"
+      },
+      {
+        "action": "status_change",
+        "timestamp": "2026-07-02T23:50:39.465427+00:00",
+        "user_id": "ecac8e33-1537-49d5-8331-291c539ea9b6",
+        "user_name": "Admin",
+        "user_role": "customer",
+        "old_value": "created",
+        "new_value": "pending_assignment",
+        "details": "Status changed from created to pending_assignment",
+        "ip_address": "10.231.128.196",
+        "user_agent": "curl/7.88.1"
+      },
+      {
+        "action": "assignment",
+        "timestamp": "2026-07-02T23:50:39.880255+00:00",
+        "user_id": "ecac8e33-1537-49d5-8331-291c539ea9b6",
+        "user_name": "Admin",
+        "user_role": "customer",
+        "old_value": null,
+        "new_value": {
+          "staff_id": "775bbf29-ecae-457a-b9a9-5ddb87b73fb5",
+          "staff_name": "Rohit shetty",
+          "role": "delivery"
+        },
+        "details": "Staff Rohit shetty assigned as delivery",
+        "ip_address": "10.231.128.208",
+        "user_agent": "curl/7.88.1"
+      },
+      {
+        "action": "status_change",
+        "timestamp": "2026-07-02T23:50:39.880260+00:00",
+        "user_id": "ecac8e33-1537-49d5-8331-291c539ea9b6",
+        "user_name": "Admin",
+        "user_role": "customer",
+        "old_value": "pending_assignment",
+        "new_value": "assigned",
+        "details": "Status auto-updated on staff assignment",
+        "ip_address": "10.231.128.208",
+        "user_agent": "curl/7.88.1"
+      },
+      {
+        "action": "archive",
+        "timestamp": "2026-07-03T00:04:03.692599+00:00",
+        "user_id": "ed1eac5a-29dc-4d4e-a726-90a55d6ebf44",
+        "user_name": "rohit",
+        "user_role": "shop_admin",
+        "old_value": {
+          "status": "assigned"
+        },
+        "new_value": {
+          "merged_into": "WI-000001"
+        },
+        "details": "Archived - merged into WI-000001",
+        "ip_address": "10.231.128.196",
+        "user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/149.0.0.0 Safari/537.36"
+      }
+    ],
+    "created_by": "ecac8e33-1537-49d5-8331-291c539ea9b6",
+    "created_at": "2026-07-02T23:50:39.462959+00:00",
+    "updated_at": "2026-07-03T00:04:03.691992+00:00",
+    "archive_reason": "Merged into WI-000001",
+    "merged_at": "2026-07-03T00:04:03.691992+00:00",
+    "merged_by": "ed1eac5a-29dc-4d4e-a726-90a55d6ebf44",
+    "merged_into": "8c22fa7c-cd64-47c9-924a-eebddc19a557"
+  }
+]

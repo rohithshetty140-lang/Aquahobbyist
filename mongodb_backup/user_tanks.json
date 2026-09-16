@@ -1,0 +1,16 @@
+[
+  {
+    "id": "8315d613-6f1d-4e16-83c1-5319663f02c7",
+    "user_id": "ed1eac5a-29dc-4d4e-a726-90a55d6ebf44",
+    "name": "Living room",
+    "size": "200",
+    "fish": "Guppy",
+    "plants": "Anubiass",
+    "filter": "Hangon",
+    "lights": "Yes simple",
+    "notes": "",
+    "image_url": "/api/uploads/upload_c5f96606d341.jpg",
+    "created_at": "2026-07-02T21:44:06.052363+00:00",
+    "updated_at": "2026-07-02T21:50:30.520348+00:00"
+  }
+]

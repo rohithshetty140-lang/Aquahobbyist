@@ -1,0 +1,39 @@
+[
+  {
+    "id": "db932fbe-8fb3-49a8-86f4-312a59a9d4ff",
+    "image_url": "/api/uploads/gallery_89ff8623b3da.jpg",
+    "notes": "My customer",
+    "created_at": "2026-03-19T00:30:00.392499+00:00",
+    "updated_at": "2026-03-19T00:30:00.392499+00:00"
+  },
+  {
+    "id": "b2cc57f6-4d44-4ff2-b1eb-6ef8329c8969",
+    "image_url": "/api/uploads/gallery_18f7ff493fcc.jpg",
+    "notes": "",
+    "created_at": "2026-03-19T00:30:26.693457+00:00",
+    "updated_at": "2026-03-19T00:30:26.693457+00:00"
+  },
+  {
+    "id": "337e8ef5-bd8a-4481-8e50-99651bc7aa65",
+    "image_url": "/api/uploads/gallery_c013ccffc1b0.jpg",
+    "notes": "",
+    "created_at": "2026-03-19T00:30:37.965213+00:00",
+    "updated_at": "2026-03-19T00:30:37.965213+00:00"
+  },
+  {
+    "id": "af5212a9-688d-4897-9ce1-8e053b8e20de",
+    "filename": "gallery_d46340040869.png",
+    "image_url": "/api/uploads/gallery_d46340040869.png",
+    "notes": "",
+    "uploaded_by": "ed1eac5a-29dc-4d4e-a726-90a55d6ebf44",
+    "created_at": "2026-07-02T21:12:58.054225+00:00"
+  },
+  {
+    "id": "582e7411-d978-469b-be7f-fd6ada07593d",
+    "filename": "gallery_7d245550c77f.jpg",
+    "image_url": "/api/uploads/gallery_7d245550c77f.jpg",
+    "notes": "",
+    "uploaded_by": "ed1eac5a-29dc-4d4e-a726-90a55d6ebf44",
+    "created_at": "2026-07-05T05:25:26.961100+00:00"
+  }
+]

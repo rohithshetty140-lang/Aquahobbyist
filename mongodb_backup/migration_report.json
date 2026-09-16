@@ -1,0 +1,27 @@
+{
+  "success": {
+    "users": 36,
+    "shops": 2,
+    "user_tanks": 1,
+    "products": 3,
+    "services": 2,
+    "extra_charges": 3,
+    "amc_plans": 9,
+    "bookings": 164,
+    "product_orders": 22,
+    "orders": 10,
+    "gallery": 5,
+    "reviews": 13,
+    "notifications": 26,
+    "role_requests": 5,
+    "settings": 7,
+    "slot_locks": 36,
+    "ai_usage": 7,
+    "chat_history": 22,
+    "work_items": 4,
+    "staff_availability": 4,
+    "counters": 1
+  },
+  "errors": {},
+  "total_migrated": 382
+}

@@ -1,0 +1,397 @@
+[
+  {
+    "id": "99a3b199-77b4-4075-926f-39b6f34aeb46",
+    "name": "Test User",
+    "phone": "1234567890",
+    "city": "Thane",
+    "is_admin": false,
+    "created_at": "2026-01-15T17:56:45.495119+00:00",
+    "roles": [
+      "customer"
+    ]
+  },
+  {
+    "id": "9740b7c2-632c-418f-b77b-1dbd9c09ca9e",
+    "name": "Test Customer",
+    "phone": "9876543210",
+    "city": "Thane",
+    "is_admin": false,
+    "created_at": "2026-01-15T17:58:18.647992+00:00",
+    "roles": [
+      "customer"
+    ]
+  },
+  {
+    "id": "61e2faf1-0fae-4031-8926-eeed424937e9",
+    "name": "Admin User",
+    "phone": "9999999999",
+    "city": "Thane",
+    "is_admin": true,
+    "created_at": "2026-01-15T17:58:18.727199+00:00",
+    "roles": [
+      "customer"
+    ]
+  },
+  {
+    "id": "ed1eac5a-29dc-4d4e-a726-90a55d6ebf44",
+    "name": "ROHIT SHETTY",
+    "phone": "8369748043",
+    "city": "Thane",
+    "is_admin": false,
+    "created_at": "2026-01-15T18:00:46.975199+00:00",
+    "address_line1": "c1/001 swastik azad",
+    "address_line2": "brahmand ",
+    "landmark": "near ganesh temple ",
+    "pincode": "400607",
+    "roles": [
+      "customer",
+      "shop_admin"
+    ],
+    "associated_shop_id": "545646d9-d28c-44a6-b60e-9ccfa161f796"
+  },
+  {
+    "id": "5145c233-0c32-4e15-89d2-6e1aaf9aadbc",
+    "name": "rohan",
+    "phone": "9988776655",
+    "city": "Thane",
+    "is_admin": false,
+    "created_at": "2026-01-15T18:35:24.947983+00:00",
+    "roles": [
+      "customer"
+    ]
+  },
+  {
+    "id": "ecac8e33-1537-49d5-8331-291c539ea9b6",
+    "name": "ROHIT SHETTY",
+    "phone": "9221802706",
+    "city": "Thane",
+    "is_admin": true,
+    "created_at": "2026-01-15T18:37:53.218971+00:00",
+    "roles": [
+      "customer",
+      "shop_admin",
+      "super_admin"
+    ],
+    "address_line1": "Flat 101, Test Towers",
+    "address_line2": "Sector 5",
+    "landmark": "Near Park",
+    "pincode": "400601"
+  },
+  {
+    "id": "43137008-99e8-410c-adeb-de35a315f78e",
+    "name": "Address Test",
+    "phone": "5555555555",
+    "city": "Thane",
+    "is_admin": false,
+    "created_at": "2026-01-15T19:33:09.935017+00:00",
+    "address_line1": "Flat 101, Sea View Tower",
+    "address_line2": "LBS Road, Mulund",
+    "landmark": "Near DMart",
+    "pincode": "400080",
+    "roles": [
+      "customer"
+    ]
+  },
+  {
+    "id": "888f5d22-1822-407a-a038-8fe06a13b3a2",
+    "name": "Review Tester",
+    "phone": "7777777777",
+    "city": "Thane",
+    "is_admin": false,
+    "created_at": "2026-01-15T19:52:30.270464+00:00",
+    "roles": [
+      "customer"
+    ]
+  },
+  {
+    "id": "ecd242cf-0955-4af9-aba0-fbdd2f3acd96",
+    "name": "Test",
+    "phone": "1111111111",
+    "city": "Thane",
+    "is_admin": false,
+    "created_at": "2026-01-15T20:04:13.955345+00:00",
+    "roles": [
+      "customer"
+    ]
+  },
+  {
+    "id": "8be30d78-391a-4b9e-8de1-dda30c0fa7bd",
+    "name": "Limit Test",
+    "phone": "8888888888",
+    "city": "Thane",
+    "is_admin": false,
+    "created_at": "2026-01-15T20:20:29.266455+00:00",
+    "roles": [
+      "customer"
+    ]
+  },
+  {
+    "id": "852d50ef-8770-4027-b8f6-4c9bd30368f0",
+    "name": "Cache Test",
+    "phone": "6666666666",
+    "city": "Thane",
+    "is_admin": false,
+    "created_at": "2026-01-15T20:21:05.384759+00:00",
+    "roles": [
+      "customer"
+    ]
+  },
+  {
+    "id": "f29a0190-ae6a-4581-b190-bac489a336b1",
+    "name": "AI Test User",
+    "phone": "4444444444",
+    "city": "Thane",
+    "is_admin": false,
+    "created_at": "2026-01-15T20:21:24.102282+00:00",
+    "roles": [
+      "customer"
+    ]
+  },
+  {
+    "id": "9c8c155d-c45d-40c5-aa28-7836fd212de8",
+    "name": "FAQ User",
+    "phone": "3333333333",
+    "city": "Thane",
+    "is_admin": false,
+    "created_at": "2026-01-15T20:22:32.783440+00:00",
+    "roles": [
+      "customer"
+    ]
+  },
+  {
+    "id": "af6ba7db-30e1-4949-a295-9a7114b5e146",
+    "name": "Rohan",
+    "phone": "9988553311",
+    "city": "Thane",
+    "is_admin": false,
+    "created_at": "2026-01-16T05:26:24.176598+00:00",
+    "address_line1": "Test 011",
+    "address_line2": "",
+    "landmark": "",
+    "pincode": "400615",
+    "roles": [
+      "customer"
+    ]
+  },
+  {
+    "id": "d98b7b0a-a7ff-42ac-9f91-d93bb4ffca34",
+    "name": "Jayesh",
+    "phone": "9082938494",
+    "city": "Thane",
+    "is_admin": false,
+    "created_at": "2026-01-16T15:09:55.080798+00:00",
+    "roles": [
+      "customer"
+    ]
+  },
+  {
+    "id": "775bbf29-ecae-457a-b9a9-5ddb87b73fb5",
+    "name": "ROHIT SHETTY",
+    "phone": "9930597679",
+    "city": "Thane",
+    "is_admin": false,
+    "created_at": "2026-05-18T18:43:16.612140+00:00",
+    "roles": [
+      "customer",
+      "employee"
+    ],
+    "associated_shop_id": "545646d9-d28c-44a6-b60e-9ccfa161f796",
+    "employed_at": "2026-06-28T09:01:16.147375+00:00",
+    "employment_status": "active",
+    "address_line1": "C4001",
+    "address_line2": "brahmand ",
+    "landmark": "",
+    "pincode": "400617",
+    "updated_at": "2026-07-02T21:05:01.706847+00:00"
+  },
+  {
+    "id": "01b31771-00ee-47da-b958-cc9c3b49460f",
+    "name": "Cust",
+    "phone": "9870032440",
+    "city": "Thane",
+    "is_admin": false,
+    "roles": [
+      "customer"
+    ],
+    "created_at": "2026-06-28T08:17:22.136828+00:00"
+  },
+  {
+    "id": "e9990bf9-3497-4ee3-bf96-1af7ccd5757e",
+    "name": "Cust",
+    "phone": "9870130388",
+    "city": "Thane",
+    "is_admin": false,
+    "roles": [
+      "customer"
+    ],
+    "created_at": "2026-06-28T08:17:22.451433+00:00"
+  },
+  {
+    "id": "4b9d674c-a222-4b43-bb64-f924f4ace9c6",
+    "name": "Cust",
+    "phone": "9870228695",
+    "city": "Thane",
+    "is_admin": false,
+    "roles": [
+      "customer"
+    ],
+    "created_at": "2026-06-28T08:17:23.028700+00:00"
+  },
+  {
+    "id": "7ded81a0-4372-466a-9300-94fe24a32108",
+    "name": "Cust",
+    "phone": "9870327331",
+    "city": "Thane",
+    "is_admin": false,
+    "roles": [
+      "customer"
+    ],
+    "created_at": "2026-06-28T08:17:23.259113+00:00"
+  },
+  {
+    "id": "c71761d0-7018-45c2-8c94-5dd1020617bc",
+    "name": "Cust",
+    "phone": "9870432937",
+    "city": "Thane",
+    "is_admin": false,
+    "roles": [
+      "customer"
+    ],
+    "created_at": "2026-06-28T08:17:23.640812+00:00"
+  },
+  {
+    "id": "d09a6809-79a3-455f-b383-a8ca59414b2c",
+    "name": "Target",
+    "phone": "9870515809",
+    "city": "Thane",
+    "is_admin": false,
+    "roles": [
+      "customer",
+      "employee"
+    ],
+    "created_at": "2026-06-28T08:17:23.823869+00:00",
+    "updated_at": "2026-06-28T08:17:24.015170+00:00"
+  },
+  {
+    "id": "1d196366-045c-4d90-9b96-c3a08c3b3da9",
+    "name": "T2",
+    "phone": "9870612704",
+    "city": "Thane",
+    "is_admin": false,
+    "roles": [
+      "customer",
+      "employee"
+    ],
+    "created_at": "2026-06-28T08:17:24.245733+00:00",
+    "updated_at": "2026-06-28T08:17:24.438423+00:00"
+  },
+  {
+    "id": "9309a19b-d2bc-42a4-b94e-6bd8e9fe1f2e",
+    "name": "T3",
+    "phone": "9870714231",
+    "city": "Thane",
+    "is_admin": false,
+    "roles": [
+      "customer"
+    ],
+    "created_at": "2026-06-28T08:17:24.540841+00:00"
+  },
+  {
+    "id": "ffe7112b-56ce-4b68-bd05-101d64a6855e",
+    "name": "T4",
+    "phone": "9870878415",
+    "city": "Thane",
+    "is_admin": false,
+    "roles": [
+      "customer"
+    ],
+    "created_at": "2026-06-28T08:17:24.820324+00:00"
+  },
+  {
+    "id": "056c4ac0-ee1b-4212-9ff8-650b8ab63970",
+    "name": "Cust Test",
+    "phone": "9870117847",
+    "city": "Thane",
+    "is_admin": false,
+    "roles": [
+      "customer"
+    ],
+    "created_at": "2026-06-28T08:29:41.224610+00:00",
+    "address_line1": "Flat 101, Test Towers",
+    "address_line2": "Sector 5",
+    "landmark": "Near Park",
+    "pincode": "400601"
+  },
+  {
+    "id": "df731580-2eba-478f-8de4-a13855c579e9",
+    "name": "TEST Customer RR",
+    "phone": "9584533999",
+    "city": "Thane",
+    "is_admin": false,
+    "roles": [
+      "customer",
+      "shop_admin"
+    ],
+    "created_at": "2026-06-28T08:51:35.238199+00:00",
+    "associated_shop_id": "943dccc3-5e1a-4fcf-b21b-fed62d18c0d1"
+  },
+  {
+    "id": "8ef9baf3-f890-44a9-bed3-050a8179a4e0",
+    "name": "TEST Customer Staff",
+    "phone": "9115502224",
+    "city": "Thane",
+    "is_admin": false,
+    "roles": [
+      "customer",
+      "employee"
+    ],
+    "created_at": "2026-06-28T08:51:36.080356+00:00",
+    "associated_shop_id": "943dccc3-5e1a-4fcf-b21b-fed62d18c0d1",
+    "employed_at": "2026-06-28T08:51:37.726622+00:00",
+    "employment_status": "active"
+  },
+  {
+    "id": "cc23c91a-6f89-4ff2-8205-ec658fc8a533",
+    "name": "TEST Customer UI",
+    "phone": "9876512344",
+    "city": "Thane",
+    "is_admin": false,
+    "roles": [
+      "customer"
+    ],
+    "created_at": "2026-06-28T08:53:15.298340+00:00"
+  },
+  {
+    "id": "51e58528-af7d-45b6-ac3d-c5250a7d5e4e",
+    "name": "ROHIT SHETTY",
+    "phone": "9876543211",
+    "city": "Thane",
+    "is_admin": false,
+    "roles": [
+      "customer"
+    ],
+    "created_at": "2026-06-28T18:24:10.381342+00:00"
+  },
+  {
+    "id": "f9bd09a5-5bb3-4337-b706-f2ad84f294df",
+    "name": "ROHIT SHETTY",
+    "phone": "9869513221",
+    "city": "Thane",
+    "is_admin": false,
+    "roles": [
+      "customer"
+    ],
+    "created_at": "2026-06-29T03:24:34.080366+00:00"
+  },
+  {
+    "id": "9610e78f-9345-4c92-b28c-1b3504a7ec2b",
+    "name": "Rohan",
+    "phone": "9988663322",
+    "city": "Thane",
+    "is_admin": false,
+    "roles": [
+      "customer"
+    ],
+    "created_at": "2026-07-02T21:21:54.631257+00:00"
+  }
+]

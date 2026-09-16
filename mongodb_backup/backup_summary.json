@@ -1,0 +1,29 @@
+{
+  "backup_time": "2026-08-17T20:30:35.716624",
+  "database": "test_database",
+  "collections": {
+    "slot_locks": 35,
+    "ai_usage": 7,
+    "counters": 1,
+    "settings": 7,
+    "audit_logs": 0,
+    "bookings": 163,
+    "amc_plans": 9,
+    "chat_history": 22,
+    "merge_suggestions": 0,
+    "products": 3,
+    "staff_availability": 4,
+    "role_requests": 5,
+    "extra_charges": 3,
+    "product_orders": 22,
+    "notifications": 26,
+    "work_items": 4,
+    "orders": 10,
+    "gallery": 5,
+    "user_tanks": 1,
+    "services": 2,
+    "reviews": 13,
+    "users": 32,
+    "shops": 2
+  }
+}

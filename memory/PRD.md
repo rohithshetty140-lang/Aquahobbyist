@@ -1,15 +1,62 @@
 # Aquaworld Nature Gallery — PRD
 
-## Current Status: ARCHITECTURE REVIEW IN PROGRESS
+## Current Status: PHASE 1 - PostgreSQL Migration IN PROGRESS
 **Date:** December 2025  
-**Blocker:** Master document analysis completed. Awaiting user approval before any implementation.
+**Phase:** 1 of 5 - Core Foundation
 
-See `/app/memory/MASTER_DOCUMENT_ANALYSIS.md` for the complete 66-page document analysis covering:
-- A-T structured analysis (Modules, Navigation, Database, Relationships, APIs, Permissions, Business Rules, etc.)
-- 22 specific evaluation areas (PostgreSQL vs MongoDB, Multi-tenant, Scalability, Security, etc.)
-- Critical decisions required from user before implementation can proceed
+---
 
-**CRITICAL DECISION PENDING:** PostgreSQL vs MongoDB (document prefers PostgreSQL, current app uses MongoDB)
+## Architecture Decisions Confirmed (MVP)
+
+### Database: PostgreSQL (Migration from MongoDB)
+- **Status:** COMPLETED
+- MongoDB backup: `/app/mongodb_backup/`
+- Migration script: `/app/backend/run_migration.py`
+- PostgreSQL setup: `/app/backend/setup_postgres.sh`
+- **382 records migrated** across 21 tables
+
+### Authentication: PIN-based (MVP)
+- Mobile Number + 4/6 Digit PIN → Login
+- PIN stored hashed (bcrypt)
+- Rate limiting (5 attempts max)
+- 15-minute lockout after failed attempts
+- Ready for OTP integration later
+
+### Order Status Flow
+Pending → Confirmed → Packed → Out for Delivery → Delivered
+Cancellation: Pending/Confirmed → Cancelled
+
+### Delivery
+Shop/Staff handles delivery, no GPS tracking for MVP
+
+### Integrations (Deferred)
+- Razorpay: Architecture ready, integration deferred
+- SMS/OTP: Architecture ready, integration deferred  
+- Push Notifications: Architecture ready, integration deferred
+- File Storage: Local for MVP, S3-ready interface
+
+---
+
+## Phase 1 Progress
+
+### Completed
+- [x] Master document analysis (66 pages)
+- [x] PostgreSQL schema design (24 tables)
+- [x] MongoDB backup created
+- [x] Data migration script
+- [x] 382 records migrated successfully
+- [x] PIN authentication router (PostgreSQL)
+- [x] Persistent setup script for pod restarts
+
+### In Progress
+- [ ] Update server.py to use PostgreSQL routers
+- [ ] Migrate remaining API routers to PostgreSQL
+- [ ] Test authentication endpoints
+
+### Pending
+- [ ] User profile endpoints (PostgreSQL)
+- [ ] Shop management endpoints (PostgreSQL)
+- [ ] Complete API migration
 
 ---
 

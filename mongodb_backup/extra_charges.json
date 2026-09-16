@@ -1,0 +1,26 @@
+[
+  {
+    "id": "0922a0fe-4c44-4a90-a5f6-01f71e56e198",
+    "name": "Canister Filter Cleaning",
+    "description": "Deep cleaning of canister filter",
+    "price": 500,
+    "is_active": true,
+    "created_at": "2026-01-15T19:08:13.182348+00:00"
+  },
+  {
+    "id": "695f8977-b1dc-48ba-9692-f5bf89e36923",
+    "name": "Substrate Cleaning",
+    "description": "Complete substrate vacuum and cleaning",
+    "price": 300,
+    "is_active": true,
+    "created_at": "2026-01-15T19:08:13.216701+00:00"
+  },
+  {
+    "id": "9972f87b-63c7-4d55-8810-9f7d762f6fff",
+    "name": "Plant Trimming",
+    "description": "Aquatic plant maintenance and trimming",
+    "price": 200,
+    "is_active": true,
+    "created_at": "2026-01-15T19:08:13.253516+00:00"
+  }
+]
