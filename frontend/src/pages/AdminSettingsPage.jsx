@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '@/context/AuthContext';
+import { useShop } from '@/context/ShopContext';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -28,9 +29,19 @@ const API = `${process.env.REACT_APP_BACKEND_URL}/api`;
 
 const AdminSettingsPage = () => {
   const { getAuthHeaders, isSuperAdmin } = useAuth();
+  const { currentShopId } = useShop();
   const navigate = useNavigate();
   const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
+  
+  // Helper to get headers with shop context
+  const getShopHeaders = () => {
+    const headers = getAuthHeaders();
+    if (currentShopId) {
+      headers['X-Shop-Id'] = currentShopId;
+    }
+    return headers;
+  };
   
   // Config state
   const [adminPhone, setAdminPhone] = useState('');
@@ -46,6 +57,7 @@ const AdminSettingsPage = () => {
   const [upiNumber, setUpiNumber] = useState('');
   const [upiQrUrl, setUpiQrUrl] = useState('');
   const [isUploadingQr, setIsUploadingQr] = useState(false);
+  const [upiConfigured, setUpiConfigured] = useState(false);
   
   // Social Links state
   const [whatsappNumber, setWhatsappNumber] = useState('');
@@ -79,13 +91,15 @@ const AdminSettingsPage = () => {
 
   const fetchUpiSettings = async () => {
     try {
-      const response = await axios.get(`${API}/admin/upi-settings`, { headers: getAuthHeaders() });
+      const response = await axios.get(`${API}/admin/upi-settings`, { headers: getShopHeaders() });
       setUpiEnabled(response.data.upi_enabled || false);
       setUpiId(response.data.upi_id || '');
       setUpiNumber(response.data.upi_number || '');
       setUpiQrUrl(response.data.upi_qr_url || '');
+      setUpiConfigured(response.data.configured !== false);
     } catch (error) {
       console.error('Error fetching UPI settings:', error);
+      setUpiConfigured(false);
     }
   };
 
@@ -140,15 +154,16 @@ const AdminSettingsPage = () => {
         });
       }
       
-      // Save UPI settings
+      // Save UPI settings (shop-scoped)
       await axios.put(`${API}/admin/upi-settings`, {
         upi_enabled: upiEnabled,
         upi_id: upiId,
         upi_number: upiNumber,
         upi_qr_url: upiQrUrl
       }, {
-        headers: getAuthHeaders()
+        headers: getShopHeaders()
       });
+      setUpiConfigured(true);
       
       // Save social links
       await axios.put(`${API}/admin/settings/social`, {

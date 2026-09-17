@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '@/context/AuthContext';
+import { useShop } from '@/context/ShopContext';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
@@ -99,6 +100,7 @@ const LazyImage = ({ src, alt, className }) => {
 const ShopPage = () => {
   const navigate = useNavigate();
   const { getAuthHeaders, user } = useAuth();
+  const { currentShopId } = useShop();
   const [isLoading, setIsLoading] = useState(true);
   const [products, setProducts] = useState([]);
   const [categories, setCategories] = useState([]);
@@ -106,6 +108,7 @@ const ShopPage = () => {
   const [searchQuery, setSearchQuery] = useState('');
   const [minOrderValue, setMinOrderValue] = useState(0);
   const [upiSettings, setUpiSettings] = useState({});
+  const [upiConfigured, setUpiConfigured] = useState(false);
   
   // Product detail
   const [selectedProduct, setSelectedProduct] = useState(null);
@@ -125,7 +128,7 @@ const ShopPage = () => {
   useEffect(() => {
     fetchProducts();
     fetchConfig();
-  }, []);
+  }, [currentShopId]); // Re-fetch when shop changes
 
   const fetchProducts = async () => {
     setIsLoading(true);
@@ -142,7 +145,12 @@ const ShopPage = () => {
 
   const fetchConfig = async () => {
     try {
-      const response = await axios.get(`${API}/config/public`);
+      // Include shop context for shop-specific config (including UPI)
+      const headers = {};
+      if (currentShopId) {
+        headers['X-Shop-Id'] = currentShopId;
+      }
+      const response = await axios.get(`${API}/config/public`, { headers });
       // Use 0 as default if not set (no minimum order requirement)
       const minOrder = response.data.min_product_order_value ?? 0;
       setMinOrderValue(minOrder);
@@ -152,9 +160,12 @@ const ShopPage = () => {
         number: response.data.upi_number,
         qrUrl: response.data.upi_qr_url
       });
+      // Track if UPI is actually configured for this shop
+      setUpiConfigured(response.data.upi_configured === true);
     } catch (error) {
       console.error('Error fetching config:', error);
       setMinOrderValue(0); // Default to no minimum on error
+      setUpiConfigured(false);
     }
   };
 

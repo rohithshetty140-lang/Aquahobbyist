@@ -1,7 +1,8 @@
 """Config router - Business config, app settings, social links, UPI."""
-from fastapi import APIRouter, HTTPException, Depends, Header
+from fastapi import APIRouter, HTTPException, Depends, Header, Request
 from database import db
 from auth import get_current_user, get_admin_user, get_super_admin
+from shop_context import get_admin_shop_context, get_optional_shop_context
 from datetime import datetime, timezone
 from typing import List, Optional
 
@@ -99,8 +100,9 @@ async def get_public_config(
     """
     Get public configuration (no auth required).
     
-    If X-Shop-Id provided, returns shop-specific tank_sizes and min_order.
+    If X-Shop-Id provided, returns shop-specific tank_sizes, min_order, and UPI.
     Otherwise falls back to global business_config/app_config.
+    UPI settings are ONLY returned if shop-specific config exists.
     """
     config = await get_business_config()
     
@@ -115,12 +117,17 @@ async def get_public_config(
         from routers.shop_config_router import get_shop_tank_sizes, get_shop_min_order_value
         tank_sizes = await get_shop_tank_sizes(x_shop_id)
         min_order = await get_shop_min_order_value(x_shop_id)
+        
+        # Get shop-specific UPI settings (NO global fallback for security)
+        upi_settings = await db.settings.find_one(
+            {"type": "upi_settings", "shop_id": x_shop_id}, 
+            {"_id": 0}
+        )
     else:
         tank_sizes = config.get("tank_sizes", [])
         min_order = app_config.get("min_product_order_value", 0) if app_config else 0
-    
-    # Get UPI settings (still global for now - future migration)
-    upi_settings = await db.settings.find_one({"type": "upi_settings"}, {"_id": 0})
+        # No UPI for unidentified shop context
+        upi_settings = None
     
     return {
         "tank_sizes": tank_sizes,
@@ -134,7 +141,8 @@ async def get_public_config(
         "upi_enabled": upi_settings.get("upi_enabled", False) if upi_settings else False,
         "upi_id": upi_settings.get("upi_id", "") if upi_settings else "",
         "upi_number": upi_settings.get("upi_number", "") if upi_settings else "",
-        "upi_qr_url": upi_settings.get("upi_qr_url", "") if upi_settings else ""
+        "upi_qr_url": upi_settings.get("upi_qr_url", "") if upi_settings else "",
+        "upi_configured": upi_settings is not None  # NEW: indicates if UPI is configured for this shop
     }
 
 
@@ -351,24 +359,77 @@ async def update_app_config(config_data: dict, current_user: dict = Depends(get_
     return current
 
 
-# ============== UPI SETTINGS ==============
+# ============== UPI SETTINGS (SHOP-SCOPED) ==============
+
 @router.get("/admin/upi-settings")
-async def get_upi_settings(current_user: dict = Depends(get_admin_user)):
-    """Get UPI payment settings."""
-    settings = await db.settings.find_one({"type": "upi_settings"}, {"_id": 0})
-    return settings or {"upi_enabled": False, "upi_id": "", "upi_number": "", "upi_qr_url": ""}
+async def get_upi_settings(
+    request: Request,
+    shop_context: dict = Depends(get_admin_shop_context)
+):
+    """
+    Get UPI payment settings for authorized shop.
+    
+    TENANT SECURITY:
+    - shop_id derived from authorized context (NOT from request)
+    - Owner can only access their own shop's UPI
+    - Super Admin can access via shop context
+    """
+    shop_id = shop_context["shop_id"]
+    
+    # Get shop-specific UPI settings
+    settings = await db.settings.find_one(
+        {"type": "upi_settings", "shop_id": shop_id}, 
+        {"_id": 0}
+    )
+    
+    if settings:
+        return settings
+    
+    # Return empty/not configured state (NOT global fallback)
+    return {
+        "upi_enabled": False, 
+        "upi_id": "", 
+        "upi_number": "", 
+        "upi_qr_url": "",
+        "shop_id": shop_id,
+        "configured": False,
+        "message": "UPI not configured for this shop"
+    }
 
 
 @router.put("/admin/upi-settings")
-async def update_upi_settings(settings: dict, current_user: dict = Depends(get_admin_user)):
-    """Update UPI payment settings."""
+async def update_upi_settings(
+    settings: dict, 
+    request: Request,
+    shop_context: dict = Depends(get_admin_shop_context)
+):
+    """
+    Update UPI payment settings for authorized shop.
+    
+    TENANT SECURITY:
+    - shop_id derived from authorized context (NOT from request body)
+    - Owner can only update their own shop's UPI
+    - Body shop_id is IGNORED for security
+    """
+    shop_id = shop_context["shop_id"]
+    user_id = shop_context.get("user_id")
+    
     upi = {
         "type": "upi_settings",
+        "shop_id": shop_id,  # Always from authorized context
         "upi_enabled": settings.get("upi_enabled", False),
         "upi_id": settings.get("upi_id", ""),
         "upi_number": settings.get("upi_number", ""),
         "upi_qr_url": settings.get("upi_qr_url", ""),
-        "updated_at": datetime.now(timezone.utc).isoformat()
+        "updated_at": datetime.now(timezone.utc).isoformat(),
+        "updated_by": user_id
     }
-    await db.settings.update_one({"type": "upi_settings"}, {"$set": upi}, upsert=True)
-    return upi
+    
+    # Upsert shop-specific UPI settings
+    await db.settings.update_one(
+        {"type": "upi_settings", "shop_id": shop_id}, 
+        {"$set": upi}, 
+        upsert=True
+    )
+    
+    return {**upi, "configured": True}

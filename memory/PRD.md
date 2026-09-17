@@ -1,12 +1,72 @@
 # Matsya - PRD
 
-## Current Status: ADMIN DASHBOARD DECOMMISSION + SLOTS FIX COMPLETE
+## Current Status: UPI SETTINGS PHASE 1 COMPLETE
 **Date:** September 2026  
 **App Name:** Matsya (formerly Aquaworld Nature Gallery)
 
 ---
 
 ## Completed Implementation
+
+### UPI SETTINGS PHASE 1 (September 2026) ✅
+
+#### Summary
+- Migrated UPI settings from global to shop-scoped architecture
+- Each shop now has isolated UPI payment configuration
+- NO global fallback for security - shops must configure their own UPI
+- Preserved global UPI as backup (not deleted)
+
+#### Document Structure
+```json
+{
+  "type": "upi_settings",
+  "shop_id": "<shop_id>",
+  "upi_enabled": true,
+  "upi_id": "...",
+  "upi_number": "...",
+  "upi_qr_url": "..."
+}
+```
+
+#### Index Created
+- `upi_settings_shop_unique_idx`: Unique on (type, shop_id) for upi_settings
+
+#### API Changes
+| Endpoint | Before | After |
+|----------|--------|-------|
+| `GET /api/admin/upi-settings` | Global UPI | Shop-scoped via `get_admin_shop_context` |
+| `PUT /api/admin/upi-settings` | Global UPI | Shop-scoped, shop_id from context |
+| `GET /api/config/public` | Global UPI | Shop-scoped if X-Shop-Id provided |
+
+#### Security
+- shop_id derived from authorized context (NEVER from request body)
+- Owner can only access their own shop's UPI
+- Cross-shop access blocked (returns 403)
+- Missing UPI returns "not configured" (NOT another shop's UPI)
+- New field `upi_configured` indicates if shop has UPI set up
+
+#### Migration Results
+| Shop | UPI Status | Source |
+|------|------------|--------|
+| ABC Test Shop 1 | ✅ Configured | Migrated from global (phone match) |
+| TEST Shop 6660 | ✅ Configured | Created via admin |
+
+#### Global UPI Status
+- **Preserved as backup** (not deleted)
+- **NOT used as fallback** - shops without UPI return "not configured"
+
+#### Files Changed
+- `/app/backend/routers/config_router.py` - Shop-scoped UPI endpoints
+- `/app/frontend/src/pages/AdminSettingsPage.jsx` - Uses shop context
+- `/app/frontend/src/pages/ShopPage.jsx` - Sends X-Shop-Id for checkout
+
+#### Test Results
+- Shop context: 30/30 PASS
+- Staff management: 6/6 PASS
+- Cross-shop UPI isolation: PASS
+- UPI admin access control: PASS
+
+---
 
 ### ADMIN DASHBOARD DECOMMISSION + SLOTS FIX (September 2026) ✅
 

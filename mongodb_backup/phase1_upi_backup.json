@@ -1,0 +1,23 @@
+{
+  "timestamp": "2026-09-17T00:44:12.429844",
+  "upi_settings": [
+    {
+      "type": "upi_settings",
+      "updated_at": "2026-07-03T10:16:18.059669+00:00",
+      "upi_enabled": true,
+      "upi_id": "8369748043@phdfc",
+      "upi_number": "8369748043",
+      "upi_qr_url": "/api/uploads/upload_36500ae6dc4c.jpg"
+    }
+  ],
+  "upi_legacy": [
+    {
+      "type": "upi",
+      "updated_at": "2026-03-19T00:36:13.261015+00:00",
+      "upi_enabled": true,
+      "upi_id": "",
+      "upi_number": "0000009876",
+      "upi_qr_url": "/api/uploads/a1c21110-cf3c-4688-9e27-c81bdd1719ab.png"
+    }
+  ]
+}
