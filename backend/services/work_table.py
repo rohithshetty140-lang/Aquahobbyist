@@ -3,9 +3,10 @@ import re
 from datetime import datetime, timezone
 from zoneinfo import ZoneInfo
 from database import db
+from services.transaction_tasks import ensure_due_amc_tasks
 
 SORT_FIELDS = {"due": "schedule_date", "customer": "customer_name", "order": "order_ids", "status": "status", "created": "created_at"}
-PAYMENT_LABELS = {"paid": "Paid", "pending": "Pending", "cod": "COD due", "failed": "Failed", "refunded": "Refunded"}
+PAYMENT_LABELS = {"paid": "Paid", "pending": "Pending", "cod": "COD pending", "failed": "Failed", "refunded": "Refunded"}
 
 
 async def shop_today(shop_id):
@@ -15,9 +16,11 @@ async def shop_today(shop_id):
 
 
 async def list_work_table(shop_id, status=None, date=None, search=None, page=1, page_size=20, date_from=None, date_to=None, staff_id=None, customer_id=None, priority=None, scope="overall", sort_by="due", sort_order="asc"):
+    today = await shop_today(shop_id)
+    await ensure_due_amc_tasks(shop_id, today)
     base = {"shop_id": shop_id, "is_archived": {"$ne": True}}
     if scope == "today":
-        base["schedule_date"] = await shop_today(shop_id)
+        base["schedule_date"] = today
     elif date:
         base["schedule_date"] = date
     elif date_from or date_to:

@@ -350,7 +350,7 @@ const ShopPage = () => {
         order_id: start.data.razorpay_order_id,
         amount: start.data.amount,
         currency: start.data.currency,
-        name: 'Matsya',
+        name: 'Aquaworld Nature Gallery',
         description: `Order ${order.order_number || ''}`.trim(),
         handler: async (result) => {
           try {

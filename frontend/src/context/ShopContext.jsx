@@ -44,7 +44,7 @@ export const ShopProvider = ({ children }) => {
   const availableShops = !ready ? [] : mode === 'owner' ? data.owner_shops : mode === 'staff' ? data.staff_shops : connectedShops;
   const preferred = selection[mode] || data?.workspace_shops?.[mode];
   const currentShop = !ready || mode === 'platform' ? null : mode === 'customer' ? data.current_shop :
-    availableShops.find(s => s.id === preferred) || (!superAdmin && availableShops.length === 1 ? availableShops[0] : null);
+    availableShops.find(s => s.id === preferred) || (availableShops.length === 1 ? availableShops[0] : null);
   const currentShopId = currentShop?.id || null;
 
   // Only add context to this application's API. Authentication and authorization remain unchanged.

@@ -36,6 +36,7 @@ import StaffTaskApp from "@/pages/StaffTaskApp";
 import BusinessPage from "@/pages/BusinessPage";
 import OwnerAttendancePage from "@/pages/OwnerAttendancePage";
 import PlatformShopsPage from "@/pages/PlatformShopsPage";
+import AmcImportPage from "@/pages/AmcImportPage";
 import ShopInformationPage from "@/pages/ShopInformationPage";
 import CustomerExportPage from "@/pages/CustomerExportPage";
 import ProductCategoriesPage from "@/pages/ProductCategoriesPage";
@@ -218,6 +219,7 @@ function AppRoutes() {
       {/* Business Hub - Shop Owner Business Management */}
       <Route path="/shop/more" element={<ProtectedRoute requiredRoles={[ROLE_SHOP_ADMIN, ROLE_SUPER_ADMIN]}><OwnerMorePage /></ProtectedRoute>} />
       <Route path="/shop/settings" element={<ProtectedRoute requiredRoles={[ROLE_SHOP_ADMIN, ROLE_SUPER_ADMIN]}><AdminSettingsPage /></ProtectedRoute>} />
+      <Route path="/shop/amc-import" element={<ProtectedRoute requiredRoles={[ROLE_SHOP_ADMIN, ROLE_SUPER_ADMIN]}><AmcImportPage /></ProtectedRoute>} />
       <Route path="/shop/business" element={
         <ProtectedRoute requiredRoles={[ROLE_SHOP_ADMIN, ROLE_SUPER_ADMIN]}>
           <BusinessPage />

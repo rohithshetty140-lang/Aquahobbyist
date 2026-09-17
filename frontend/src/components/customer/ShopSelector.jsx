@@ -80,6 +80,36 @@ const ShopSelector = ({ variant = 'dropdown', showLabel = true, className = '' }
     );
   }
 
+  // Friendly empty state for a brand-new customer with no shop yet
+  if (variant === 'prompt') {
+    return (
+      <>
+        <section className="px-6 py-6" data-testid="connect-shop-prompt">
+          <div className="rounded-2xl border border-sky-100 bg-white p-6 text-center space-y-3">
+            <div className="w-12 h-12 mx-auto rounded-xl bg-sky-50 flex items-center justify-center">
+              <Store className="w-6 h-6 text-sky-600" />
+            </div>
+            <h3 className="font-heading text-lg font-bold text-slate-800">Welcome!</h3>
+            <p className="text-sm text-slate-500">Please connect to a shop to browse products and services.</p>
+            <Button className="w-full h-12" data-testid="open-connect-shop" onClick={() => setShowBrowseDialog(true)}>
+              <Search className="w-4 h-4 mr-2" />Connect Shop
+            </Button>
+          </div>
+        </section>
+        <BrowseShopsDialog
+          open={showBrowseDialog}
+          onOpenChange={setShowBrowseDialog}
+          searchQuery={searchQuery}
+          onSearch={handleSearchShops}
+          searchResults={searchResults}
+          searching={searching}
+          connectedShops={connectedShops}
+          onConnect={handleConnectToShop}
+        />
+      </>
+    );
+  }
+
   // Compact variant for headers
   if (variant === 'compact') {
     return (

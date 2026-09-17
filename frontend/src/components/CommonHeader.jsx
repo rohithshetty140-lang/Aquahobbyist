@@ -98,7 +98,7 @@ const CommonHeader = ({ title, subtitle, showBack = false, variant = 'light' }) 
           </div>
           
           <div className="min-w-0">
-            <h1 className={`font-heading text-base sm:text-lg font-bold break-words ${textClass}`}>{title || 'Matsya'}</h1>
+            <h1 className={`font-heading text-base sm:text-lg font-bold break-words ${textClass}`}>{title || 'Aquaworld Nature Gallery'}</h1>
             {subtitle && <p className={`text-xs ${subtextClass}`}>{subtitle}</p>}
           </div>
         </div>

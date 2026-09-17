@@ -5,6 +5,8 @@ import CommonHeader from '@/components/CommonHeader';
 import { CustomerWorkspace } from '@/components/work/CustomerWorkspace';
 import { WorkTable } from '@/components/work/WorkTable';
 import { ManualAssignment } from '@/components/work/ManualAssignment';
+import { OrderStatusDialog } from '@/components/work/OrderStatusDialog';
+import { StatusHistoryDialog } from '@/components/work/StatusHistoryDialog';
 import { PendingInvitations } from '@/components/staff/PendingInvitations';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -30,6 +32,8 @@ export default function ShopDashboard() {
   const [sort, setSort] = useState({ by: 'due', order: 'asc' });
   const [page, setPage] = useState(1);
   const [assignment, setAssignment] = useState(null);
+  const [orderItem, setOrderItem] = useState(null);
+  const [historyItem, setHistoryItem] = useState(null);
   const [workspace, setWorkspace] = useState(null);
   useEffect(() => { const timer = setTimeout(() => { setQuery(search); setPage(1); }, 300); return () => clearTimeout(timer); }, [search]);
   const load = useCallback(async () => {
@@ -67,10 +71,12 @@ export default function ShopDashboard() {
       </div>
       {error && <p role="alert" className="p-4 text-red-700 bg-red-50 rounded-md" data-testid="work-load-error">{error}</p>}
       <p className="text-sm text-slate-500" data-testid="work-total">{loading ? 'Loading work…' : `${data.total} tasks`}</p>
-      {!error && <WorkTable items={data.items} onAssign={setAssignment} onWorkspace={setWorkspace} sortBy={sort.by} sortOrder={sort.order} onSort={onSort} />}
+      {!error && <WorkTable items={data.items} onAssign={setAssignment} onWorkspace={setWorkspace} onOrder={setOrderItem} onHistory={setHistoryItem} sortBy={sort.by} sortOrder={sort.order} onSort={onSort} />}
       {data.total_pages > 1 && <div className="flex flex-wrap justify-between items-center gap-3"><p className="text-sm" data-testid="work-page-number">Page {page} of {data.total_pages}</p><div className="flex gap-2"><Button variant="outline" data-testid="work-previous" disabled={page === 1} onClick={() => setPage(p => p - 1)}><ChevronLeft size={16} />Previous</Button><Button variant="outline" data-testid="work-next" disabled={page >= data.total_pages} onClick={() => setPage(p => p + 1)}>Next<ChevronRight size={16} /></Button></div></div>}
     </div>
     {assignment && <ManualAssignment item={assignment} onClose={() => setAssignment(null)} onSaved={() => { setAssignment(null); load(); }} />}
+    {orderItem && <OrderStatusDialog order={{ id: orderItem.order_ids[0], order_number: orderItem.order_label?.replace('#', ''), order_status: orderItem.order_status, payment_status: orderItem.payment_status, payment_method: orderItem.payment_method }} shopId={currentShopId} getAuthHeaders={getAuthHeaders} onClose={() => setOrderItem(null)} onSaved={() => { setOrderItem(null); load(); }} />}
     <CustomerWorkspace isOpen={Boolean(workspace)} onClose={() => setWorkspace(null)} workItem={workspace} shopId={currentShopId} getAuthHeaders={getAuthHeaders} />
+    {historyItem && <StatusHistoryDialog item={historyItem} shopId={currentShopId} getAuthHeaders={getAuthHeaders} onClose={() => setHistoryItem(null)} />}
   </main>;
 }

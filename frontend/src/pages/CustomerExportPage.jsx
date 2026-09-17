@@ -17,7 +17,7 @@ export default function CustomerExportPage() {
   useEffect(() => { load(); }, [load]);
   const download = async () => {
     setExporting(true); setError('');
-    try { const r = await axios.get(`${API}/shop-customers/export`, { headers: getAuthHeaders(), params: { search: query }, responseType: 'blob' }); const url = URL.createObjectURL(r.data); const a = document.createElement('a'); a.href = url; a.download = 'matsya-customers.csv'; a.click(); setTimeout(() => URL.revokeObjectURL(url), 1000); }
+    try { const r = await axios.get(`${API}/shop-customers/export`, { headers: getAuthHeaders(), params: { search: query }, responseType: 'blob' }); const url = URL.createObjectURL(r.data); const a = document.createElement('a'); a.href = url; a.download = 'aquaworld-customers.csv'; a.click(); setTimeout(() => URL.revokeObjectURL(url), 1000); }
     catch (e) { setError('Unable to export customers. Please try again.'); } finally { setExporting(false); }
   };
   const date = value => value ? value.slice(0, 10) : '—';

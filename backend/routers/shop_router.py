@@ -88,17 +88,8 @@ async def get_customer_shops(current_user: dict = Depends(get_current_user)):
     connected_shop_ids = user.get("connected_shops", [])
     current_shop_id = user.get("current_shop_id")
     
-    # If no connected shops, return empty with default shop if exists
+    # No connections: no shop context at all, the app shows the connect prompt
     if not connected_shop_ids:
-        # Check if there's a default/first active shop to show
-        default_shop = await db.shops.find_one({"status": "active"}, {"_id": 0})
-        if default_shop:
-            return {
-                "connected_shops": [],
-                "current_shop": default_shop,
-                "current_shop_id": default_shop["id"],
-                "has_connections": False
-            }
         return {
             "connected_shops": [],
             "current_shop": None,
@@ -240,16 +231,7 @@ async def get_current_shop(current_user: dict = Depends(get_current_user)):
         if shop:
             return {"shop": shop}
     
-    # Fallback to first active shop
-    shop = await db.shops.find_one({"status": "active"}, {"_id": 0})
-    if shop:
-        # Auto-set as current
-        await db.users.update_one(
-            {"id": current_user["user_id"]},
-            {"$set": {"current_shop_id": shop["id"]}, "$addToSet": {"connected_shops": shop["id"]}}
-        )
-        return {"shop": shop}
-    
+    # No silent auto-connect: a new customer must choose their shop.
     return {"shop": None}
 
 
@@ -337,27 +319,34 @@ async def create_role_request(request_data: dict, current_user: dict = Depends(g
     if requested_role == ROLE_SHOP_ADMIN:
         # Shop owner request - create shop first
         shop_details = request_data.get("shop_details", {})
-        if not shop_details or not shop_details.get("name"):
-            raise HTTPException(status_code=400, detail="Shop details required for shop_admin request")
-        
+        required = [("name", "Shop name"), ("owner_name", "Owner name"), ("address", "Full address"),
+                    ("city", "City"), ("state", "State"), ("pincode", "Pincode"), ("aadhar_url", "Aadhar card photo")]
+        missing = [label for field, label in required if not str(shop_details.get(field, "")).strip()]
+        if missing:
+            raise HTTPException(status_code=400, detail=f"Please provide: {', '.join(missing)}")
+
         shop_id = str(uuid.uuid4())
         shop = {
             "id": shop_id,
             "name": shop_details.get("name"),
             "address": shop_details.get("address", ""),
-            "city": shop_details.get("city", "Thane"),
+            "city": shop_details.get("city", ""),
+            "state": shop_details.get("state", ""),
             "pincode": shop_details.get("pincode", ""),
+            "email": shop_details.get("email", ""),
             "gst_number": shop_details.get("gst_number", ""),
-            "business_phone": shop_details.get("business_phone", user["phone"]),
+            "aadhar_url": shop_details.get("aadhar_url", ""),
+            "business_phone": user["phone"],
             "description": shop_details.get("description", ""),
+            "timezone": shop_details.get("timezone", "Asia/Kolkata"),
             "owner_id": current_user["user_id"],
-            "owner_name": user["name"],
+            "owner_name": shop_details.get("owner_name") or user["name"],
             "owner_phone": user["phone"],
             "status": "pending",
             "created_at": now
         }
         await db.shops.insert_one(shop)
-        
+
         role_request = {
             "id": request_id,
             "user_id": current_user["user_id"],
@@ -366,6 +355,9 @@ async def create_role_request(request_data: dict, current_user: dict = Depends(g
             "requested_role": ROLE_SHOP_ADMIN,
             "shop_id": shop_id,
             "shop_name": shop["name"],
+            "target_shop_name": shop["name"],
+            "shop_details": {k: v for k, v in shop.items() if k not in ["_id", "id", "owner_id", "status", "created_at"]},
+            "request_message": str(request_data.get("request_message", ""))[:300],
             "status": "pending",
             "created_at": now
         }
@@ -468,7 +460,7 @@ async def review_shop_request(
     if role_request["status"] != "pending":
         raise HTTPException(status_code=400, detail="Request already reviewed")
     
-    action = review_data.get("action")
+    action = review_data.get("action") or {"approved": "approve", "rejected": "reject"}.get(review_data.get("status"))
     if action not in ["approve", "reject"]:
         raise HTTPException(status_code=400, detail="Action must be 'approve' or 'reject'")
     
@@ -537,7 +529,7 @@ async def review_staff_request(
     if not shop:
         raise HTTPException(status_code=403, detail="You don't own this shop")
     
-    action = review_data.get("action")
+    action = review_data.get("action") or {"approved": "approve", "rejected": "reject"}.get(review_data.get("status"))
     if action not in ["approve", "reject"]:
         raise HTTPException(status_code=400, detail="Action must be 'approve' or 'reject'")
     
@@ -547,6 +539,13 @@ async def review_staff_request(
         await db.role_requests.update_one(
             {"id": request_id},
             {"$set": {"status": "approved", "reviewed_at": now, "reviewed_by": current_user["user_id"]}}
+        )
+        await db.shop_staff.update_one(
+            {"shop_id": role_request["target_shop_id"], "staff_id": role_request["user_id"]},
+            {"$set": {"status": "active", "role": "staff", "joined_at": now, "left_at": None, "updated_at": now},
+             "$setOnInsert": {"id": str(uuid.uuid4()), "shop_id": role_request["target_shop_id"], "staff_id": role_request["user_id"],
+                              "created_at": now, "created_by": current_user["user_id"]}},
+            upsert=True
         )
         await db.users.update_one(
             {"id": role_request["user_id"]},

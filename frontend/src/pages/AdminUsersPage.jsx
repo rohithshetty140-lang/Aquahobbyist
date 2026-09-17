@@ -137,7 +137,7 @@ const AdminUsersPage = () => {
             <Button
               variant="ghost"
               size="icon"
-              onClick={() => navigate('/shop')}
+              onClick={() => navigate('/super-admin')}
               data-testid="back-btn"
             >
               <ArrowLeft className="w-5 h-5" />

@@ -54,13 +54,16 @@ const ProfilePage = () => {
   // Shop request form
   const [shopForm, setShopForm] = useState({
     name: '',
+    owner_name: '',
+    email: '',
     address: '',
-    city: 'Thane',
+    city: '',
+    state: 'Maharashtra',
     pincode: '',
     gst_number: '',
-    business_phone: '',
-    description: ''
+    aadhar_url: ''
   });
+  const [isUploading, setIsUploading] = useState(false);
   
   // Staff request form
   const [staffForm, setStaffForm] = useState({
@@ -115,9 +118,27 @@ const ProfilePage = () => {
     return () => clearTimeout(timeoutId);
   }, [shopSearchQuery]);
 
+  const uploadAadhar = async (file) => {
+    if (!file) return;
+    setIsUploading(true);
+    try {
+      const body = new FormData();
+      body.append('file', file);
+      const response = await axios.post(`${API}/upload/image`, body, { headers: { ...getAuthHeaders(), 'Content-Type': 'multipart/form-data' } });
+      setShopForm(previous => ({ ...previous, aadhar_url: response.data.url }));
+      toast.success('Aadhar photo uploaded');
+    } catch (error) {
+      toast.error(error.response?.data?.detail || 'Upload failed. Please try a clear photo under 5 MB.');
+    } finally {
+      setIsUploading(false);
+    }
+  };
+
   const handleShopRequest = async () => {
-    if (!shopForm.name || !shopForm.address || !shopForm.business_phone) {
-      toast.error('Please fill in all required fields');
+    const missing = [['name', 'Shop name'], ['owner_name', 'Owner name'], ['address', 'Full address'], ['city', 'City'], ['state', 'State'], ['pincode', 'Pincode'], ['aadhar_url', 'Aadhar card photo']]
+      .filter(([field]) => !String(shopForm[field] || '').trim()).map(([, label]) => label);
+    if (missing.length) {
+      toast.error(`Please provide: ${missing.join(', ')}`);
       return;
     }
     
@@ -125,13 +146,13 @@ const ProfilePage = () => {
     try {
       await axios.post(`${API}/role-requests`, {
         requested_role: 'shop_admin',
-        shop_details: shopForm,
+        shop_details: { ...shopForm, business_phone: user?.phone },
         request_message: `Requesting to register shop: ${shopForm.name}`
       }, { headers: getAuthHeaders() });
       
       toast.success('Shop registration request submitted!');
       setShowShopRequestDialog(false);
-      setShopForm({ name: '', address: '', city: 'Thane', pincode: '', gst_number: '', business_phone: '', description: '' });
+      setShopForm({ name: '', owner_name: '', email: '', address: '', city: '', state: 'Maharashtra', pincode: '', gst_number: '', aadhar_url: '' });
       fetchMyRequests();
     } catch (error) {
       toast.error(error.response?.data?.detail || 'Failed to submit request');
@@ -383,61 +404,79 @@ const ProfilePage = () => {
                 data-testid="shop-name-input"
               />
             </div>
-            
+
             <div>
-              <label className="text-sm font-medium text-slate-700">Business Address *</label>
+              <label className="text-sm font-medium text-slate-700">Owner Name *</label>
+              <Input
+                placeholder="Owner's full name"
+                value={shopForm.owner_name}
+                onChange={(e) => setShopForm({...shopForm, owner_name: e.target.value})}
+                data-testid="shop-owner-name-input"
+              />
+            </div>
+
+            <div>
+              <label className="text-sm font-medium text-slate-700">Mobile Number</label>
+              <Input value={user?.phone || ''} readOnly disabled data-testid="shop-phone-input" />
+              <p className="text-xs text-slate-400 mt-1">Your registered number is used for the shop.</p>
+            </div>
+
+            <div>
+              <label className="text-sm font-medium text-slate-700">Email</label>
+              <Input
+                type="email"
+                placeholder="shop@example.com"
+                value={shopForm.email}
+                onChange={(e) => setShopForm({...shopForm, email: e.target.value})}
+                data-testid="shop-email-input"
+              />
+            </div>
+
+            <div>
+              <label className="text-sm font-medium text-slate-700">Full Address *</label>
               <Textarea
-                placeholder="Full business address"
+                placeholder="Shop / building, street, area"
                 value={shopForm.address}
                 onChange={(e) => setShopForm({...shopForm, address: e.target.value})}
                 data-testid="shop-address-input"
               />
             </div>
-            
-            <div className="grid grid-cols-2 gap-3">
+
+            <div className="grid grid-cols-3 gap-3">
               <div>
-                <label className="text-sm font-medium text-slate-700">City</label>
-                <Input
-                  placeholder="City"
-                  value={shopForm.city}
-                  onChange={(e) => setShopForm({...shopForm, city: e.target.value})}
-                />
+                <label className="text-sm font-medium text-slate-700">City *</label>
+                <Input placeholder="City" value={shopForm.city} data-testid="shop-city-input" onChange={(e) => setShopForm({...shopForm, city: e.target.value})} />
               </div>
               <div>
-                <label className="text-sm font-medium text-slate-700">Pincode</label>
-                <Input
-                  placeholder="Pincode"
-                  value={shopForm.pincode}
-                  onChange={(e) => setShopForm({...shopForm, pincode: e.target.value})}
-                />
+                <label className="text-sm font-medium text-slate-700">State *</label>
+                <Input placeholder="State" value={shopForm.state} data-testid="shop-state-input" onChange={(e) => setShopForm({...shopForm, state: e.target.value})} />
+              </div>
+              <div>
+                <label className="text-sm font-medium text-slate-700">Pincode *</label>
+                <Input placeholder="Pincode" inputMode="numeric" maxLength={6} value={shopForm.pincode} data-testid="shop-pincode-input" onChange={(e) => setShopForm({...shopForm, pincode: e.target.value.replace(/\D/g, '').slice(0, 6)})} />
               </div>
             </div>
-            
+
             <div>
-              <label className="text-sm font-medium text-slate-700">Business Phone *</label>
-              <Input
-                placeholder="10-digit phone number"
-                value={shopForm.business_phone}
-                onChange={(e) => setShopForm({...shopForm, business_phone: e.target.value})}
-                data-testid="shop-phone-input"
+              <label className="text-sm font-medium text-slate-700">Aadhar Card Photo *</label>
+              <input
+                type="file"
+                accept="image/*"
+                data-testid="shop-aadhar-input"
+                onChange={(e) => uploadAadhar(e.target.files?.[0])}
+                className="mt-1 block w-full text-sm"
               />
+              {isUploading && <p className="text-xs text-slate-500 mt-1">Uploading…</p>}
+              {shopForm.aadhar_url && <p className="text-xs text-emerald-700 mt-1" data-testid="aadhar-uploaded">Aadhar photo uploaded</p>}
             </div>
-            
+
             <div>
               <label className="text-sm font-medium text-slate-700">GST Number (Optional)</label>
               <Input
                 placeholder="GST number if available"
                 value={shopForm.gst_number}
+                data-testid="shop-gst-input"
                 onChange={(e) => setShopForm({...shopForm, gst_number: e.target.value})}
-              />
-            </div>
-            
-            <div>
-              <label className="text-sm font-medium text-slate-700">Business Description</label>
-              <Textarea
-                placeholder="Brief description of your business"
-                value={shopForm.description}
-                onChange={(e) => setShopForm({...shopForm, description: e.target.value})}
               />
             </div>
           </div>

@@ -125,7 +125,7 @@ const ShopRequestsPage = () => {
             <Button
               variant="ghost"
               size="icon"
-              onClick={() => navigate('/shop')}
+              onClick={() => navigate('/super-admin')}
               data-testid="back-btn"
             >
               <ArrowLeft className="w-5 h-5" />
@@ -169,7 +169,7 @@ const ShopRequestsPage = () => {
                     
                     <div className="flex-1 min-w-0">
                       <div className="flex items-center gap-2 mb-1">
-                        <h3 className="font-bold text-slate-900">{request.target_shop_name}</h3>
+                        <h3 className="font-bold text-slate-900">{request.target_shop_name || request.shop_name}</h3>
                         {getStatusBadge(request.status)}
                       </div>
                       
@@ -253,7 +253,7 @@ const ShopRequestsPage = () => {
                     <div className="flex-1">
                       <div className="flex items-center gap-2 mb-1">
                         <Store className="w-4 h-4 text-slate-400" />
-                        <h3 className="font-semibold text-slate-700">{request.target_shop_name}</h3>
+                        <h3 className="font-semibold text-slate-700">{request.target_shop_name || request.shop_name}</h3>
                         {getStatusBadge(request.status)}
                       </div>
                       <p className="text-sm text-slate-500">{request.user_name} • {request.user_phone}</p>
@@ -299,7 +299,15 @@ const ShopRequestsPage = () => {
                 </div>
                 <div>
                   <label className="text-xs text-slate-500">Business Phone</label>
-                  <p className="font-medium text-slate-900">{selectedRequest.shop_details.business_phone}</p>
+                  <p className="font-medium text-slate-900">{selectedRequest.shop_details.business_phone || selectedRequest.user_phone}</p>
+                </div>
+                <div>
+                  <label className="text-xs text-slate-500">Owner Name</label>
+                  <p className="font-medium text-slate-900">{selectedRequest.shop_details.owner_name || selectedRequest.user_name}</p>
+                </div>
+                <div>
+                  <label className="text-xs text-slate-500">Email</label>
+                  <p className="font-medium text-slate-900 break-all">{selectedRequest.shop_details.email || '—'}</p>
                 </div>
               </div>
               
@@ -308,8 +316,31 @@ const ShopRequestsPage = () => {
                 <p className="font-medium text-slate-900">
                   {selectedRequest.shop_details.address}
                   {selectedRequest.shop_details.city && `, ${selectedRequest.shop_details.city}`}
+                  {selectedRequest.shop_details.state && `, ${selectedRequest.shop_details.state}`}
                   {selectedRequest.shop_details.pincode && ` - ${selectedRequest.shop_details.pincode}`}
                 </p>
+              </div>
+
+              <div>
+                <label className="text-xs text-slate-500">Aadhar Card</label>
+                {selectedRequest.shop_details.aadhar_url ? (
+                  <a
+                    href={`${process.env.REACT_APP_BACKEND_URL}${selectedRequest.shop_details.aadhar_url}`}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="block mt-1"
+                    data-testid="aadhar-view-link"
+                  >
+                    <img
+                      src={`${process.env.REACT_APP_BACKEND_URL}${selectedRequest.shop_details.aadhar_url}`}
+                      alt="Aadhar card submitted by the applicant"
+                      className="w-full max-h-48 object-contain rounded-lg border border-slate-200 bg-slate-50"
+                    />
+                    <span className="text-xs text-purple-600">Open full size</span>
+                  </a>
+                ) : (
+                  <p className="text-sm text-amber-700">Not submitted</p>
+                )}
               </div>
               
               {selectedRequest.shop_details.gst_number && (

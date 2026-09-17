@@ -11,7 +11,9 @@ TENANT SECURITY APPLIED:
 - Same tank can have AMC with different shops
 - Cross-shop AMC access blocked
 """
-from fastapi import APIRouter, HTTPException, Depends, Request, Header
+from fastapi import APIRouter, HTTPException, Depends, Request, Header, UploadFile, File
+from fastapi.responses import Response
+import re
 from database import db
 from auth import get_current_user, get_admin_user
 from shop_context import (
@@ -20,6 +22,7 @@ from shop_context import (
 )
 from websocket_manager import broadcast_booking_update
 from services.helpers import lock_slot, release_slot, check_slot_available, format_service_address, get_dynamic_price_range
+from services.transaction_tasks import reset_task_for_reschedule
 from datetime import datetime, timezone, timedelta
 from typing import Optional
 import uuid
@@ -166,6 +169,81 @@ async def create_amc_plan(
     
     return amc_plan
 
+
+@router.get("/admin/amc/import/template")
+async def amc_import_template(shop_context: dict = Depends(get_admin_shop_context)):
+    """CSV template for bulk AMC import."""
+    header = "customer_phone,customer_name,plan_name,service_type,tank_size,start_date,total_visits,visit_interval_days,notes\n"
+    sample = "9876543210,Ravi Kumar,Standard AMC,maintenance,medium,2026-07-01,12,30,Ground floor tank\n"
+    return Response(content=header + sample, media_type="text/csv",
+                    headers={"Content-Disposition": 'attachment; filename="amc-import-template.csv"', "Cache-Control": "no-store"})
+
+
+@router.post("/admin/amc/import")
+async def import_amc_plans(file: UploadFile = File(...), shop_context: dict = Depends(get_admin_shop_context)):
+    """Bulk import AMC contracts from an Excel (.xlsx) or CSV file."""
+    content = await file.read(3 * 1024 * 1024 + 1)
+    if len(content) > 3 * 1024 * 1024:
+        raise HTTPException(413, detail="File must be no larger than 3 MB")
+    name = (file.filename or "").lower()
+    rows = []
+    if name.endswith(".xlsx"):
+        from openpyxl import load_workbook
+        from io import BytesIO
+        try:
+            sheet = load_workbook(BytesIO(content), read_only=True, data_only=True).active
+        except Exception:
+            raise HTTPException(400, detail="This file could not be read as an Excel workbook")
+        values = [[cell for cell in row] for row in sheet.iter_rows(values_only=True)]
+        if not values:
+            raise HTTPException(400, detail="The sheet is empty")
+        headers = [str(h or "").strip().lower() for h in values[0]]
+        rows = [dict(zip(headers, row)) for row in values[1:]]
+    elif name.endswith(".csv"):
+        import csv
+        from io import StringIO
+        try:
+            text = content.decode("utf-8-sig")
+        except UnicodeDecodeError:
+            raise HTTPException(400, detail="Save the CSV as UTF-8 and try again")
+        rows = [{(k or "").strip().lower(): v for k, v in row.items()} for row in csv.DictReader(StringIO(text))]
+    else:
+        raise HTTPException(400, detail="Upload a .xlsx or .csv file")
+    if len(rows) > 500:
+        raise HTTPException(413, detail="Import up to 500 AMC contracts at a time")
+
+    created, errors = [], []
+    for index, row in enumerate(rows, start=2):
+        phone = re.sub(r"\D", "", str(row.get("customer_phone") or ""))[-10:]
+        start = str(row.get("start_date") or "").strip()[:10]
+        if isinstance(row.get("start_date"), datetime):
+            start = row["start_date"].date().isoformat()
+        if len(phone) != 10:
+            errors.append(f"Row {index}: 10-digit customer_phone required")
+            continue
+        try:
+            datetime.strptime(start, "%Y-%m-%d")
+        except ValueError:
+            errors.append(f"Row {index}: start_date must be YYYY-MM-DD")
+            continue
+        try:
+            plan = await create_amc_plan({
+                "customer_phone": phone,
+                "plan_name": str(row.get("plan_name") or "Standard AMC")[:100],
+                "service_type": str(row.get("service_type") or "maintenance")[:50],
+                "tank_size": str(row.get("tank_size") or "medium")[:50],
+                "start_date": start,
+                "total_visits": int(row.get("total_visits") or 12),
+                "visit_interval_days": int(row.get("visit_interval_days") or 30),
+                "notes": str(row.get("notes") or "")[:300],
+            }, None, shop_context)
+            created.append({"customer_phone": phone, "amc_id": plan["id"], "visits": plan["scheduled_visits"]})
+        except (HTTPException, ValueError, TypeError) as e:
+            errors.append(f"Row {index}: {getattr(e, 'detail', str(e))}")
+    return {"imported": len(created), "failed": len(errors), "created": created, "errors": errors[:50]}
+
+
+# ============== ADMIN AMC READS ==============
 
 @router.get("/admin/amc")
 async def get_all_amc_plans(
@@ -476,6 +554,11 @@ async def reschedule_amc_visit(
     new_date = reschedule_data.get("new_date")
     new_time = reschedule_data.get("new_time")
     shop_id = booking.get("shop_id")
+    if not new_date or not new_time:
+        raise HTTPException(status_code=422, detail="Choose a new date and time slot")
+
+    if await reset_task_for_reschedule(booking, current_user["user_id"], new_date, new_time) == "in_progress":
+        raise HTTPException(status_code=409, detail="Our team has already started this visit. Please call the shop instead.")
     
     # Shop-scoped slot locking
     old_date, old_time = booking["date"], booking["time_slot"]

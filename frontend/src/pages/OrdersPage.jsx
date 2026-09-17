@@ -41,7 +41,8 @@ const OrdersPage = () => {
     const configs = {
       pending: { label: 'Processing', icon: Clock, color: 'text-amber-600', bg: 'bg-amber-100', dot: 'bg-amber-500' },
       confirmed: { label: 'Confirmed', icon: Check, color: 'text-emerald-600', bg: 'bg-emerald-100', dot: 'bg-emerald-500' },
-      shipped: { label: 'Shipped', icon: Truck, color: 'text-sky-600', bg: 'bg-sky-100', dot: 'bg-sky-500' },
+      shipped: { label: 'Packed', icon: Truck, color: 'text-sky-600', bg: 'bg-sky-100', dot: 'bg-sky-500' },
+      packed: { label: 'Packed', icon: Truck, color: 'text-sky-600', bg: 'bg-sky-100', dot: 'bg-sky-500' },
       out_for_delivery: { label: 'Out for Delivery', icon: Truck, color: 'text-purple-600', bg: 'bg-purple-100', dot: 'bg-purple-500' },
       delivered: { label: 'Delivered', icon: Check, color: 'text-slate-600', bg: 'bg-slate-100', dot: 'bg-slate-400' },
       cancelled: { label: 'Cancelled', icon: Box, color: 'text-red-600', bg: 'bg-red-100', dot: 'bg-red-500' },
@@ -54,14 +55,15 @@ const OrdersPage = () => {
   const getTrackingSteps = (status) => {
     const steps = [
       { id: 'confirmed', label: 'Confirmed' },
-      { id: 'processing', label: 'Processing' },
-      { id: 'shipped', label: 'Shipped' },
+      { id: 'packed', label: 'Packed' },
+      { id: 'out_for_delivery', label: 'On the way' },
       { id: 'delivered', label: 'Delivered' },
     ];
     const statusIndex = {
       pending: 0,
       confirmed: 0,
-      shipped: 2,
+      packed: 1,
+      shipped: 1,
       out_for_delivery: 2,
       delivered: 3,
     };
@@ -70,7 +72,7 @@ const OrdersPage = () => {
 
   const filteredOrders = orders.filter(order => {
     if (activeFilter === 'all') return true;
-    if (activeFilter === 'active') return ['pending', 'confirmed', 'shipped', 'out_for_delivery'].includes(order.status);
+    if (activeFilter === 'active') return ['pending', 'confirmed', 'packed', 'shipped', 'out_for_delivery'].includes(order.status);
     if (activeFilter === 'delivered') return order.status === 'delivered';
     if (activeFilter === 'cancelled') return ['cancelled', 'returned', 'refunded'].includes(order.status);
     return true;

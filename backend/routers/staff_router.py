@@ -177,7 +177,7 @@ async def add_staff_to_shop(
     """
     Add an existing user as staff to the shop.
     
-    OWNER ONLY - Assigns existing Matsya user as staff.
+    OWNER ONLY - Assigns existing Aquaworld user as staff.
     Does NOT create a new user or modify global user identity.
     
     Body:
@@ -205,7 +205,7 @@ async def add_staff_to_shop(
     if not user:
         raise HTTPException(
             status_code=404, 
-            detail="User not found. User must be registered in Matsya first."
+            detail="User not found. User must be registered in the app first."
         )
     
     staff_id = user["id"]

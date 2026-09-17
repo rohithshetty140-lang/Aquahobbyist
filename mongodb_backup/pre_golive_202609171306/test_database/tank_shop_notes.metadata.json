@@ -1,0 +1,1 @@
+{"indexes":[{"v":{"$numberInt":"2"},"key":{"_id":{"$numberInt":"1"}},"name":"_id_"},{"v":{"$numberInt":"2"},"key":{"tank_id":{"$numberInt":"1"},"shop_id":{"$numberInt":"1"}},"name":"tank_id_1_shop_id_1","unique":true}],"uuid":"a3bc8a46d4e84714b7ce576c84284000","collectionName":"tank_shop_notes","type":"collection"}

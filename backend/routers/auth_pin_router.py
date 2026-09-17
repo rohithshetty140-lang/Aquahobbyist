@@ -3,6 +3,7 @@ import hashlib
 import unicodedata
 import uuid
 from datetime import datetime, timezone, timedelta
+from typing import Literal
 import bcrypt
 import jwt
 from fastapi import APIRouter, HTTPException, Depends, Request
@@ -16,19 +17,20 @@ router = APIRouter(prefix="/api/auth", tags=["PIN Authentication"])
 MAX_PIN_ATTEMPTS = 4
 LOCKOUT_DURATION_MINUTES = 15
 PIN_LENGTH = 4
+QUESTIONS = {"colour": "What is your favourite colour?", "mother": "What is your mother's name?"}
 
 
 class Mobile(BaseModel):
     phone: str = Field(pattern=r"^[0-9]{10}$")
 
 
-class RecoveryAnswers(BaseModel):
+class RecoveryAnswer(BaseModel):
     model_config = ConfigDict(str_strip_whitespace=True)
-    favourite_colour: str = Field(min_length=2, max_length=100)
-    mother_name: str = Field(min_length=2, max_length=150)
+    recovery_question: Literal["colour", "mother"]
+    recovery_answer: str = Field(min_length=2, max_length=150)
 
 
-class RegisterRequest(Mobile, RecoveryAnswers):
+class RegisterRequest(Mobile, RecoveryAnswer):
     name: str = Field(min_length=2, max_length=100)
     pin: str = Field(pattern=r"^[0-9]{4}$")
     city: str = Field(default="", max_length=100)
@@ -38,13 +40,17 @@ class PinLoginRequest(Mobile):
     pin: str = Field(pattern=r"^[0-9]{4}$")
 
 
-class ResetPinRequest(Mobile, RecoveryAnswers):
+class ResetPinRequest(Mobile, RecoveryAnswer):
     new_pin: str = Field(pattern=r"^[0-9]{4}$")
 
 
-class SetupRequest(RecoveryAnswers):
+class SetupRequest(RecoveryAnswer):
     name: str = Field(min_length=2, max_length=100)
     current_pin: str = Field(pattern=r"^[0-9]{4}$")
+
+
+class AdminPinReset(Mobile):
+    new_pin: str = Field(pattern=r"^[0-9]{4}$")
 
 
 def hash_pin(pin: str) -> str:
@@ -122,7 +128,7 @@ async def register(data: RegisterRequest, request: Request):
     if await db.users.find_one({"phone": data.phone}, {"_id": 0, "id": 1}):
         raise HTTPException(409, detail="This number is already registered. Sign in with your PIN.")
     user = {"id": str(uuid.uuid4()), "phone": data.phone, "name": data.name, "city": data.city, "roles": ["customer"], "is_admin": False,
-        "pin_hash": hash_pin(data.pin), "recovery_hashes": {"colour": hash_pin(answer_digest(data.favourite_colour)), "mother": hash_pin(answer_digest(data.mother_name))},
+        "pin_hash": hash_pin(data.pin), "recovery_question": data.recovery_question, "recovery_hashes": {data.recovery_question: hash_pin(answer_digest(data.recovery_answer))},
         "pin_attempts": 0, "recovery_attempts": 0, "pin_locked_until": None, "recovery_locked_until": None, "token_version": 0,
         "created_at": datetime.now(timezone.utc).isoformat()}
     try:
@@ -151,8 +157,8 @@ async def setup_recovery(data: SetupRequest, current_user: dict = Depends(get_cu
     count = await reserve_attempt(user)
     if not verify_pin(data.current_pin, user.get("pin_hash")):
         raise HTTPException(423 if count == 4 else 401, detail="Current PIN is incorrect")
-    hashes = {"colour": hash_pin(answer_digest(data.favourite_colour)), "mother": hash_pin(answer_digest(data.mother_name))}
-    updated = await db.users.find_one_and_update({"id": user["id"]}, {"$set": {"name": data.name, "recovery_hashes": hashes, "recovery_attempts": 0, "recovery_locked_until": None, "pin_attempts": 0, "pin_locked_until": None, "updated_at": datetime.now(timezone.utc).isoformat()}}, projection={"_id": 0}, return_document=True)
+    hashes = {data.recovery_question: hash_pin(answer_digest(data.recovery_answer))}
+    updated = await db.users.find_one_and_update({"id": user["id"]}, {"$set": {"name": data.name, "recovery_question": data.recovery_question, "recovery_hashes": hashes, "recovery_attempts": 0, "recovery_locked_until": None, "pin_attempts": 0, "pin_locked_until": None, "updated_at": datetime.now(timezone.utc).isoformat()}}, projection={"_id": 0}, return_document=True)
     return session(updated)
 
 
@@ -163,10 +169,9 @@ async def reset_pin(data: ResetPinRequest, request: Request):
     if not user or not user.get("recovery_hashes"):
         raise HTTPException(400, detail="Recovery is unavailable or the details do not match. Existing accounts must first set recovery answers while signed in.")
     count = await reserve_attempt(user, "recovery")
-    colour = verify_pin(answer_digest(data.favourite_colour), user["recovery_hashes"].get("colour"))
-    mother = verify_pin(answer_digest(data.mother_name), user["recovery_hashes"].get("mother"))
-    if not (colour and mother):
-        raise HTTPException(423 if count == 4 else 400, detail="Recovery answers do not match." if count < 4 else "Too many recovery attempts. Please wait 15 minutes.")
+    stored = user["recovery_hashes"].get(data.recovery_question)
+    if not (stored and verify_pin(answer_digest(data.recovery_answer), stored)):
+        raise HTTPException(423 if count == 4 else 400, detail="The answer does not match your saved question." if count < 4 else "Too many recovery attempts. Please wait 15 minutes.")
     await db.users.update_one({"id": user["id"]}, {"$set": {"pin_hash": hash_pin(data.new_pin), "pin_attempts": 0, "pin_locked_until": None, "recovery_attempts": 0, "recovery_locked_until": None, "updated_at": datetime.now(timezone.utc).isoformat()}, "$inc": {"token_version": 1}})
     return {"success": True, "message": "PIN reset. Sign in with your new PIN."}
 
@@ -176,5 +181,24 @@ async def check_phone(phone: str, request: Request):
     await throttle(request, "check")
     if not phone.isdigit() or len(phone) != 10:
         raise HTTPException(422, detail="Enter a 10-digit mobile number")
-    user = await db.users.find_one({"phone": phone}, {"_id": 0, "id": 1, "pin_hash": 1})
-    return {"registered": bool(user), "has_pin": bool(user and user.get("pin_hash"))}
+    user = await db.users.find_one({"phone": phone}, {"_id": 0, "id": 1, "pin_hash": 1, "recovery_question": 1, "recovery_hashes": 1})
+    question = (user or {}).get("recovery_question") or next(iter((user or {}).get("recovery_hashes") or {}), None)
+    return {"registered": bool(user), "has_pin": bool(user and user.get("pin_hash")),
+        "recovery_question": question, "recovery_question_text": QUESTIONS.get(question), "questions": QUESTIONS}
+
+
+@router.post("/admin/reset-pin")
+async def admin_reset_pin(data: AdminPinReset, current_user: dict = Depends(get_current_user)):
+    """Super Admin PIN reset for a member who lost their recovery answer."""
+    actor = await db.users.find_one({"id": current_user["user_id"]}, {"_id": 0, "roles": 1, "phone": 1})
+    if "super_admin" not in (actor or {}).get("roles", []):
+        raise HTTPException(403, detail="Only a Super Admin can reset another member's PIN")
+    user = await db.users.find_one({"phone": data.phone}, {"_id": 0, "id": 1, "name": 1})
+    if not user:
+        raise HTTPException(404, detail="No account with this mobile number")
+    now = datetime.now(timezone.utc).isoformat()
+    await db.users.update_one({"id": user["id"]}, {"$set": {"pin_hash": hash_pin(data.new_pin), "pin_attempts": 0, "pin_locked_until": None,
+        "recovery_attempts": 0, "recovery_locked_until": None, "updated_at": now}, "$inc": {"token_version": 1}})
+    await db.audit_logs.insert_one({"id": str(uuid.uuid4()), "action": "super_admin_pin_reset", "target_user_id": user["id"],
+        "actor_id": current_user["user_id"], "timestamp": now})
+    return {"success": True, "message": f"PIN reset for {user.get('name') or data.phone}. Share the new PIN privately."}

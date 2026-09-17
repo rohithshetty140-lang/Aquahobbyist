@@ -20,7 +20,7 @@ const CustomerHome = () => {
   const navigate = useNavigate();
 
   // Use current shop from context (multi-shop support)
-  const shopName = currentShop?.name || 'Matsya';
+  const shopName = currentShop?.name || 'Aquaworld Nature Gallery';
   const shopLocation = currentShop?.city || currentShop?.address || '';
 
   const handleLogout = () => {
@@ -92,19 +92,17 @@ const CustomerHome = () => {
 
       {/* Shop Gallery Carousel */}
       <div className="px-5 pt-4"><PendingInvitations /></div>
-      <ShopGalleryCarousel />
-
-      {/* My Activities */}
-      <MyActivities />
-
-      {/* Recent Orders */}
-      <RecentOrders />
-
-      {/* Connect With Your Shop */}
-      <ConnectWithShop />
-
-      {/* AI Assistant Section */}
-      <AIAssistantPill />
+      {!currentShop && !shopLoading ? (
+        <ShopSelector variant="prompt" />
+      ) : (
+        <>
+          <ShopGalleryCarousel />
+          <MyActivities />
+          <RecentOrders />
+          <ConnectWithShop />
+          <AIAssistantPill />
+        </>
+      )}
 
       {/* Bottom Navigation */}
       <BottomNav />

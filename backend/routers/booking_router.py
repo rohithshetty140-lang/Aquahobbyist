@@ -24,6 +24,7 @@ from services.helpers import (
     get_dynamic_price_range, format_service_address, get_app_config
 )
 from routers.shop_config_router import get_shop_reschedule_settings
+from services.transaction_tasks import reset_task_for_reschedule
 from models.schemas import (
     BookingCreate, BookingCreateWithExtras, BookingResponse,
     BookingStatusUpdate, FinalPriceUpdate, UserRescheduleRequest
@@ -225,6 +226,9 @@ async def user_reschedule_booking(
     can_reschedule, msg = await check_reschedule_restriction(booking["date"], booking["time_slot"], booking.get("shop_id"))
     if not can_reschedule:
         raise HTTPException(status_code=400, detail=msg)
+
+    if await reset_task_for_reschedule(booking, user_id, reschedule.new_date, reschedule.new_time) == "in_progress":
+        raise HTTPException(status_code=409, detail="Our team has already started this visit. Please call the shop instead.")
 
     shop_id = booking.get("shop_id")
     old_date, old_time = booking["date"], booking["time_slot"]

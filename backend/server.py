@@ -1,5 +1,5 @@
 """
-Matsya - Backend API Server (V2 Modular Architecture)
+Aquaworld Nature Gallery - Backend API Server (V2 Modular Architecture)
 
 This is the main FastAPI application that combines all modular routers.
 All route logic has been extracted into separate router modules for maintainability.
@@ -57,7 +57,7 @@ logger = logging.getLogger(__name__)
 
 # Create the main app
 app = FastAPI(
-    title="Matsya API",
+    title="Aquaworld Nature Gallery API",
     description="Backend API for aquarium service business",
     version="2.0.0"
 )

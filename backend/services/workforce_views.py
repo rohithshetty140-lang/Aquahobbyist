@@ -74,5 +74,8 @@ async def hydrate_task(item):
     if not item["address"]:
         customer = await db.users.find_one({"id": cid}, {"_id": 0, "address_line1": 1, "address_line2": 1, "city": 1, "pincode": 1})
         item["address"] = ", ".join(str(v) for v in (customer or {}).values() if v)
-    item["service_label"] = (booking or {}).get("snapshot_service_name") or ("Delivery" if item.get("order_ids") else "Task")
+    item["service_label"] = (booking or {}).get("snapshot_service_name") or ("Product order" if item.get("order_ids") else "Task")
+    order = await db.product_orders.find_one({"id": {"$in": item.get("order_ids", [])}, "shop_id": sid}, {"_id": 0, "id": 1, "order_number": 1, "order_status": 1, "status": 1, "payment_status": 1, "payment_method": 1, "total": 1})
+    if order:
+        item["order"] = {**order, "order_status": order.get("order_status") or order.get("status")}
     return item

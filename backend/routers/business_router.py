@@ -88,4 +88,4 @@ async def export_customers(search: str = "", context: dict = Depends(get_admin_s
         async for row in customer_records(context["shop_id"], search[:100]):
             writer.writerow([cell(row.get(c, "")) for c in columns]); yield buffer.getvalue(); buffer.seek(0); buffer.truncate(0)
     await db.audit_logs.insert_one({"action": "customer_export", "shop_id": context["shop_id"], "user_id": context["user_id"], "timestamp": datetime.now(timezone.utc).isoformat()})
-    return StreamingResponse(rows(), media_type="text/csv; charset=utf-8", headers={"Content-Disposition": 'attachment; filename="matsya-customers.csv"', "Cache-Control": "no-store"})
+    return StreamingResponse(rows(), media_type="text/csv; charset=utf-8", headers={"Content-Disposition": 'attachment; filename="aquaworld-customers.csv"', "Cache-Control": "no-store"})

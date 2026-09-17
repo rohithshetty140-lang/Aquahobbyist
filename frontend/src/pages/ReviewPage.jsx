@@ -157,7 +157,7 @@ const ReviewPage = () => {
               <Textarea
                 id="feedback"
                 data-testid="review-feedback-input"
-                placeholder="Tell us about your experience with Matsya..."
+                placeholder="Tell us about your experience with Aquaworld Nature Gallery..."
                 value={feedback}
                 onChange={(e) => setFeedback(e.target.value)}
                 className="bg-slate-50 border-slate-200 focus:ring-2 focus:ring-sky-100 focus:border-sky-400 rounded-xl min-h-[120px]"
