@@ -210,10 +210,11 @@ function AppRoutes() {
         </ProtectedRoute>
       } />
       
-      {/* Legacy Admin Routes (for backward compatibility) */}
+      {/* Legacy Admin Dashboard - REDIRECT to /shop */}
+      {/* AdminDashboard.jsx is decommissioned - Shop Owners use ShopDashboard */}
       <Route path="/admin" element={
         <ProtectedRoute adminOnly>
-          <AdminDashboard />
+          <Navigate to="/shop" replace />
         </ProtectedRoute>
       } />
       <Route path="/admin/pricing" element={

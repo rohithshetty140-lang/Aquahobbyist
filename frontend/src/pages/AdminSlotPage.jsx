@@ -232,7 +232,7 @@ const AdminSlotPage = () => {
             variant="ghost"
             size="icon"
             data-testid="back-btn"
-            onClick={() => navigate('/admin')}
+            onClick={() => navigate('/shop')}
             className="text-slate-600"
           >
             <ArrowLeft className="w-5 h-5" />

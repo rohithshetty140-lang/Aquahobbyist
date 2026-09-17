@@ -106,7 +106,7 @@ const AdminGalleryPage = () => {
     <div className="min-h-screen bg-slate-50">
       <header className="sticky top-0 bg-white/90 backdrop-blur-lg border-b border-slate-100 z-20">
         <div className="max-w-4xl mx-auto px-4 py-3 flex items-center gap-3">
-          <Button variant="ghost" size="icon" data-testid="back-btn" onClick={() => navigate('/admin')}>
+          <Button variant="ghost" size="icon" data-testid="back-btn" onClick={() => navigate('/shop')}>
             <ArrowLeft className="w-5 h-5" />
           </Button>
           <div className="flex items-center gap-2 flex-1">

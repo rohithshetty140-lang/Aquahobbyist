@@ -69,7 +69,7 @@ const SuperAdminDashboard = () => {
   };
 
   const navItems = [
-    { id: 'dashboard', title: 'Analytics Dashboard', icon: BarChart3, path: '/admin', color: 'bg-sky-600', desc: 'View detailed analytics' },
+    { id: 'dashboard', title: 'Analytics Dashboard', icon: BarChart3, path: '/super-admin', color: 'bg-sky-600', desc: 'View detailed analytics' },
     { id: 'shops', title: 'Manage Shops', icon: Store, path: '/admin/shops', color: 'bg-emerald-600', desc: 'View all registered shops' },
     { id: 'shop-requests', title: 'Shop Requests', icon: UserPlus, path: '/admin/shop-requests', color: 'bg-amber-600', desc: `${stats.pendingShopRequests} pending`, highlight: stats.pendingShopRequests > 0 },
     { id: 'users', title: 'Global Users', icon: Users, path: '/admin/users', color: 'bg-purple-600', desc: 'Manage all platform users' },

@@ -1,12 +1,50 @@
 # Matsya - PRD
 
-## Current Status: SHOP CONFIG PHASE 1 COMPLETE
+## Current Status: ADMIN DASHBOARD DECOMMISSION + SLOTS FIX COMPLETE
 **Date:** September 2026  
 **App Name:** Matsya (formerly Aquaworld Nature Gallery)
 
 ---
 
 ## Completed Implementation
+
+### ADMIN DASHBOARD DECOMMISSION + SLOTS FIX (September 2026) ✅
+
+#### Summary
+- Decommissioned legacy `/admin` dashboard route (now redirects to `/shop`)
+- Fixed slots to use shop context in customer booking flow
+- Shop-specific slots now take priority over global fallback
+
+#### Route Changes
+| Route | Before | After |
+|-------|--------|-------|
+| `/admin` | `AdminDashboard.jsx` | `Navigate to="/shop"` (redirect) |
+| `/admin/*` | Functional pages | **UNCHANGED** - still accessible |
+| `/shop` | `ShopDashboard.jsx` | **UNCHANGED** - primary owner landing |
+
+#### Back Button Updates (10 pages)
+All admin page back buttons now navigate to `/shop` instead of `/admin`:
+- AdminUsersPage, AdminSettingsPage, AdminGalleryPage
+- BusinessConfigPage, AdminPricingPage, AdminProductsPage
+- StaffRequestsPage, ShopRequestsPage, AdminSlotPage, AdminAmcPage
+
+#### SuperAdminDashboard
+- Analytics Dashboard link changed from `/admin` to `/super-admin`
+
+#### Slots Shop-Context Fix
+| Change | Description |
+|--------|-------------|
+| BookServicePage.jsx | Now sends `X-Shop-Id` header when fetching slot settings |
+| booking_router.py | Improved fallback logic - excludes shop-specific docs when getting global |
+| Priority | Shop-specific slots ALWAYS take priority over global fallback |
+
+#### AdminDashboard.jsx Status
+- **Still exists in codebase** (not deleted)
+- **Not accessible** via `/admin` route (redirects)
+- **Can be safely deleted** in future cleanup phase
+- No remaining imports/references block deletion
+
+---
 
 ### SHOP CONFIG PHASE 1 (September 2026) ✅
 

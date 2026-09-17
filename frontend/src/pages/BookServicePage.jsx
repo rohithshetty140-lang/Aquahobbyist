@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '@/context/AuthContext';
+import { useShop } from '@/context/ShopContext';
 import { Button } from '@/components/ui/button';
 import { Calendar } from '@/components/ui/calendar';
 import { Label } from '@/components/ui/label';
@@ -58,6 +59,7 @@ const DAY_NAME_TO_NUMBER = {
 
 const BookServicePage = () => {
   const { getAuthHeaders } = useAuth();
+  const { currentShopId } = useShop();
   const navigate = useNavigate();
   const [activeTab, setActiveTab] = useState('book');
   const wsRef = useRef(null);
@@ -180,6 +182,11 @@ const BookServicePage = () => {
     };
   }, []);
 
+  // Refetch slot settings when shop changes
+  useEffect(() => {
+    fetchSlotSettings();
+  }, [currentShopId]);
+
   const handleManualRefresh = async () => {
     setIsRefreshing(true);
     await Promise.all([
@@ -234,7 +241,12 @@ const BookServicePage = () => {
 
   const fetchSlotSettings = async () => {
     try {
-      const response = await axios.get(`${API}/slot-settings`);
+      // Include shop context for shop-specific slot settings
+      const headers = {};
+      if (currentShopId) {
+        headers['X-Shop-Id'] = currentShopId;
+      }
+      const response = await axios.get(`${API}/slot-settings`, { headers });
       setSlotSettings(response.data);
     } catch (error) {
       console.error('Error fetching slot settings:', error);

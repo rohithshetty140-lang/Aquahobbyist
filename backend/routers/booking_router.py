@@ -45,7 +45,16 @@ def get_default_day_slots():
 
 
 async def get_slot_settings(shop_id: str = None):
-    """Get slot settings, optionally scoped to a shop."""
+    """
+    Get slot settings, optionally scoped to a shop.
+    
+    Priority:
+    1. Shop-specific slots (if shop_id provided and exists)
+    2. Global slots (no shop_id field) as fallback
+    
+    The global fallback is temporary for migration.
+    Shop-specific slots ALWAYS take priority when available.
+    """
     if shop_id:
         # Try shop-specific settings first
         settings = await db.settings.find_one(
@@ -54,8 +63,18 @@ async def get_slot_settings(shop_id: str = None):
         if settings:
             return _normalize_slot_settings(settings)
     
-    # Fall back to global settings
-    settings = await db.settings.find_one({"type": "slots"}, {"_id": 0})
+    # Fall back to global settings (no shop_id or shop_id is null/missing)
+    # Exclude shop-specific documents to get true global fallback
+    settings = await db.settings.find_one(
+        {"type": "slots", "shop_id": {"$exists": False}}, 
+        {"_id": 0}
+    )
+    if not settings:
+        # Also try documents where shop_id is explicitly null
+        settings = await db.settings.find_one(
+            {"type": "slots", "shop_id": None}, 
+            {"_id": 0}
+        )
     return _normalize_slot_settings(settings)
 
 
