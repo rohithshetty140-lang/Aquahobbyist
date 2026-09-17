@@ -1,12 +1,54 @@
 # Matsya - PRD
 
-## Current Status: STAFF ATTENDANCE UI FIX COMPLETE
+## Current Status: PHASE IMPLEMENTATION IN PROGRESS
 **Date:** September 2026  
 **App Name:** Matsya (formerly Aquaworld Nature Gallery)
 
 ---
 
 ## Completed Implementation
+
+### PHASE 1: Owner Attendance View (September 2026) ✅
+
+#### Summary
+- Created `/shop/attendance` page for Shop Owners to view staff attendance reports
+- Shows daily attendance summary (Present/Absent/Half Day/Late)
+- Individual staff cards with Check In/Out times and working hours
+- Date navigation with calendar picker
+- Shop timezone display
+
+#### New Files
+- `/app/frontend/src/pages/OwnerAttendancePage.jsx`
+
+#### Modified Files
+- `/app/frontend/src/App.js` - Added `/shop/attendance` route
+- `/app/frontend/src/pages/BusinessPage.jsx` - Split Staff card into Staff Management and Staff Attendance
+
+#### API Integration
+| Endpoint | Purpose |
+|----------|---------|
+| `GET /api/attendance` | Fetch shop attendance for date |
+| `GET /api/staff` | Fetch staff list for shop |
+
+#### Verification
+- Owner Attendance page loads ✅
+- Staff attendance cards display ✅
+- Check In/Out times in shop timezone ✅
+- Summary stats calculate correctly ✅
+- Backend tests: 51/51 PASS
+
+---
+
+### PHASE 2: Gallery Shop Context (September 2026) ✅
+
+#### Summary
+- Updated ShopGalleryCarousel to pass shop context via X-Shop-Id header
+- Gallery now fetches shop-specific images on Customer Home
+
+#### Modified Files
+- `/app/frontend/src/components/customer/ShopGalleryCarousel.jsx`
+
+---
 
 ### STAFF ATTENDANCE UI FIX (September 2026) ✅
 

@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { ChevronRight, Play } from 'lucide-react';
 import { motion } from 'framer-motion';
 import axios from 'axios';
+import { useShop } from '@/context/ShopContext';
 
 const API = `${process.env.REACT_APP_BACKEND_URL}/api`;
 
@@ -30,6 +31,7 @@ const defaultGalleryItems = [
 
 const ShopGalleryCarousel = () => {
   const navigate = useNavigate();
+  const { currentShopId } = useShop();
   const [galleryItems, setGalleryItems] = useState(defaultGalleryItems);
   const [currentIndex, setCurrentIndex] = useState(0);
   const [isPaused, setIsPaused] = useState(false);
@@ -39,7 +41,7 @@ const ShopGalleryCarousel = () => {
 
   useEffect(() => {
     fetchGallery();
-  }, []);
+  }, [currentShopId]);
 
   // Auto-slide timer - simple and reliable
   useEffect(() => {
@@ -60,7 +62,11 @@ const ShopGalleryCarousel = () => {
 
   const fetchGallery = async () => {
     try {
-      const response = await axios.get(`${API}/gallery`);
+      const headers = {};
+      if (currentShopId) {
+        headers['X-Shop-Id'] = currentShopId;
+      }
+      const response = await axios.get(`${API}/gallery`, { headers });
       if (response.data && response.data.length > 0) {
         const items = response.data.slice(0, 6).map(item => ({
           id: item.id,

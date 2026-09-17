@@ -33,6 +33,7 @@ import StaffManagementPage from "@/pages/StaffManagementPage";
 import StaffDashboardPage from "@/pages/StaffDashboardPage";
 import StaffTaskApp from "@/pages/StaffTaskApp";
 import BusinessPage from "@/pages/BusinessPage";
+import OwnerAttendancePage from "@/pages/OwnerAttendancePage";
 import "@/App.css";
 
 const ProtectedRoute = ({ children, requiredRoles = [], staffOnly = false, adminOnly = false }) => {
@@ -208,6 +209,13 @@ function AppRoutes() {
       <Route path="/shop/business" element={
         <ProtectedRoute requiredRoles={[ROLE_SHOP_ADMIN, ROLE_SUPER_ADMIN]}>
           <BusinessPage />
+        </ProtectedRoute>
+      } />
+      
+      {/* Owner Attendance View */}
+      <Route path="/shop/attendance" element={
+        <ProtectedRoute requiredRoles={[ROLE_SHOP_ADMIN, ROLE_SUPER_ADMIN]}>
+          <OwnerAttendancePage />
         </ProtectedRoute>
       } />
       

@@ -74,13 +74,23 @@ const BusinessPage = () => {
     },
     {
       id: 'staff',
-      title: 'Staff & Attendance',
-      description: 'Staff management available. Owner attendance UI pending.',
+      title: 'Staff Management',
+      description: 'Add, edit staff members and manage roles',
       icon: Users,
       color: 'bg-orange-500',
       route: '/shop/staff',
       status: 'available',
-      statusLabel: 'Partial'
+      statusLabel: null
+    },
+    {
+      id: 'attendance',
+      title: 'Staff Attendance',
+      description: 'View attendance reports, working hours, and productivity',
+      icon: Clock,
+      color: 'bg-indigo-500',
+      route: '/shop/attendance',
+      status: 'available',
+      statusLabel: null
     },
     {
       id: 'operations',
