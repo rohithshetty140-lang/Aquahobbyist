@@ -43,6 +43,7 @@ import {
   Droplets,
   Fish,
   ChevronRight,
+  ChevronDown,
   Play,
   CheckCircle2,
   XCircle,
@@ -50,7 +51,13 @@ import {
   Loader2,
   FileText,
   MessageSquare,
-  RefreshCcw
+  RefreshCcw,
+  LogIn,
+  LogOut,
+  History,
+  HelpCircle,
+  Timer,
+  Building
 } from 'lucide-react';
 import axios from 'axios';
 import { format } from 'date-fns';
@@ -545,59 +552,342 @@ const TasksTab = ({ tasks, loading, onTaskClick, onRefresh }) => (
   </div>
 );
 
-// Profile Tab Content
-const ProfileTab = ({ user, memberships, onLogout }) => (
-  <div className="pb-24 space-y-4">
-    {/* Profile Card */}
-    <Card>
-      <CardContent className="pt-6">
-        <div className="flex items-center gap-4">
-          <div className="w-16 h-16 bg-blue-100 rounded-full flex items-center justify-center">
-            <span className="text-2xl font-bold text-blue-700">
-              {user?.name?.charAt(0)?.toUpperCase() || '?'}
-            </span>
-          </div>
-          <div>
-            <h2 className="text-xl font-semibold">{user?.name}</h2>
-            <p className="text-slate-500">{user?.phone}</p>
-          </div>
-        </div>
-      </CardContent>
-    </Card>
+// Profile Tab Content - Enhanced with Attendance
+const ProfileTab = ({ user, memberships, currentShop, token, onLogout }) => {
+  const [todayAttendance, setTodayAttendance] = useState(null);
+  const [attendanceHistory, setAttendanceHistory] = useState([]);
+  const [loadingAttendance, setLoadingAttendance] = useState(true);
+  const [checkingIn, setCheckingIn] = useState(false);
+  const [checkingOut, setCheckingOut] = useState(false);
+  const [showHistory, setShowHistory] = useState(false);
+  const [loadingHistory, setLoadingHistory] = useState(false);
+  
+  // Fetch today's attendance
+  const fetchTodayAttendance = useCallback(async () => {
+    if (!currentShop?.id) return;
     
-    {/* Shop Memberships */}
-    {memberships.length > 0 && (
-      <Card>
-        <CardHeader className="pb-2">
-          <CardTitle className="text-base">My Shops</CardTitle>
-        </CardHeader>
-        <CardContent>
-          {memberships.map((m) => (
-            <div key={m.id} className="flex items-center justify-between py-2 border-b last:border-0">
-              <div>
-                <p className="font-medium">{m.shop_name}</p>
-                <p className="text-xs text-slate-500 capitalize">{m.role}</p>
-              </div>
-              <Badge className={m.status === 'active' ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-100'}>
-                {m.status}
-              </Badge>
+    setLoadingAttendance(true);
+    try {
+      const res = await axios.get(`${API}/attendance/my/today`, {
+        headers: {
+          Authorization: `Bearer ${token}`,
+          'X-Shop-Id': currentShop.id
+        }
+      });
+      setTodayAttendance(res.data);
+    } catch (err) {
+      // No attendance record for today is normal
+      if (err.response?.status !== 404) {
+        console.error('Failed to fetch attendance:', err);
+      }
+      setTodayAttendance(null);
+    } finally {
+      setLoadingAttendance(false);
+    }
+  }, [token, currentShop]);
+  
+  // Fetch attendance history
+  const fetchAttendanceHistory = async () => {
+    if (!currentShop?.id) return;
+    
+    setLoadingHistory(true);
+    try {
+      const res = await axios.get(`${API}/attendance/my/history?page_size=7`, {
+        headers: {
+          Authorization: `Bearer ${token}`,
+          'X-Shop-Id': currentShop.id
+        }
+      });
+      setAttendanceHistory(res.data.records || []);
+    } catch (err) {
+      console.error('Failed to fetch attendance history:', err);
+    } finally {
+      setLoadingHistory(false);
+    }
+  };
+  
+  useEffect(() => {
+    fetchTodayAttendance();
+  }, [fetchTodayAttendance]);
+  
+  // Handle Check In
+  const handleCheckIn = async () => {
+    setCheckingIn(true);
+    try {
+      await axios.post(`${API}/attendance/check-in`, {}, {
+        headers: {
+          Authorization: `Bearer ${token}`,
+          'X-Shop-Id': currentShop.id
+        }
+      });
+      toast.success('Checked in successfully!');
+      fetchTodayAttendance();
+    } catch (err) {
+      toast.error(err.response?.data?.detail || 'Failed to check in');
+    } finally {
+      setCheckingIn(false);
+    }
+  };
+  
+  // Handle Check Out
+  const handleCheckOut = async () => {
+    setCheckingOut(true);
+    try {
+      await axios.post(`${API}/attendance/check-out`, {}, {
+        headers: {
+          Authorization: `Bearer ${token}`,
+          'X-Shop-Id': currentShop.id
+        }
+      });
+      toast.success('Checked out successfully!');
+      fetchTodayAttendance();
+    } catch (err) {
+      toast.error(err.response?.data?.detail || 'Failed to check out');
+    } finally {
+      setCheckingOut(false);
+    }
+  };
+  
+  // Toggle history view
+  const toggleHistory = () => {
+    if (!showHistory) {
+      fetchAttendanceHistory();
+    }
+    setShowHistory(!showHistory);
+  };
+  
+  // Format time from ISO string
+  const formatTime = (isoString) => {
+    if (!isoString) return '--:--';
+    return format(new Date(isoString), 'hh:mm a');
+  };
+  
+  // Format minutes to hours and minutes
+  const formatMinutes = (minutes) => {
+    if (!minutes || minutes === 0) return '0h 0m';
+    const hours = Math.floor(minutes / 60);
+    const mins = minutes % 60;
+    return `${hours}h ${mins}m`;
+  };
+  
+  return (
+    <div className="pb-24 space-y-4">
+      {/* Profile Card */}
+      <Card data-testid="profile-card">
+        <CardContent className="pt-6">
+          <div className="flex items-center gap-4">
+            <div className="w-16 h-16 bg-blue-100 rounded-full flex items-center justify-center">
+              <span className="text-2xl font-bold text-blue-700">
+                {user?.name?.charAt(0)?.toUpperCase() || '?'}
+              </span>
             </div>
-          ))}
+            <div>
+              <h2 className="text-xl font-semibold" data-testid="profile-name">{user?.name}</h2>
+              <p className="text-slate-500">{user?.phone}</p>
+            </div>
+          </div>
         </CardContent>
       </Card>
-    )}
-    
-    {/* Logout */}
-    <Button 
-      variant="outline" 
-      className="w-full text-red-600 border-red-200 hover:bg-red-50"
-      onClick={onLogout}
-      data-testid="logout-btn"
-    >
-      Logout
-    </Button>
-  </div>
-);
+      
+      {/* Assigned Shop */}
+      {currentShop && (
+        <Card data-testid="assigned-shop-card">
+          <CardContent className="py-4">
+            <div className="flex items-center gap-3">
+              <Building className="w-5 h-5 text-blue-600" />
+              <div>
+                <p className="text-sm text-slate-500">Assigned Shop</p>
+                <p className="font-semibold">{currentShop.name}</p>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+      )}
+      
+      {/* Attendance Section */}
+      <Card data-testid="attendance-card">
+        <CardHeader className="pb-2">
+          <CardTitle className="text-base flex items-center gap-2">
+            <Timer className="w-5 h-5 text-emerald-600" />
+            Today's Attendance
+          </CardTitle>
+        </CardHeader>
+        <CardContent>
+          {loadingAttendance ? (
+            <div className="flex justify-center py-4">
+              <Loader2 className="w-6 h-6 animate-spin text-blue-600" />
+            </div>
+          ) : (
+            <div className="space-y-4">
+              {/* Attendance Status */}
+              <div className="grid grid-cols-3 gap-3 text-center">
+                <div className="bg-slate-50 rounded-lg p-3">
+                  <LogIn className="w-5 h-5 mx-auto text-emerald-600 mb-1" />
+                  <p className="text-xs text-slate-500">Check In</p>
+                  <p className="font-semibold text-sm" data-testid="first-checkin-time">
+                    {formatTime(todayAttendance?.first_check_in)}
+                  </p>
+                </div>
+                <div className="bg-slate-50 rounded-lg p-3">
+                  <LogOut className="w-5 h-5 mx-auto text-red-500 mb-1" />
+                  <p className="text-xs text-slate-500">Check Out</p>
+                  <p className="font-semibold text-sm" data-testid="last-checkout-time">
+                    {formatTime(todayAttendance?.last_check_out)}
+                  </p>
+                </div>
+                <div className="bg-slate-50 rounded-lg p-3">
+                  <Clock className="w-5 h-5 mx-auto text-blue-600 mb-1" />
+                  <p className="text-xs text-slate-500">Working</p>
+                  <p className="font-semibold text-sm" data-testid="working-hours">
+                    {formatMinutes(todayAttendance?.total_minutes)}
+                  </p>
+                </div>
+              </div>
+              
+              {/* Check In / Check Out Buttons */}
+              <div className="flex gap-2">
+                {!todayAttendance?.currently_checked_in ? (
+                  <Button 
+                    className="flex-1 bg-emerald-600 hover:bg-emerald-700"
+                    onClick={handleCheckIn}
+                    disabled={checkingIn}
+                    data-testid="check-in-btn"
+                  >
+                    {checkingIn ? (
+                      <Loader2 className="w-4 h-4 animate-spin mr-2" />
+                    ) : (
+                      <LogIn className="w-4 h-4 mr-2" />
+                    )}
+                    Check In
+                  </Button>
+                ) : (
+                  <Button 
+                    className="flex-1 bg-red-500 hover:bg-red-600"
+                    onClick={handleCheckOut}
+                    disabled={checkingOut}
+                    data-testid="check-out-btn"
+                  >
+                    {checkingOut ? (
+                      <Loader2 className="w-4 h-4 animate-spin mr-2" />
+                    ) : (
+                      <LogOut className="w-4 h-4 mr-2" />
+                    )}
+                    Check Out
+                  </Button>
+                )}
+              </div>
+              
+              {/* Current Status Badge */}
+              {todayAttendance && (
+                <div className="text-center">
+                  <Badge className={todayAttendance.currently_checked_in 
+                    ? 'bg-emerald-100 text-emerald-700' 
+                    : 'bg-slate-100 text-slate-700'
+                  } data-testid="attendance-status-badge">
+                    {todayAttendance.currently_checked_in ? 'Currently Working' : 'Checked Out'}
+                  </Badge>
+                </div>
+              )}
+            </div>
+          )}
+        </CardContent>
+      </Card>
+      
+      {/* Attendance History */}
+      <Card data-testid="attendance-history-card">
+        <CardHeader className="pb-2">
+          <button 
+            className="w-full flex items-center justify-between"
+            onClick={toggleHistory}
+            data-testid="toggle-history-btn"
+          >
+            <CardTitle className="text-base flex items-center gap-2">
+              <History className="w-5 h-5 text-purple-600" />
+              Attendance History
+            </CardTitle>
+            <ChevronDown className={`w-5 h-5 text-slate-400 transition-transform ${showHistory ? 'rotate-180' : ''}`} />
+          </button>
+        </CardHeader>
+        
+        {showHistory && (
+          <CardContent>
+            {loadingHistory ? (
+              <div className="flex justify-center py-4">
+                <Loader2 className="w-6 h-6 animate-spin text-blue-600" />
+              </div>
+            ) : attendanceHistory.length === 0 ? (
+              <p className="text-center text-slate-500 py-4">No attendance records yet</p>
+            ) : (
+              <div className="space-y-2">
+                {attendanceHistory.map((record) => (
+                  <div 
+                    key={record.id} 
+                    className="flex items-center justify-between py-2 border-b last:border-0"
+                    data-testid={`history-record-${record.id}`}
+                  >
+                    <div>
+                      <p className="font-medium text-sm">{record.attendance_date}</p>
+                      <p className="text-xs text-slate-500">
+                        {formatTime(record.first_check_in)} - {formatTime(record.last_check_out)}
+                      </p>
+                    </div>
+                    <Badge variant="outline" className="text-xs">
+                      {formatMinutes(record.total_minutes)}
+                    </Badge>
+                  </div>
+                ))}
+              </div>
+            )}
+          </CardContent>
+        )}
+      </Card>
+      
+      {/* Shop Memberships */}
+      {memberships.length > 0 && (
+        <Card data-testid="memberships-card">
+          <CardHeader className="pb-2">
+            <CardTitle className="text-base">My Shops</CardTitle>
+          </CardHeader>
+          <CardContent>
+            {memberships.map((m) => (
+              <div key={m.id} className="flex items-center justify-between py-2 border-b last:border-0">
+                <div>
+                  <p className="font-medium">{m.shop_name}</p>
+                  <p className="text-xs text-slate-500 capitalize">{m.role}</p>
+                </div>
+                <Badge className={m.status === 'active' ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-100'}>
+                  {m.status}
+                </Badge>
+              </div>
+            ))}
+          </CardContent>
+        </Card>
+      )}
+      
+      {/* Help */}
+      <Card className="cursor-pointer hover:bg-slate-50" data-testid="help-card">
+        <CardContent className="py-4">
+          <div className="flex items-center gap-3">
+            <HelpCircle className="w-5 h-5 text-blue-600" />
+            <span className="font-medium">Help & Support</span>
+            <ChevronRight className="w-5 h-5 text-slate-400 ml-auto" />
+          </div>
+        </CardContent>
+      </Card>
+      
+      {/* Logout */}
+      <Button 
+        variant="outline" 
+        className="w-full text-red-600 border-red-200 hover:bg-red-50"
+        onClick={onLogout}
+        data-testid="logout-btn"
+      >
+        <LogOut className="w-4 h-4 mr-2" />
+        Logout
+      </Button>
+    </div>
+  );
+};
 
 // Main StaffTaskApp Component
 export default function StaffTaskApp() {
@@ -730,6 +1020,8 @@ export default function StaffTaskApp() {
           <ProfileTab 
             user={user} 
             memberships={memberships}
+            currentShop={currentShop}
+            token={token}
             onLogout={handleLogout}
           />
         )}
