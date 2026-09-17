@@ -33,7 +33,8 @@ import {
   ChevronRight,
   Building2,
   Clock,
-  Settings
+  Settings,
+  Image
 } from 'lucide-react';
 import { motion } from 'framer-motion';
 
@@ -109,6 +110,16 @@ const BusinessPage = () => {
       icon: CreditCard,
       color: 'bg-green-500',
       route: '/admin/settings',
+      status: 'available',
+      statusLabel: null
+    },
+    {
+      id: 'gallery',
+      title: 'Gallery',
+      description: 'Upload images for customer home auto-sliding gallery',
+      icon: Image,
+      color: 'bg-rose-500',
+      route: '/admin/gallery',
       status: 'available',
       statusLabel: null
     },

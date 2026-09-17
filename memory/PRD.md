@@ -1,12 +1,67 @@
 # Matsya - PRD
 
-## Current Status: PHASE IMPLEMENTATION IN PROGRESS
+## Current Status: BUSINESS HUB & CUSTOMER WORKSPACE COMPLETE
 **Date:** September 2026  
 **App Name:** Matsya (formerly Aquaworld Nature Gallery)
 
 ---
 
 ## Completed Implementation
+
+### BUSINESS HUB ENHANCEMENT (September 2026) ✅
+
+#### Gallery Added to Business Hub
+- Added Gallery card to Business Hub (position: after Payments)
+- Route: `/admin/gallery`
+- Purpose: Upload images for customer home auto-sliding gallery
+- Description: "Upload images for customer home auto-sliding gallery"
+
+#### Business Hub Cards (10 sections)
+| Card | Status | Route |
+|------|--------|-------|
+| Shop Information | Coming Soon | - |
+| Services | Available | `/admin/pricing` |
+| AMC Plans | Available | `/admin/amc` |
+| Staff Management | Available | `/shop/staff` |
+| Staff Attendance | Available | `/shop/attendance` |
+| Business Operations | Available | `/admin/slots` |
+| UPI / Payment Settings | Available | `/admin/settings` |
+| **Gallery** | **Available** | `/admin/gallery` |
+| Social Links | Coming Soon | - |
+| Customer Export | Coming Soon | - |
+| AI Services | Coming Soon | - |
+
+---
+
+### CUSTOMER WORKSPACE (September 2026) ✅
+
+#### Summary
+- Created simplified Customer Workspace per blueprint
+- Shows ONLY: Customer Name, Selected Tank, Tank Photo, Tank Size, Tank Type, Livestock, Customer Note (read-only), Shop Note (editable)
+- Does NOT show: Service History, AMC History, Timeline, Analytics
+
+#### New Files
+- `/app/frontend/src/components/work/CustomerWorkspace.jsx`
+
+#### Data Display
+| Field | Source | Editable |
+|-------|--------|----------|
+| Customer Name | Work Item | No |
+| Customer Phone | Work Item | No |
+| Tank Photo | Tank | No |
+| Tank Name | Tank | No |
+| Tank Size | Tank | No |
+| Tank Type | Tank (Optional) | No |
+| Livestock | Tank (Optional) | No |
+| Customer Note | Tank | No (View Only) |
+| Shop Note | tank_shop_notes | Yes (Owner) |
+
+#### API Integration
+- `GET /api/tanks/{tank_id}` - Fetch tank details
+- `GET /api/tanks/{tank_id}/shop-notes` - Get shop note
+- `PUT /api/tanks/{tank_id}/shop-notes` - Update shop note
+
+---
 
 ### PHASE 1: Owner Attendance View (September 2026) ✅
 

@@ -7,3 +7,4 @@ export { WorkItemCard } from './WorkItemCard';
 export { StaffAssignmentPanel } from './StaffAssignmentPanel';
 export { WorkItemTimeline } from './WorkItemTimeline';
 export { CustomerContextPanel } from './CustomerContextPanel';
+export { CustomerWorkspace } from './CustomerWorkspace';

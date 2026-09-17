@@ -12,8 +12,9 @@
 import { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '@/context/AuthContext';
+import { useShop } from '@/context/ShopContext';
 import CommonHeader from '@/components/CommonHeader';
-import { WorkItemCard, StaffAssignmentPanel, WorkItemTimeline, CustomerContextPanel } from '@/components/work';
+import { WorkItemCard, StaffAssignmentPanel, WorkItemTimeline, CustomerWorkspace } from '@/components/work';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -89,6 +90,7 @@ const PRIORITY_OPTIONS = [
 
 const ShopDashboard = () => {
   const { user, getAuthHeaders } = useAuth();
+  const { currentShopId } = useShop();
   const navigate = useNavigate();
   
   // State
@@ -765,11 +767,12 @@ const ShopDashboard = () => {
         getAuthHeaders={getAuthHeaders}
       />
       
-      <CustomerContextPanel
+      <CustomerWorkspace
         isOpen={customerPanel.open}
         onClose={() => setCustomerPanel({ open: false, workItem: null })}
         workItem={customerPanel.workItem}
         getAuthHeaders={getAuthHeaders}
+        shopId={currentShopId}
       />
       
       {/* Merge Confirmation Dialog */}
