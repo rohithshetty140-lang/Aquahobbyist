@@ -61,7 +61,8 @@ import {
   XCircle,
   Settings,
   UserPlus,
-  Eye
+  Eye,
+  Briefcase
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import axios from 'axios';
@@ -576,6 +577,20 @@ const ShopDashboard = () => {
   return (
     <div className="min-h-screen bg-gradient-to-b from-slate-50 to-blue-50/30" data-testid="shop-dashboard">
       <CommonHeader title="Work Assignment Center" subtitle="Manage all work items" />
+      
+      {/* Quick Navigation to Business Hub */}
+      <div className="max-w-7xl mx-auto px-4 md:px-6 pt-4">
+        <Button
+          variant="outline"
+          className="bg-white/80 hover:bg-white border-emerald-200 text-emerald-700 hover:text-emerald-800"
+          onClick={() => navigate('/shop/business')}
+          data-testid="nav-business-hub"
+        >
+          <Briefcase className="w-4 h-4 mr-2" />
+          Business Hub
+          <ChevronRight className="w-4 h-4 ml-1" />
+        </Button>
+      </div>
       
       <div className="max-w-7xl mx-auto p-4 md:p-6 space-y-6">
         {/* KPIs */}

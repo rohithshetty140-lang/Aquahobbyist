@@ -32,6 +32,7 @@ import ActivityHistoryPage from "@/pages/ActivityHistoryPage";
 import StaffManagementPage from "@/pages/StaffManagementPage";
 import StaffDashboardPage from "@/pages/StaffDashboardPage";
 import StaffTaskApp from "@/pages/StaffTaskApp";
+import BusinessPage from "@/pages/BusinessPage";
 import "@/App.css";
 
 const ProtectedRoute = ({ children, requiredRoles = [], staffOnly = false, adminOnly = false }) => {
@@ -200,6 +201,13 @@ function AppRoutes() {
       <Route path="/shop/staff" element={
         <ProtectedRoute requiredRoles={[ROLE_SHOP_ADMIN, ROLE_SUPER_ADMIN]}>
           <StaffManagementPage />
+        </ProtectedRoute>
+      } />
+      
+      {/* Business Hub - Shop Owner Business Management */}
+      <Route path="/shop/business" element={
+        <ProtectedRoute requiredRoles={[ROLE_SHOP_ADMIN, ROLE_SUPER_ADMIN]}>
+          <BusinessPage />
         </ProtectedRoute>
       } />
       
