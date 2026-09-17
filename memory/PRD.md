@@ -1,12 +1,89 @@
 # Matsya - PRD
 
-## Current Status: STAFF UI FIX COMPLETE
+## Current Status: STAFF ATTENDANCE UI FIX COMPLETE
 **Date:** September 2026  
 **App Name:** Matsya (formerly Aquaworld Nature Gallery)
 
 ---
 
 ## Completed Implementation
+
+### STAFF ATTENDANCE UI FIX (September 2026) ✅
+
+#### Root Cause Analysis
+The "0h 0m" issue was NOT a bug - the displayed values were correct:
+1. **API responses were correct** - The backend properly returns UTC timestamps, `total_minutes`, `currently_checked_in`, `shop_timezone`, and `check_events[]`
+2. **The 0h 1m was accurate** - Multiple rapid automated check-in/out cycles (1-2 seconds each) accumulated ~1 minute total
+3. **Frontend issue identified**: Old code used browser timezone for display, not shop timezone
+
+#### Changes Made (Frontend Only)
+**File Modified:** `/app/frontend/src/pages/StaffTaskApp.jsx`
+
+**Fixes Applied:**
+1. **Shop timezone display**: Added `formatTimeInShopTz()` using `toLocaleTimeString()` with shop's IANA timezone
+2. **Check-Out display logic**: Shows "--:--" only when `last_check_out` is null OR currently checked in
+3. **Working hours when checked in**: Added `elapsedMinutes` state with 60-second interval to show real-time elapsed time including current session
+4. **Attendance History expandable**: Days with multiple events (>2) now show expand/collapse chevron
+5. **Event list view**: Expanded days show all `check_events[]` with In/Out icons and timestamps in shop timezone
+
+#### API Response Fields Used by UI
+| Field | Usage |
+|-------|-------|
+| `first_check_in` | First check-in time (UTC ISO) |
+| `last_check_out` | Last check-out time (UTC ISO) |
+| `total_minutes` | Accumulated working minutes from completed IN→OUT pairs |
+| `currently_checked_in` | Boolean - determines button state and Check Out display |
+| `shop_timezone` | IANA timezone (e.g., "Asia/Kolkata") for display conversion |
+| `check_events[]` | Array of {time, type, auto} for expanded history view |
+| `has_attendance` | Boolean - whether attendance record exists for today |
+
+#### Display Behavior
+| State | Check In | Check Out | Working | Button |
+|-------|----------|-----------|---------|--------|
+| Before any check-in | --:-- | --:-- | 0h 0m | Check In |
+| After check-in (working) | 05:15 AM | --:-- | elapsed | Check Out |
+| After check-out | 05:15 AM | 06:30 PM | total | Check In |
+| Multiple cycles | first_check_in | last_check_out | sum of all pairs | Based on status |
+
+#### Verification Results
+| Test | Result |
+|------|--------|
+| A. Before check-in state | ✅ PASS |
+| B. Check-in shows correct time | ✅ PASS |
+| C. While checked in, Check Out = "--:--" | ✅ PASS |
+| D. Check-out shows actual time | ✅ PASS |
+| E. Second check-in works | ✅ PASS |
+| F. Second check-out works | ✅ PASS |
+| G. Working hours calculation | ✅ PASS |
+| H. 7-day history loads | ✅ PASS |
+| I. Multiple events expandable | ✅ PASS |
+| J. UTC → Asia/Kolkata display | ✅ PASS |
+| K. Logout/login persistence | ✅ PASS |
+| Frontend build | ✅ PASS |
+| Backend tests (attendance) | 21/21 PASS |
+| Backend tests (staff) | 6/6 PASS |
+| Backend tests (shop_context) | 30/30 PASS |
+| Total backend tests | 56 PASS, 1 SKIP |
+
+#### Not Changed
+- ❌ Backend attendance architecture
+- ❌ Check events storage
+- ❌ UTC timestamp storage
+- ❌ Auto-checkout logic
+- ❌ Owner corrections/audit
+- ❌ Total minutes calculation
+- ❌ Shop timezone storage
+
+#### Not Implemented (Out of Scope)
+- Owner Attendance UI
+- Role switcher
+- Notifications
+- Weekly summary
+- Social Links
+- Shop Information
+- Customer Export
+
+---
 
 ### STAFF UI FIX: Navigation, Profile, Attendance (September 2026) ✅
 

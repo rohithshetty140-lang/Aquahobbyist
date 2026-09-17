@@ -561,6 +561,8 @@ const ProfileTab = ({ user, memberships, currentShop, token, onLogout }) => {
   const [checkingOut, setCheckingOut] = useState(false);
   const [showHistory, setShowHistory] = useState(false);
   const [loadingHistory, setLoadingHistory] = useState(false);
+  const [expandedDays, setExpandedDays] = useState({});
+  const [elapsedMinutes, setElapsedMinutes] = useState(0);
   
   // Fetch today's attendance
   const fetchTodayAttendance = useCallback(async () => {
@@ -610,6 +612,41 @@ const ProfileTab = ({ user, memberships, currentShop, token, onLogout }) => {
     fetchTodayAttendance();
   }, [fetchTodayAttendance]);
   
+  // Calculate elapsed time when currently checked in
+  useEffect(() => {
+    if (!todayAttendance?.currently_checked_in || !todayAttendance?.check_events?.length) {
+      setElapsedMinutes(0);
+      return;
+    }
+    
+    // Calculate total worked time from all IN→OUT pairs + current active session
+    const calculateElapsed = () => {
+      const events = [...todayAttendance.check_events].sort((a, b) => 
+        new Date(a.time) - new Date(b.time)
+      );
+      
+      let totalMinutes = todayAttendance.total_minutes || 0;
+      
+      // If currently checked in, add time since last check-in
+      if (todayAttendance.currently_checked_in && events.length > 0) {
+        const lastEvent = events[events.length - 1];
+        if (lastEvent.type === 'in') {
+          const lastCheckIn = new Date(lastEvent.time);
+          const now = new Date();
+          const currentSessionMinutes = Math.floor((now - lastCheckIn) / 60000);
+          totalMinutes += currentSessionMinutes;
+        }
+      }
+      
+      setElapsedMinutes(totalMinutes);
+    };
+    
+    calculateElapsed();
+    // Update every minute when checked in
+    const interval = setInterval(calculateElapsed, 60000);
+    return () => clearInterval(interval);
+  }, [todayAttendance]);
+  
   // Handle Check In
   const handleCheckIn = async () => {
     setCheckingIn(true);
@@ -656,19 +693,75 @@ const ProfileTab = ({ user, memberships, currentShop, token, onLogout }) => {
     setShowHistory(!showHistory);
   };
   
-  // Format time from ISO string
-  const formatTime = (isoString) => {
+  // Toggle day expansion in history
+  const toggleDayExpansion = (recordId) => {
+    setExpandedDays(prev => ({
+      ...prev,
+      [recordId]: !prev[recordId]
+    }));
+  };
+  
+  // Format UTC time to shop timezone display
+  const formatTimeInShopTz = (isoString, shopTimezone) => {
     if (!isoString) return '--:--';
-    return format(new Date(isoString), 'hh:mm a');
+    try {
+      const date = new Date(isoString);
+      // Format in shop timezone
+      return date.toLocaleTimeString('en-US', {
+        hour: '2-digit',
+        minute: '2-digit',
+        hour12: true,
+        timeZone: shopTimezone || 'Asia/Kolkata'
+      });
+    } catch (e) {
+      return '--:--';
+    }
   };
   
   // Format minutes to hours and minutes
   const formatMinutes = (minutes) => {
-    if (!minutes || minutes === 0) return '0h 0m';
+    if (minutes === null || minutes === undefined || minutes < 0) return '0h 0m';
     const hours = Math.floor(minutes / 60);
-    const mins = minutes % 60;
+    const mins = Math.round(minutes % 60);
     return `${hours}h ${mins}m`;
   };
+  
+  // Get shop timezone from attendance data or default
+  const shopTimezone = todayAttendance?.shop_timezone || 'Asia/Kolkata';
+  
+  // Determine display values
+  const getDisplayValues = () => {
+    if (!todayAttendance || !todayAttendance.has_attendance) {
+      // Before any check-in
+      return {
+        checkInTime: '--:--',
+        checkOutTime: '--:--',
+        workingHours: '0h 0m',
+        showCheckIn: true
+      };
+    }
+    
+    const checkInTime = formatTimeInShopTz(todayAttendance.first_check_in, shopTimezone);
+    
+    // Only show check-out time if actually checked out (last_check_out exists)
+    const checkOutTime = todayAttendance.last_check_out && !todayAttendance.currently_checked_in
+      ? formatTimeInShopTz(todayAttendance.last_check_out, shopTimezone)
+      : '--:--';
+    
+    // Working hours: use elapsed minutes if checked in, otherwise total_minutes
+    const workingHours = todayAttendance.currently_checked_in
+      ? formatMinutes(elapsedMinutes)
+      : formatMinutes(todayAttendance.total_minutes || 0);
+    
+    return {
+      checkInTime,
+      checkOutTime,
+      workingHours,
+      showCheckIn: !todayAttendance.currently_checked_in
+    };
+  };
+  
+  const displayValues = getDisplayValues();
   
   return (
     <div className="pb-24 space-y-4">
@@ -725,28 +818,28 @@ const ProfileTab = ({ user, memberships, currentShop, token, onLogout }) => {
                   <LogIn className="w-5 h-5 mx-auto text-emerald-600 mb-1" />
                   <p className="text-xs text-slate-500">Check In</p>
                   <p className="font-semibold text-sm" data-testid="first-checkin-time">
-                    {formatTime(todayAttendance?.first_check_in)}
+                    {displayValues.checkInTime}
                   </p>
                 </div>
                 <div className="bg-slate-50 rounded-lg p-3">
                   <LogOut className="w-5 h-5 mx-auto text-red-500 mb-1" />
                   <p className="text-xs text-slate-500">Check Out</p>
                   <p className="font-semibold text-sm" data-testid="last-checkout-time">
-                    {formatTime(todayAttendance?.last_check_out)}
+                    {displayValues.checkOutTime}
                   </p>
                 </div>
                 <div className="bg-slate-50 rounded-lg p-3">
                   <Clock className="w-5 h-5 mx-auto text-blue-600 mb-1" />
                   <p className="text-xs text-slate-500">Working</p>
                   <p className="font-semibold text-sm" data-testid="working-hours">
-                    {formatMinutes(todayAttendance?.total_minutes)}
+                    {displayValues.workingHours}
                   </p>
                 </div>
               </div>
               
               {/* Check In / Check Out Buttons */}
               <div className="flex gap-2">
-                {!todayAttendance?.currently_checked_in ? (
+                {displayValues.showCheckIn ? (
                   <Button 
                     className="flex-1 bg-emerald-600 hover:bg-emerald-700"
                     onClick={handleCheckIn}
@@ -778,7 +871,7 @@ const ProfileTab = ({ user, memberships, currentShop, token, onLogout }) => {
               </div>
               
               {/* Current Status Badge */}
-              {todayAttendance && (
+              {todayAttendance?.has_attendance && (
                 <div className="text-center">
                   <Badge className={todayAttendance.currently_checked_in 
                     ? 'bg-emerald-100 text-emerald-700' 
@@ -819,23 +912,64 @@ const ProfileTab = ({ user, memberships, currentShop, token, onLogout }) => {
               <p className="text-center text-slate-500 py-4">No attendance records yet</p>
             ) : (
               <div className="space-y-2">
-                {attendanceHistory.map((record) => (
-                  <div 
-                    key={record.id} 
-                    className="flex items-center justify-between py-2 border-b last:border-0"
-                    data-testid={`history-record-${record.id}`}
-                  >
-                    <div>
-                      <p className="font-medium text-sm">{record.attendance_date}</p>
-                      <p className="text-xs text-slate-500">
-                        {formatTime(record.first_check_in)} - {formatTime(record.last_check_out)}
-                      </p>
+                {attendanceHistory.map((record) => {
+                  const recordTz = record.shop_timezone || shopTimezone;
+                  const hasMultipleEvents = record.check_events && record.check_events.length > 2;
+                  const isExpanded = expandedDays[record.id];
+                  
+                  return (
+                    <div 
+                      key={record.id} 
+                      className="border rounded-lg overflow-hidden"
+                      data-testid={`history-record-${record.id}`}
+                    >
+                      {/* Summary row */}
+                      <button
+                        className="w-full flex items-center justify-between p-3 hover:bg-slate-50"
+                        onClick={() => hasMultipleEvents && toggleDayExpansion(record.id)}
+                      >
+                        <div className="text-left">
+                          <p className="font-medium text-sm">{record.date}</p>
+                          <p className="text-xs text-slate-500">
+                            {formatTimeInShopTz(record.first_check_in, recordTz)} — {formatTimeInShopTz(record.last_check_out, recordTz)}
+                          </p>
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <Badge variant="outline" className="text-xs">
+                            {formatMinutes(record.total_minutes)}
+                          </Badge>
+                          {hasMultipleEvents && (
+                            <ChevronDown className={`w-4 h-4 text-slate-400 transition-transform ${isExpanded ? 'rotate-180' : ''}`} />
+                          )}
+                        </div>
+                      </button>
+                      
+                      {/* Expanded events */}
+                      {isExpanded && hasMultipleEvents && (
+                        <div className="border-t bg-slate-50 p-3 space-y-1">
+                          {[...record.check_events]
+                            .sort((a, b) => new Date(a.time) - new Date(b.time))
+                            .map((event, idx) => (
+                            <div key={idx} className="flex items-center gap-2 text-xs">
+                              {event.type === 'in' ? (
+                                <LogIn className="w-3 h-3 text-emerald-600" />
+                              ) : (
+                                <LogOut className="w-3 h-3 text-red-500" />
+                              )}
+                              <span className="text-slate-600">
+                                {formatTimeInShopTz(event.time, recordTz)}
+                              </span>
+                              <span className="text-slate-400">
+                                — {event.type === 'in' ? 'Check In' : 'Check Out'}
+                                {event.auto && ' (Auto)'}
+                              </span>
+                            </div>
+                          ))}
+                        </div>
+                      )}
                     </div>
-                    <Badge variant="outline" className="text-xs">
-                      {formatMinutes(record.total_minutes)}
-                    </Badge>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             )}
           </CardContent>
