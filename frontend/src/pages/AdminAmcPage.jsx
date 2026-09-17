@@ -53,6 +53,7 @@ const AdminAmcPage = () => {
   const [customerPhone, setCustomerPhone] = useState('');
   const [planName, setPlanName] = useState('monthly');
   const [totalVisits, setTotalVisits] = useState(12);
+  const [pendingVisits, setPendingVisits] = useState(12);
   const [serviceType, setServiceType] = useState('maintenance');
   const [tankSize, setTankSize] = useState('medium');
   const [startDate, setStartDate] = useState('');
@@ -95,6 +96,7 @@ const AdminAmcPage = () => {
         customer_phone: customerPhone,
         plan_name: planName,
         total_visits: totalVisits,
+        pending_visits: pendingVisits,
         service_type: serviceType,
         tank_size: tankSize,
         start_date: startDate,
@@ -116,6 +118,7 @@ const AdminAmcPage = () => {
     setCustomerPhone('');
     setPlanName('monthly');
     setTotalVisits(12);
+    setPendingVisits(12);
     setServiceType('maintenance');
     setTankSize('medium');
     setStartDate('');
@@ -172,6 +175,7 @@ const AdminAmcPage = () => {
     setPlanName(preset.name);
     if (preset.name !== 'custom') {
       setTotalVisits(preset.visits);
+      setPendingVisits(preset.visits);
       setVisitInterval(preset.interval);
     }
   };
@@ -244,16 +248,31 @@ const AdminAmcPage = () => {
 
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1.5">
-                <Label className="text-sm">Total Visits</Label>
+                <Label className="text-sm">Total Visits Agreed</Label>
                 <Input
                   data-testid="amc-total-visits"
                   type="number"
                   min="1"
                   max="52"
                   value={totalVisits}
-                  onChange={(e) => setTotalVisits(parseInt(e.target.value) || 1)}
+                  onChange={(e) => { const value = parseInt(e.target.value) || 1; setTotalVisits(value); setPendingVisits(previous => Math.min(previous, value)); }}
                 />
               </div>
+              <div className="space-y-1.5">
+                <Label className="text-sm">Pending Visits</Label>
+                <Input
+                  data-testid="amc-pending-visits"
+                  type="number"
+                  min="1"
+                  max={totalVisits}
+                  value={pendingVisits}
+                  onChange={(e) => setPendingVisits(Math.min(parseInt(e.target.value) || 1, totalVisits))}
+                />
+                <p className="text-xs text-slate-400">Visits still to be served. {totalVisits - pendingVisits} counted as already done. Scheduling starts from the start date.</p>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1.5">
                 <Label className="text-sm">Days Between Visits</Label>
                 <Input
@@ -376,16 +395,16 @@ const AdminAmcPage = () => {
               {/* Progress */}
               <div className="grid grid-cols-3 gap-2 mb-3">
                 <div className="bg-slate-50 rounded-lg p-2.5 text-center">
-                  <p className="text-lg font-bold text-slate-900">{plan.total_visits}</p>
-                  <p className="text-xs text-slate-500">Total</p>
+                  <p className="text-lg font-bold text-slate-900" data-testid={`amc-total-${plan.id}`}>{plan.total_visits}</p>
+                  <p className="text-xs text-slate-500">Total agreed</p>
                 </div>
                 <div className="bg-emerald-50 rounded-lg p-2.5 text-center">
-                  <p className="text-lg font-bold text-emerald-700">{plan.completed_visits || 0}</p>
-                  <p className="text-xs text-slate-500">Done</p>
+                  <p className="text-lg font-bold text-emerald-700" data-testid={`amc-done-${plan.id}`}>{plan.completed_visits || 0}</p>
+                  <p className="text-xs text-slate-500">Completed</p>
                 </div>
                 <div className="bg-sky-50 rounded-lg p-2.5 text-center">
-                  <p className="text-lg font-bold text-sky-700">{plan.total_visits - (plan.completed_visits || 0)}</p>
-                  <p className="text-xs text-slate-500">Left</p>
+                  <p className="text-lg font-bold text-sky-700" data-testid={`amc-pending-${plan.id}`}>{plan.pending_visits ?? (plan.total_visits - (plan.completed_visits || 0))}</p>
+                  <p className="text-xs text-slate-500">Pending</p>
                 </div>
               </div>
 

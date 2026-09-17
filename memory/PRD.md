@@ -55,9 +55,13 @@ Roles: Super Admin, Shop Admin (owner), Staff, Customer.
 - Staff self-requests approved by the owner now also create the `shop_staff` membership.
 
 ### Services / AMC
+- AMC tracks **Total agreed / Completed / Pending** separately. A mid-way contract is entered as
+  total_visits 13 + pending_visits 5 → completed 8, and only the 5 pending visits are scheduled from the
+  start date (numbered 9–13). Applies to the manual form, the API and the Excel/CSV import.
 - Reschedule (service or AMC visit) resets assignment to Unassigned for re-verification, and is blocked once the
   task is `in_progress`.
-- Bulk **Import AMC via Excel/CSV** under More → Business Management (template download, per-row error report).
+- Bulk **Import AMC via Excel/CSV** under More → Business Management (template with pending_visits,
+  per-row error report, rejects pending > total).
 
 ## Backlog
 - P1: Business summary/reporting page under More → Business (profit, visits, revenue).

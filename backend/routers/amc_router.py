@@ -44,25 +44,29 @@ async def schedule_amc_visits(
     service_type: str,
     tank_size: str,
     service_address: str,
-    tank_id: str = None  # Optional tank reference
+    tank_id: str = None,  # Optional tank reference
+    first_visit_number: int = 1,
+    agreed_total: int = None
 ):
-    """Schedule all AMC visits as bookings - SHOP-SCOPED."""
+    """Schedule the pending AMC visits as bookings - SHOP-SCOPED."""
     from datetime import datetime as dt
-    
+
     visits = []
+    agreed_total = agreed_total or total_visits
     current_date = dt.strptime(start_date, "%Y-%m-%d")
     price_range = await get_dynamic_price_range(service_type, tank_size)
-    
+
     for i in range(total_visits):
         visit_date = (current_date + timedelta(days=interval_days * i)).strftime("%Y-%m-%d")
         booking_id = str(uuid.uuid4())
         now = datetime.now(timezone.utc).isoformat()
-        
+        visit_number = first_visit_number + i
+
         booking = {
             "id": booking_id,
             "shop_id": shop_id,  # TENANT ISOLATION
             "amc_id": amc_id,
-            "visit_number": i + 1,
+            "visit_number": visit_number,
             "user_id": user_id,
             "user_name": user_name,
             "user_phone": user_phone,
@@ -72,7 +76,7 @@ async def schedule_amc_visits(
             "tank_id": tank_id,  # Customer's tank (optional)
             "date": visit_date,
             "time_slot": "10:00 AM",  # Default slot, can be rescheduled
-            "notes": f"AMC Visit {i + 1} of {total_visits}",
+            "notes": f"AMC Visit {visit_number} of {agreed_total}",
             "status": "requested",
             "price_range": price_range,
             "is_amc": True,
@@ -124,7 +128,14 @@ async def create_amc_plan(
     
     now = datetime.now(timezone.utc).isoformat()
     amc_id = str(uuid.uuid4())
-    
+
+    total_visits = int(amc_data.get("total_visits") or 12)
+    # An already-running contract is imported with the visits still pending; the rest count as served.
+    pending_visits = amc_data.get("pending_visits")
+    pending_visits = total_visits if pending_visits in [None, ""] else int(pending_visits)
+    if total_visits < 1 or not 1 <= pending_visits <= total_visits:
+        raise HTTPException(status_code=422, detail="Pending visits must be between 1 and the agreed total visits")
+
     amc_plan = {
         "id": amc_id,
         "shop_id": shop_id,  # TENANT ISOLATION
@@ -133,8 +144,9 @@ async def create_amc_plan(
         "customer_phone": customer_phone,
         "tank_id": tank_id,  # Customer's tank (optional)
         "plan_name": amc_data.get("plan_name", "Standard AMC"),
-        "total_visits": amc_data.get("total_visits", 12),
-        "completed_visits": 0,
+        "total_visits": total_visits,
+        "completed_visits": total_visits - pending_visits,
+        "pending_visits": pending_visits,
         "service_type": amc_data.get("service_type", "maintenance"),
         "tank_size": amc_data.get("tank_size", "medium"),
         "start_date": amc_data.get("start_date"),
@@ -148,12 +160,12 @@ async def create_amc_plan(
     
     await db.amc_plans.insert_one(amc_plan)
     
-    # Schedule visits - all inherit shop_id
+    # Schedule only the visits still pending; the served ones stay history, not new bookings.
     visits = await schedule_amc_visits(
         amc_id=amc_id,
         shop_id=shop_id,  # Pass shop_id for tenant isolation
         start_date=amc_plan["start_date"],
-        total_visits=amc_plan["total_visits"],
+        total_visits=amc_plan["pending_visits"],
         interval_days=amc_plan["visit_interval_days"],
         user_id=customer_id,
         user_name=customer_name,
@@ -161,7 +173,9 @@ async def create_amc_plan(
         service_type=amc_plan["service_type"],
         tank_size=amc_plan["tank_size"],
         service_address=service_address,
-        tank_id=tank_id
+        tank_id=tank_id,
+        first_visit_number=amc_plan["completed_visits"] + 1,
+        agreed_total=amc_plan["total_visits"]
     )
     
     amc_plan.pop("_id", None)
@@ -173,8 +187,8 @@ async def create_amc_plan(
 @router.get("/admin/amc/import/template")
 async def amc_import_template(shop_context: dict = Depends(get_admin_shop_context)):
     """CSV template for bulk AMC import."""
-    header = "customer_phone,customer_name,plan_name,service_type,tank_size,start_date,total_visits,visit_interval_days,notes\n"
-    sample = "9876543210,Ravi Kumar,Standard AMC,maintenance,medium,2026-07-01,12,30,Ground floor tank\n"
+    header = "customer_phone,customer_name,plan_name,service_type,tank_size,start_date,total_visits,pending_visits,visit_interval_days,notes\n"
+    sample = "9876543210,Ravi Kumar,Standard AMC,maintenance,medium,2026-07-01,13,5,30,Contract agreed for 13 visits; 5 still pending\n"
     return Response(content=header + sample, media_type="text/csv",
                     headers={"Content-Disposition": 'attachment; filename="amc-import-template.csv"', "Cache-Control": "no-store"})
 
@@ -234,10 +248,12 @@ async def import_amc_plans(file: UploadFile = File(...), shop_context: dict = De
                 "tank_size": str(row.get("tank_size") or "medium")[:50],
                 "start_date": start,
                 "total_visits": int(row.get("total_visits") or 12),
+                "pending_visits": row.get("pending_visits") or None,
                 "visit_interval_days": int(row.get("visit_interval_days") or 30),
                 "notes": str(row.get("notes") or "")[:300],
             }, None, shop_context)
-            created.append({"customer_phone": phone, "amc_id": plan["id"], "visits": plan["scheduled_visits"]})
+            created.append({"customer_phone": phone, "amc_id": plan["id"], "total_visits": plan["total_visits"],
+                            "pending_visits": plan["pending_visits"], "visits": plan["scheduled_visits"]})
         except (HTTPException, ValueError, TypeError) as e:
             errors.append(f"Row {index}: {getattr(e, 'detail', str(e))}")
     return {"imported": len(created), "failed": len(errors), "created": created, "errors": errors[:50]}
@@ -312,6 +328,13 @@ async def update_amc_plan(
     for field in allowed_fields:
         if field in update_data and update_data[field] is not None:
             update_fields[field] = update_data[field]
+
+    # Pending always follows agreed total minus served visits
+    agreed = update_fields.get("total_visits", plan["total_visits"])
+    served = update_fields.get("completed_visits", plan.get("completed_visits", 0))
+    if served > agreed:
+        raise HTTPException(status_code=422, detail="Completed visits cannot exceed the agreed total visits")
+    update_fields["pending_visits"] = agreed - served
     
     # If total_visits increased, schedule new visits
     if "total_visits" in update_fields and update_fields["total_visits"] > plan["total_visits"]:
@@ -411,7 +434,7 @@ async def complete_amc_visit(
     # Increment completed visits counter
     result = await db.amc_plans.find_one_and_update(
         {"id": amc_id, "shop_id": shop_id},  # TENANT FILTER
-        {"$inc": {"completed_visits": 1}, "$set": {"updated_at": now}},
+        {"$inc": {"completed_visits": 1, "pending_visits": -1}, "$set": {"updated_at": now}},
         return_document=True
     )
     
