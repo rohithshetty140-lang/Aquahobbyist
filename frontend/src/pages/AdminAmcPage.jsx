@@ -33,6 +33,7 @@ import {
   CheckCircle,
   Clock,
   Pencil,
+  FileDown,
   X
 } from 'lucide-react';
 import { motion } from 'framer-motion';
@@ -54,6 +55,23 @@ const AdminAmcPage = () => {
   const [planName, setPlanName] = useState('monthly');
   const [totalVisits, setTotalVisits] = useState(12);
   const [pendingVisits, setPendingVisits] = useState(12);
+  const [isExporting, setIsExporting] = useState(false);
+
+  const exportPlans = async () => {
+    setIsExporting(true);
+    try {
+      const response = await axios.get(`${API}/admin/amc/export`, { headers: getAuthHeaders(), responseType: 'blob' });
+      const link = document.createElement('a');
+      link.href = URL.createObjectURL(response.data);
+      link.download = `amc-contracts-${new Date().toISOString().slice(0, 10)}.xlsx`;
+      link.click();
+      URL.revokeObjectURL(link.href);
+      toast.success('AMC contracts exported');
+    } catch (error) {
+      toast.error(error.response?.data?.detail || 'Export failed');
+    }
+    setIsExporting(false);
+  };
   const [serviceType, setServiceType] = useState('maintenance');
   const [tankSize, setTankSize] = useState('medium');
   const [startDate, setStartDate] = useState('');
@@ -193,6 +211,17 @@ const AdminAmcPage = () => {
             </div>
             <h1 className="font-heading text-lg font-bold text-slate-900">AMC Plans</h1>
           </div>
+          <Button
+            variant="outline"
+            size="sm"
+            data-testid="export-amc-btn"
+            className="rounded-full"
+            disabled={isExporting}
+            onClick={exportPlans}
+            title="Download all contracts as Excel"
+          >
+            <FileDown className="w-4 h-4 sm:mr-1" /><span className="hidden sm:inline">{isExporting ? 'Preparing…' : 'Export'}</span>
+          </Button>
           <Button
             data-testid="create-amc-btn"
             onClick={() => setShowForm(!showForm)}

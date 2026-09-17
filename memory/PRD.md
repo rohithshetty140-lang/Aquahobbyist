@@ -62,6 +62,8 @@ Roles: Super Admin, Shop Admin (owner), Staff, Customer.
   task is `in_progress`.
 - Bulk **Import AMC via Excel/CSV** under More → Business Management (template with pending_visits,
   per-row error report, rejects pending > total).
+- **Export AMC to Excel** from the AMC Plans header (`GET /api/admin/amc/export`): customer, mobile, plan,
+  service, tank size, start date, interval, total agreed, completed, pending, next visit, status, created.
 
 ## Backlog
 - P1: Business summary/reporting page under More → Business (profit, visits, revenue).

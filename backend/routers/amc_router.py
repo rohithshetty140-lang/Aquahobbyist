@@ -277,6 +277,43 @@ async def get_all_amc_plans(
     return plans
 
 
+@router.get("/admin/amc/export")
+async def export_amc_plans(shop_context: dict = Depends(get_admin_shop_context)):
+    """Excel export of every AMC contract with agreed / completed / pending counts."""
+    from openpyxl import Workbook
+    from io import BytesIO
+
+    shop_id = shop_context["shop_id"]
+    plans = await db.amc_plans.find({"shop_id": shop_id}, {"_id": 0}).sort("created_at", -1).to_list(2000)
+    workbook = Workbook()
+    sheet = workbook.active
+    sheet.title = "AMC Contracts"
+    headers = ["Customer", "Mobile", "Plan", "Service", "Tank size", "Start date", "Interval (days)",
+               "Total agreed", "Completed", "Pending", "Next visit", "Status", "Created"]
+    sheet.append(headers)
+    for plan in plans:
+        agreed = plan.get("total_visits", 0)
+        completed = plan.get("completed_visits", 0)
+        pending = plan.get("pending_visits", max(agreed - completed, 0))
+        next_visit = await db.bookings.find_one(
+            {"amc_id": plan["id"], "shop_id": shop_id, "status": {"$nin": ["cancelled", "completed"]}},
+            {"_id": 0, "date": 1}, sort=[("date", 1)])
+        sheet.append([plan.get("customer_name", ""), plan.get("customer_phone", ""), plan.get("plan_name", ""),
+                      plan.get("service_type", ""), plan.get("tank_size", ""), plan.get("start_date", ""),
+                      plan.get("visit_interval_days", ""), agreed, completed, pending,
+                      (next_visit or {}).get("date", ""), plan.get("status", ""), (plan.get("created_at") or "")[:10]])
+    for column, width in zip("ABCDEFGHIJKLM", [22, 14, 16, 16, 12, 12, 14, 13, 11, 10, 12, 10, 12]):
+        sheet.column_dimensions[column].width = width
+    sheet.freeze_panes = "A2"
+    stream = BytesIO()
+    workbook.save(stream)
+    stamp = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    return Response(content=stream.getvalue(),
+                    media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                    headers={"Content-Disposition": f'attachment; filename="amc-contracts-{stamp}.xlsx"',
+                             "Cache-Control": "no-store"})
+
+
 @router.get("/admin/amc/{amc_id}")
 async def get_amc_plan_admin(
     amc_id: str,
