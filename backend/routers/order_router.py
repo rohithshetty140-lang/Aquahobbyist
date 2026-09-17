@@ -21,6 +21,7 @@ from services.helpers import (
     lock_slot, release_slot, check_slot_available, validate_user_address,
     get_dynamic_price_range, format_service_address, get_app_config
 )
+from routers.shop_config_router import get_shop_min_order_value
 from datetime import datetime, timezone
 from typing import List, Optional
 import uuid
@@ -122,9 +123,8 @@ async def create_product_order(
     if not items:
         raise HTTPException(status_code=400, detail="No items in order")
     
-    # Check min order value
-    config = await get_app_config()
-    min_order = config.get("min_product_order_value", 500)
+    # Check min order value (shop-specific)
+    min_order = await get_shop_min_order_value(shop_id)
     
     total = 0
     order_items = []
@@ -474,8 +474,8 @@ async def create_v2_order(
         if not products:
             raise HTTPException(status_code=400, detail="Products required for product/combined orders")
         
-        config = await get_app_config()
-        min_order = config.get("min_product_order_value", 500)
+        # Shop-specific min order value
+        min_order = await get_shop_min_order_value(shop_id)
         
         success, error, snapshots = await reserve_product_inventory(products, shop_id)
         if not success:
@@ -746,8 +746,8 @@ async def create_combined_order(
     
     # Create product order if provided
     if products_data:
-        config = await get_app_config()
-        min_order = config.get("min_product_order_value", 500)
+        # Shop-specific min order value
+        min_order = await get_shop_min_order_value(shop_id)
         
         total = 0
         order_items = []

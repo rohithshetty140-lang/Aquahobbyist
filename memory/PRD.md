@@ -1,12 +1,85 @@
 # Matsya - PRD
 
-## Current Status: ATTENDANCE BACKEND PHASE 1 COMPLETE
+## Current Status: SHOP CONFIG PHASE 1 COMPLETE
 **Date:** September 2026  
 **App Name:** Matsya (formerly Aquaworld Nature Gallery)
 
 ---
 
 ## Completed Implementation
+
+### SHOP CONFIG PHASE 1 (September 2026) ✅
+
+#### Summary
+- Fixed timezone permission: Super Admin only can modify shop timezone
+- Created shop_config foundation for shop-specific operational settings
+- Migrated shop-specific values from global app_config/business_config
+- Updated consumers to use shop-specific settings
+
+#### Timezone Permission Fix
+| Change | Before | After |
+|--------|--------|-------|
+| PATCH timezone | Owner via `get_admin_shop_context` | Super Admin via `get_super_admin` |
+| GET timezone | Owner | Owner (unchanged) |
+| Endpoint | `/api/attendance/shop/timezone` | `/api/attendance/shop/{shop_id}/timezone` |
+
+#### shop_config Collection (settings type: "shop_config")
+| Field | Type | Description |
+|-------|------|-------------|
+| type | string | Always "shop_config" |
+| shop_id | string | Shop UUID |
+| tank_sizes | array | Available tank size options |
+| min_product_order_value | number | Minimum product order amount |
+| reschedule_restriction_enabled | boolean | Enable reschedule time limit |
+| reschedule_restriction_hours | number | Hours before booking |
+| faq_responses | object | Shop-specific AI/FAQ context |
+
+#### APIs (shop_config_router.py)
+| Endpoint | Method | Access | Purpose |
+|----------|--------|--------|---------|
+| `/api/shop-config/public` | GET | Public | Get public config (tank_sizes, min_order) |
+| `/api/shop-config` | GET | Owner | Get full shop config |
+| `/api/shop-config` | PUT | Owner | Update shop config |
+| `/api/shop-config/tank-sizes` | PUT | Owner | Update tank sizes |
+| `/api/shop-config/order-settings` | PUT | Owner | Update min order value |
+| `/api/shop-config/reschedule-settings` | PUT | Owner | Update reschedule rules |
+| `/api/shop-config/faq-responses` | PUT | Owner | Update FAQ responses |
+
+#### Migration
+- Created unique index: `shop_config_unique_idx` on (type, shop_id)
+- Migrated 2 active shops from global config
+- Preserved global app_config/business_config for fallback
+- Migration log: `/app/mongodb_backup/phase1_migration_log.json`
+
+#### Updated Consumers
+| Consumer | Change |
+|----------|--------|
+| order_router.py | Uses `get_shop_min_order_value(shop_id)` |
+| booking_router.py | Uses `get_shop_reschedule_settings(shop_id)` |
+| chat_router.py | Uses `get_shop_faq_responses(shop_id)` |
+| config_router.py | `/config/public` supports X-Shop-Id header |
+
+#### Fallback Behavior
+- If no shop_config exists, falls back to global app_config/business_config
+- Gradual migration: consumers prefer shop_config, fallback to global
+
+#### Tests
+- Attendance tests: 21/21 PASS (including new timezone permission tests)
+- Shop context tests: 30/30 PASS
+- Staff management tests: 6/6 PASS
+
+#### Files Changed
+- `/app/backend/routers/attendance_router.py` - Timezone permission fix
+- `/app/backend/routers/shop_config_router.py` - NEW
+- `/app/backend/routers/order_router.py` - Uses shop min order
+- `/app/backend/routers/booking_router.py` - Uses shop reschedule settings
+- `/app/backend/routers/chat_router.py` - Uses shop FAQ responses
+- `/app/backend/routers/config_router.py` - X-Shop-Id support
+- `/app/backend/server.py` - Registered shop_config_router
+- `/app/backend/tests/test_attendance.py` - Updated timezone tests
+- `/app/backend/migrations/phase1_shop_config_migration.py` - NEW
+
+---
 
 ### STAFF ATTENDANCE - PHASE 1 BACKEND (September 2026) ✅
 

@@ -1,0 +1,31 @@
+{
+  "timestamp": "2026-09-17T00:15:38.965566+00:00",
+  "source": {
+    "app_config": true,
+    "business_config": true
+  },
+  "shops_migrated": [
+    {
+      "shop_id": "943dccc3-5e1a-4fcf-b21b-fed62d18c0d1",
+      "shop_name": "TEST Shop 6660",
+      "values": {
+        "min_product_order_value": 100,
+        "reschedule_restriction_enabled": true,
+        "tank_sizes_count": 5,
+        "faq_count": 0
+      }
+    },
+    {
+      "shop_id": "545646d9-d28c-44a6-b60e-9ccfa161f796",
+      "shop_name": "ABC Test Shop 1",
+      "values": {
+        "min_product_order_value": 100,
+        "reschedule_restriction_enabled": true,
+        "tank_sizes_count": 5,
+        "faq_count": 0
+      }
+    }
+  ],
+  "shops_skipped": [],
+  "shops_system": []
+}

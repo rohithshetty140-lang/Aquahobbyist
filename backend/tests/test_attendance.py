@@ -49,12 +49,12 @@ def _login(phone: str, pin: str = "1234") -> str:
     return r.json()["token"]
 
 
-def _hdr(token: str, shop_id: str) -> dict:
+def _hdr(token: str, shop_id: str = None) -> dict:
     """Create auth headers."""
-    return {
-        "Authorization": f"Bearer {token}",
-        "X-Shop-Id": shop_id
-    }
+    headers = {"Authorization": f"Bearer {token}"}
+    if shop_id:
+        headers["X-Shop-Id"] = shop_id
+    return headers
 
 
 # Fixtures
@@ -88,26 +88,36 @@ def super_admin_token():
 class TestShopTimezoneSetup:
     """Setup shop timezone before running attendance tests."""
     
-    def test_set_shop_a_timezone(self, owner_a_token):
-        """Set Shop A timezone to Asia/Kolkata."""
+    def test_set_shop_a_timezone(self, super_admin_token):
+        """Set Shop A timezone to Asia/Kolkata (Super Admin only)."""
         r = requests.patch(
-            f"{BASE_URL}/api/attendance/shop/timezone",
+            f"{BASE_URL}/api/attendance/shop/{SHOP_A_ID}/timezone",
             json={"timezone": "Asia/Kolkata"},
-            headers=_hdr(owner_a_token, SHOP_A_ID),
+            headers=_hdr(super_admin_token),
             timeout=20
         )
         assert r.status_code == 200, f"Failed: {r.text}"
         assert r.json()["timezone"] == "Asia/Kolkata"
     
-    def test_set_shop_b_timezone(self, owner_b_token):
-        """Set Shop B timezone to Asia/Kolkata."""
+    def test_set_shop_b_timezone(self, super_admin_token):
+        """Set Shop B timezone to Asia/Kolkata (Super Admin only)."""
         r = requests.patch(
-            f"{BASE_URL}/api/attendance/shop/timezone",
+            f"{BASE_URL}/api/attendance/shop/{SHOP_B_ID}/timezone",
             json={"timezone": "Asia/Kolkata"},
-            headers=_hdr(owner_b_token, SHOP_B_ID),
+            headers=_hdr(super_admin_token),
             timeout=20
         )
         assert r.status_code == 200, f"Failed: {r.text}"
+    
+    def test_owner_cannot_set_timezone(self, owner_a_token):
+        """Verify Owner cannot modify timezone (Super Admin only)."""
+        r = requests.patch(
+            f"{BASE_URL}/api/attendance/shop/{SHOP_A_ID}/timezone",
+            json={"timezone": "America/New_York"},
+            headers=_hdr(owner_a_token),
+            timeout=20
+        )
+        assert r.status_code == 403, f"Expected 403, got {r.status_code}: {r.text}"
     
     def test_get_shop_timezone(self, owner_a_token):
         """Verify shop timezone is set."""

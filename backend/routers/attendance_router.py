@@ -20,7 +20,7 @@ TIMESTAMP RULES:
 
 from fastapi import APIRouter, HTTPException, Depends, Query, Request
 from database import db
-from auth import get_current_user, get_admin_user, get_staff_user
+from auth import get_current_user, get_admin_user, get_staff_user, get_super_admin
 from shop_context import (
     get_admin_shop_context, get_staff_shop_context, get_shop_context
 )
@@ -344,19 +344,25 @@ async def get_shop_timezone(
     }
 
 
-@router.patch("/shop/timezone")
+@router.patch("/shop/{shop_id}/timezone")
 async def set_shop_timezone(
+    shop_id: str,
     timezone_data: dict,
-    request: Request,
-    shop_context: dict = Depends(get_admin_shop_context)
+    current_user: dict = Depends(get_super_admin)
 ):
     """
     Set shop timezone.
     
-    Owner/Admin only.
+    SUPER ADMIN ONLY.
+    Owner/Staff/Customer cannot modify timezone.
     Uses IANA timezone names (e.g., 'Asia/Kolkata').
+    
+    The shop_id in URL is validated against actual shop existence.
     """
-    shop_id = shop_context["shop_id"]
+    # Verify shop exists
+    shop = await db.shops.find_one({"id": shop_id}, {"_id": 0, "id": 1, "name": 1})
+    if not shop:
+        raise HTTPException(status_code=404, detail="Shop not found")
     
     timezone_name = timezone_data.get("timezone")
     if not timezone_name:
@@ -370,6 +376,8 @@ async def set_shop_timezone(
         return {
             "success": True,
             "message": f"Shop timezone set to {timezone_name}",
+            "shop_id": shop_id,
+            "shop_name": shop.get("name"),
             "timezone": timezone_name
         }
     except ValueError as e:

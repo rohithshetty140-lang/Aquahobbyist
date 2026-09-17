@@ -23,6 +23,7 @@ from services.helpers import (
     lock_slot, release_slot, check_slot_available, validate_user_address,
     get_dynamic_price_range, format_service_address, get_app_config
 )
+from routers.shop_config_router import get_shop_reschedule_settings
 from models.schemas import (
     BookingCreate, BookingCreateWithExtras, BookingResponse,
     BookingStatusUpdate, FinalPriceUpdate, UserRescheduleRequest
@@ -73,12 +74,25 @@ def _normalize_slot_settings(settings):
     return settings
 
 
-async def check_reschedule_restriction(booking_date: str, booking_time: str) -> tuple:
-    """Check if reschedule is allowed based on time restriction."""
-    config = await get_app_config()
-    if not config.get("reschedule_restriction_enabled", False):
-        return True, ""
-    restriction_hours = config.get("reschedule_restriction_hours", 24)
+async def check_reschedule_restriction(booking_date: str, booking_time: str, shop_id: str = None) -> tuple:
+    """
+    Check if reschedule is allowed based on time restriction.
+    
+    Uses shop-specific settings if shop_id provided, falls back to global.
+    """
+    if shop_id:
+        # Use shop-specific settings
+        settings = await get_shop_reschedule_settings(shop_id)
+        if not settings.get("enabled", False):
+            return True, ""
+        restriction_hours = settings.get("hours", 24)
+    else:
+        # Fallback to global app_config
+        config = await get_app_config()
+        if not config.get("reschedule_restriction_enabled", False):
+            return True, ""
+        restriction_hours = config.get("reschedule_restriction_hours", 24)
+    
     try:
         from datetime import datetime as dt
         booking_dt = dt.strptime(f"{booking_date} {booking_time}", "%Y-%m-%d %I:%M %p")
@@ -351,7 +365,7 @@ async def user_reschedule_booking(
     if not await validate_user_address(user):
         raise HTTPException(status_code=400, detail="Please set your service address before rescheduling.")
 
-    can_reschedule, msg = await check_reschedule_restriction(booking["date"], booking["time_slot"])
+    can_reschedule, msg = await check_reschedule_restriction(booking["date"], booking["time_slot"], booking.get("shop_id"))
     if not can_reschedule:
         raise HTTPException(status_code=400, detail=msg)
 

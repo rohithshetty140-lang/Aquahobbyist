@@ -1,9 +1,11 @@
 """Chat router - AI chat with OpenAI integration."""
-from fastapi import APIRouter, HTTPException, Depends
+from fastapi import APIRouter, HTTPException, Depends, Header
 from database import db
 from auth import get_current_user
 from services.helpers import get_app_config
+from routers.shop_config_router import get_shop_faq_responses
 from datetime import datetime, timezone, date
+from typing import Optional
 import uuid
 import os
 import logging
@@ -13,17 +15,25 @@ router = APIRouter(tags=["chat"])
 
 
 async def get_business_config():
-    """Get business configuration from database."""
+    """Get business configuration from database (legacy fallback)."""
     config = await db.settings.find_one({"type": "business_config"}, {"_id": 0})
     if not config:
         return {}
     return config
 
 
-async def get_faq_response(keyword: str) -> str:
-    """Get FAQ response for a keyword."""
-    config = await get_business_config()
-    faq = config.get("faq_responses", {})
+async def get_faq_response(keyword: str, shop_id: str = None) -> str:
+    """
+    Get FAQ response for a keyword.
+    
+    Uses shop-specific FAQ if shop_id provided, falls back to global.
+    """
+    if shop_id:
+        faq = await get_shop_faq_responses(shop_id)
+    else:
+        config = await get_business_config()
+        faq = config.get("faq_responses", {})
+    
     keyword_lower = keyword.lower()
     for key, response in faq.items():
         if key in keyword_lower:
@@ -77,22 +87,32 @@ async def get_chat_usage(current_user: dict = Depends(get_current_user)):
 
 
 @router.get("/chat/faq")
-async def get_faq_list():
-    """Get list of FAQ topics."""
-    config = await get_business_config()
-    faq = config.get("faq_responses", {})
+async def get_faq_list(
+    x_shop_id: Optional[str] = Header(None, alias="X-Shop-Id")
+):
+    """Get list of FAQ topics (optionally shop-specific)."""
+    if x_shop_id:
+        faq = await get_shop_faq_responses(x_shop_id)
+    else:
+        config = await get_business_config()
+        faq = config.get("faq_responses", {})
     return {"topics": list(faq.keys())}
 
 
 @router.post("/chat")
-async def chat_with_ai(message_data: dict, current_user: dict = Depends(get_current_user)):
-    """Chat with AI assistant."""
+async def chat_with_ai(
+    message_data: dict, 
+    current_user: dict = Depends(get_current_user),
+    x_shop_id: Optional[str] = Header(None, alias="X-Shop-Id")
+):
+    """Chat with AI assistant (optionally shop-scoped)."""
     message = message_data.get("message", "").strip()
     if not message:
         raise HTTPException(status_code=400, detail="Message required")
     
     # Check for FAQ match first (doesn't count against limit)
-    faq_response = await get_faq_response(message)
+    # Use shop-specific FAQ if shop_id provided
+    faq_response = await get_faq_response(message, x_shop_id)
     if faq_response:
         return {"response": faq_response, "source": "faq"}
     

@@ -1,9 +1,9 @@
 """Config router - Business config, app settings, social links, UPI."""
-from fastapi import APIRouter, HTTPException, Depends
+from fastapi import APIRouter, HTTPException, Depends, Header
 from database import db
 from auth import get_current_user, get_admin_user, get_super_admin
 from datetime import datetime, timezone
-from typing import List
+from typing import List, Optional
 
 router = APIRouter(tags=["config"])
 
@@ -93,23 +93,37 @@ async def get_business_config():
 
 # ============== PUBLIC CONFIG ==============
 @router.get("/config/public")
-async def get_public_config():
-    """Get public configuration (no auth required)."""
+async def get_public_config(
+    x_shop_id: Optional[str] = Header(None, alias="X-Shop-Id")
+):
+    """
+    Get public configuration (no auth required).
+    
+    If X-Shop-Id provided, returns shop-specific tank_sizes and min_order.
+    Otherwise falls back to global business_config/app_config.
+    """
     config = await get_business_config()
     
-    # Also get app config for min order value and AI settings
+    # Get app config for AI settings (platform-wide)
     app_config = await db.settings.find_one({"type": "app_config"}, {"_id": 0})
-    min_order = 0  # Default to 0 (no minimum)
     ai_enabled = True  # Default to enabled
     if app_config:
-        min_order = app_config.get("min_product_order_value", 0)
         ai_enabled = app_config.get("ai_enabled", True)
     
-    # Get UPI settings
+    # Get shop-specific values if shop_id provided
+    if x_shop_id:
+        from routers.shop_config_router import get_shop_tank_sizes, get_shop_min_order_value
+        tank_sizes = await get_shop_tank_sizes(x_shop_id)
+        min_order = await get_shop_min_order_value(x_shop_id)
+    else:
+        tank_sizes = config.get("tank_sizes", [])
+        min_order = app_config.get("min_product_order_value", 0) if app_config else 0
+    
+    # Get UPI settings (still global for now - future migration)
     upi_settings = await db.settings.find_one({"type": "upi_settings"}, {"_id": 0})
     
     return {
-        "tank_sizes": config.get("tank_sizes", []),
+        "tank_sizes": tank_sizes,
         "time_slots": config.get("time_slots", []),
         "working_days": config.get("working_days", {}),
         "payment_methods": config.get("payment_methods", []),

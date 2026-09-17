@@ -1,0 +1,210 @@
+{
+  "timestamp": "2026-09-17T00:10:56.591576",
+  "settings": [
+    {
+      "type": "slots",
+      "disabled_dates": [
+        "2026-02-02",
+        "2026-02-09",
+        "2026-02-16",
+        "2026-02-23",
+        "2026-08-11"
+      ],
+      "time_slots": [
+        "10:00 AM",
+        "11:00 AM",
+        "12:00 PM",
+        "03:00 PM",
+        "04:00 PM",
+        "05:00 PM"
+      ],
+      "updated_at": "2026-08-06T16:52:19.538498+00:00",
+      "working_days": [
+        "Sunday",
+        "Tuesday",
+        "Wednesday",
+        "Thursday",
+        "Friday",
+        "Saturday"
+      ],
+      "day_slots": {
+        "Monday": [
+          "07:00 PM",
+          "08:00 PM"
+        ],
+        "Tuesday": [
+          "07:00 PM",
+          "08:00 PM"
+        ],
+        "Wednesday": [
+          "07:00 PM",
+          "08:00 PM"
+        ],
+        "Thursday": [
+          "07:00 PM",
+          "08:00 PM"
+        ],
+        "Friday": [
+          "07:00 PM",
+          "08:00 PM"
+        ],
+        "Saturday": [
+          "05:00 PM",
+          "06:00 PM",
+          "07:00 PM",
+          "08:00 PM"
+        ],
+        "Sunday": [
+          "09:00 AM",
+          "10:00 AM",
+          "11:00 AM",
+          "12:00 PM",
+          "02:00 PM",
+          "03:00 PM",
+          "04:00 PM",
+          "05:00 PM",
+          "06:00 PM",
+          "07:00 PM"
+        ]
+      }
+    },
+    {
+      "type": "social",
+      "instagram_link": null,
+      "updated_at": "2026-01-16T10:30:45.819706+00:00",
+      "whatsapp_link": null,
+      "whatsapp_number": null
+    },
+    {
+      "type": "app_config",
+      "admin_phone": "9221802706",
+      "ai_daily_limit": 3,
+      "ai_enabled": true,
+      "min_product_order_value": 100,
+      "reschedule_restriction_enabled": true,
+      "reschedule_restriction_hours": 24,
+      "updated_at": "2026-07-02T21:26:26.867812+00:00"
+    },
+    {
+      "type": "upi",
+      "updated_at": "2026-03-19T00:36:13.261015+00:00",
+      "upi_enabled": true,
+      "upi_id": "",
+      "upi_number": "0000009876",
+      "upi_qr_url": "/api/uploads/a1c21110-cf3c-4688-9e27-c81bdd1719ab.png"
+    },
+    {
+      "type": "business_config",
+      "tank_sizes": [
+        {
+          "key": "small",
+          "label": "Small (up to 20 gallons)",
+          "sort_order": 1
+        },
+        {
+          "key": "medium",
+          "label": "Medium (20-50 gallons)",
+          "sort_order": 2
+        },
+        {
+          "key": "large",
+          "label": "Large (50+ gallons)",
+          "sort_order": 3
+        },
+        {
+          "key": "xlarge",
+          "label": "Extra Large (100+ gallons)",
+          "sort_order": 4
+        },
+        {
+          "key": "xxlarge",
+          "label": "XXL (200+ gallons)",
+          "sort_order": 5
+        }
+      ],
+      "updated_at": "2026-07-05T13:25:31.148520+00:00",
+      "business_info": {
+        "name": "Aquaworld Nature Gallery",
+        "tagline": "Professional Aquarium Service",
+        "location": "Hiranandani, Thane",
+        "whatsapp": "919221802706",
+        "instagram": "@aquaworld"
+      }
+    },
+    {
+      "type": "social_links",
+      "facebook": "",
+      "instagram": "https://instagram.com/test_aqua",
+      "updated_at": "2026-09-16T23:47:52.442379+00:00",
+      "whatsapp": "+919999999999",
+      "youtube": "",
+      "instagram_link": "https://instagram.com/test_aqua",
+      "whatsapp_link": "https://wa.me/919999999999",
+      "whatsapp_number": "+919999999999"
+    },
+    {
+      "type": "upi_settings",
+      "updated_at": "2026-07-03T10:16:18.059669+00:00",
+      "upi_enabled": true,
+      "upi_id": "8369748043@phdfc",
+      "upi_number": "8369748043",
+      "upi_qr_url": "/api/uploads/upload_36500ae6dc4c.jpg"
+    }
+  ],
+  "shops": [
+    {
+      "id": "943dccc3-5e1a-4fcf-b21b-fed62d18c0d1",
+      "name": "TEST Shop 6660",
+      "address": "123 Test Lane",
+      "city": "Thane",
+      "pincode": "400601",
+      "gst_number": "GST1234",
+      "business_phone": "9999999999",
+      "description": "Test description",
+      "owner_id": "df731580-2eba-478f-8de4-a13855c579e9",
+      "owner_name": "TEST Customer RR",
+      "owner_phone": "9584533999",
+      "status": "active",
+      "created_at": "2026-06-28T08:51:35.337216+00:00",
+      "activated_at": "2026-06-28T08:51:36.394881+00:00",
+      "timezone": "Asia/Kolkata",
+      "updated_at": "2026-09-16T23:48:20.409949+00:00"
+    },
+    {
+      "id": "545646d9-d28c-44a6-b60e-9ccfa161f796",
+      "name": "ABC Test Shop 1",
+      "address": "Thane west ",
+      "city": "Thane",
+      "pincode": "400615",
+      "gst_number": "",
+      "business_phone": "8369748043",
+      "description": "",
+      "owner_id": "0f478d07-73cc-4ed4-9b18-95b29fd2e7e4",
+      "owner_name": "Rohit shetty",
+      "owner_phone": "8369748043",
+      "status": "active",
+      "created_at": "2026-06-28T08:53:03.202643+00:00",
+      "activated_at": "2026-06-28T08:54:54.302712+00:00",
+      "timezone": "Asia/Kolkata",
+      "updated_at": "2026-09-16T23:48:20.946716+00:00"
+    },
+    {
+      "id": "00000000-0000-0000-0000-000000000001",
+      "name": "Legacy Data (System)",
+      "code": "LEGACY",
+      "description": "System shop for historical data migrated before multi-shop support",
+      "status": "system",
+      "is_system": true,
+      "owner_id": null,
+      "owner_name": "System",
+      "owner_phone": null,
+      "address": "System",
+      "city": "System",
+      "pincode": "000000",
+      "gst_number": null,
+      "business_phone": null,
+      "created_at": "2026-09-16T22:09:33.950722+00:00",
+      "migrated_data": true
+    }
+  ]
+}
