@@ -77,6 +77,17 @@ async def create_indexes():
     """Create MongoDB indexes for performance."""
     try:
         await db.users.create_index("phone", unique=True)
+        await db.auth_rate_limits.create_index("id", unique=True)
+        await db.auth_rate_limits.create_index("expires_at", expireAfterSeconds=0)
+        await db.shop_staff.create_index("staff_id", unique=True, name="one_active_staff_shop", partialFilterExpression={"status": "active"})
+        await db.staff_employment_history.create_index("id", unique=True)
+        await db.staff_invitations.create_index("id", unique=True)
+        await db.staff_invitations.create_index([("shop_id", 1), ("phone", 1)], unique=True, partialFilterExpression={"status": "pending"})
+        await db.staff_daily_notes.create_index([("shop_id", 1), ("staff_id", 1), ("date", 1)], unique=True)
+        await db.staff_leave_requests.create_index([("shop_id", 1), ("staff_id", 1), ("date", 1)], unique=True)
+        await db.settings.create_index([("type", 1), ("shop_id", 1)], name="one_shop_payment_config", unique=True, partialFilterExpression={"type": "upi_settings", "shop_id": {"$type": "string"}})
+        await db.product_orders.create_index([("shop_id", 1), ("user_id", 1), ("checkout_key", 1)], unique=True, partialFilterExpression={"checkout_key": {"$type": "string"}})
+        await db.product_orders.create_index([("shop_id", 1), ("razorpay_order_id", 1)])
         await db.users.create_index("roles")
         await db.bookings.create_index("user_id")
         await db.bookings.create_index("user_phone")
@@ -84,7 +95,12 @@ async def create_indexes():
         await db.bookings.create_index("status")
         await db.bookings.create_index("amc_id")
         await db.bookings.create_index([("date", 1), ("time_slot", 1)])
-        await db.slot_locks.create_index([("date", 1), ("time_slot", 1)], unique=True)
+        # A slot is unique within a shop, not across the entire platform.
+        await db.slot_locks.create_index([("shop_id", 1), ("date", 1), ("time_slot", 1)], unique=True)
+        indexes = await db.slot_locks.index_information()
+        if "date_1_time_slot_1" in indexes:
+            await db.slot_locks.drop_index("date_1_time_slot_1")
+        await db.work_items.create_index("id", unique=True)
         await db.product_orders.create_index("user_id")
         await db.product_orders.create_index("user_phone")
         await db.product_orders.create_index("status")

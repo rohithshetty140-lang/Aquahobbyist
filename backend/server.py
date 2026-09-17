@@ -47,6 +47,9 @@ from routers.tank_notes_router import router as tank_notes_router
 from routers.staff_router import router as staff_router
 from routers.attendance_router import router as attendance_router
 from routers.shop_config_router import router as shop_config_router
+from routers.business_router import router as business_router
+from routers.staff_invitation_router import router as staff_invitation_router
+from routers.workforce_router import router as workforce_router
 
 # Logging
 logging.basicConfig(level=logging.INFO, format='%(asctime)s - %(name)s - %(levelname)s - %(message)s')
@@ -62,8 +65,8 @@ app = FastAPI(
 # CORS middleware
 app.add_middleware(
     CORSMiddleware,
-    allow_credentials=True,
-    allow_origins=os.environ.get('CORS_ORIGINS', '*').split(','),
+    allow_credentials=False,
+    allow_origins=os.environ['CORS_ORIGINS'].split(','),
     allow_methods=["*"],
     allow_headers=["*"],
 )
@@ -87,6 +90,9 @@ app.include_router(tank_notes_router, prefix="/api")
 app.include_router(staff_router, prefix="/api")
 app.include_router(attendance_router, prefix="/api")
 app.include_router(shop_config_router, prefix="/api")
+app.include_router(business_router, prefix="/api")
+app.include_router(staff_invitation_router, prefix="/api")
+app.include_router(workforce_router, prefix="/api")
 app.include_router(auth_pin_router)  # PIN auth endpoints under /api/auth
 
 

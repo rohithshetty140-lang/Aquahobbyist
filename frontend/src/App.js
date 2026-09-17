@@ -1,7 +1,8 @@
 import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 import { Toaster } from "@/components/ui/sonner";
 import { AuthProvider, useAuth, ROLE_SHOP_ADMIN, ROLE_SUPER_ADMIN, ROLE_EMPLOYEE, ROLE_CUSTOMER } from "@/context/AuthContext";
-import { ShopProvider } from "@/context/ShopContext";
+import { ShopProvider, useShop } from "@/context/ShopContext";
+import { ShopScope } from "@/components/ShopScope";
 import LoginPage from "@/pages/LoginPage";
 import HomePage from "@/pages/HomePage";
 import CustomerHome from "@/pages/CustomerHome";
@@ -34,6 +35,12 @@ import StaffDashboardPage from "@/pages/StaffDashboardPage";
 import StaffTaskApp from "@/pages/StaffTaskApp";
 import BusinessPage from "@/pages/BusinessPage";
 import OwnerAttendancePage from "@/pages/OwnerAttendancePage";
+import PlatformShopsPage from "@/pages/PlatformShopsPage";
+import ShopInformationPage from "@/pages/ShopInformationPage";
+import CustomerExportPage from "@/pages/CustomerExportPage";
+import ProductCategoriesPage from "@/pages/ProductCategoriesPage";
+import OwnerMorePage from "@/pages/OwnerMorePage";
+import { OwnerFrame } from '@/components/owner/OwnerFrame';
 import "@/App.css";
 
 const ProtectedRoute = ({ children, requiredRoles = [], staffOnly = false, adminOnly = false }) => {
@@ -100,6 +107,7 @@ const RoleBasedLanding = () => {
 
 function AppRoutes() {
   const { user, loading } = useAuth();
+  const { currentShopId, mode } = useShop();
   
   if (loading) {
     return (
@@ -110,7 +118,7 @@ function AppRoutes() {
   }
 
   return (
-    <Routes>
+    <Routes key={`${mode}-${currentShopId || 'none'}`}>
       <Route path="/login" element={user ? <Navigate to="/" replace /> : <LoginPage />} />
       
       {/* Role-Based Landing */}
@@ -121,6 +129,8 @@ function AppRoutes() {
       } />
       
       {/* Customer Routes */}
+      <Route path="/staff/tasks" element={<ProtectedRoute requiredRoles={[ROLE_EMPLOYEE]}><StaffTaskApp /></ProtectedRoute>} />
+      <Route path="/staff/profile" element={<ProtectedRoute requiredRoles={[ROLE_EMPLOYEE]}><StaffTaskApp /></ProtectedRoute>} />
       <Route path="/customer" element={
         <ProtectedRoute>
           <CustomerHome />
@@ -206,6 +216,8 @@ function AppRoutes() {
       } />
       
       {/* Business Hub - Shop Owner Business Management */}
+      <Route path="/shop/more" element={<ProtectedRoute requiredRoles={[ROLE_SHOP_ADMIN, ROLE_SUPER_ADMIN]}><OwnerMorePage /></ProtectedRoute>} />
+      <Route path="/shop/settings" element={<ProtectedRoute requiredRoles={[ROLE_SHOP_ADMIN, ROLE_SUPER_ADMIN]}><AdminSettingsPage /></ProtectedRoute>} />
       <Route path="/shop/business" element={
         <ProtectedRoute requiredRoles={[ROLE_SHOP_ADMIN, ROLE_SUPER_ADMIN]}>
           <BusinessPage />
@@ -220,6 +232,12 @@ function AppRoutes() {
       } />
       
       {/* Super Admin Dashboard */}
+      <Route path="/shop/information" element={<ProtectedRoute requiredRoles={[ROLE_SHOP_ADMIN]}><ShopInformationPage /></ProtectedRoute>} />
+      <Route path="/shop/customers" element={<ProtectedRoute requiredRoles={[ROLE_SHOP_ADMIN]}><CustomerExportPage /></ProtectedRoute>} />
+      <Route path="/shop/categories" element={<ProtectedRoute requiredRoles={[ROLE_SHOP_ADMIN]}><ProductCategoriesPage /></ProtectedRoute>} />
+      <Route path="/admin/shops" element={<ProtectedRoute requiredRoles={[ROLE_SUPER_ADMIN]}><PlatformShopsPage /></ProtectedRoute>} />
+      <Route path="/admin/analytics" element={<ProtectedRoute requiredRoles={[ROLE_SUPER_ADMIN]}><SuperAdminDashboard /></ProtectedRoute>} />
+      <Route path="/super-admin/settings" element={<ProtectedRoute requiredRoles={[ROLE_SUPER_ADMIN]}><AdminSettingsPage /></ProtectedRoute>} />
       <Route path="/super-admin" element={
         <ProtectedRoute requiredRoles={[ROLE_SUPER_ADMIN]}>
           <SuperAdminDashboard />
@@ -295,7 +313,7 @@ function App() {
     <BrowserRouter>
       <AuthProvider>
         <ShopProvider>
-          <AppRoutes />
+          <ShopScope><OwnerFrame><AppRoutes /></OwnerFrame></ShopScope>
           <Toaster position="top-center" richColors />
         </ShopProvider>
       </AuthProvider>

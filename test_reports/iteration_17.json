@@ -1,0 +1,67 @@
+{
+  "summary": "Executed combined backend+frontend regression for auth hardening, business hub pages, categories/products, super-admin pages, and P0 booking/work-table suite on public preview URL.",
+  "backend_issues": {
+    "critical": [
+      {
+        "endpoint": "GET /api/admin/services",
+        "issue": "When called by super-admin without X-Shop-Id, API returns scoped services (HTTP 200) using stored current_shop_id fallback instead of requiring explicit shop context (expected 400 per regression policy).",
+        "priority": "HIGH"
+      }
+    ],
+    "minor": []
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [
+      {
+        "flow": "Owner login via login UI",
+        "issue": "Owner A account has recovery_configured=false, so UI remains in one-time recovery setup flow and does not route to dashboard until setup is completed. For this pass, owner business pages were tested via valid API token injection to avoid mutating real recovery answers.",
+        "affected_selectors": [
+          "[data-testid=\"login-btn\"]",
+          "[data-testid=\"recovery-setup-btn\"]"
+        ]
+      }
+    ],
+    "design_issues": [
+      {
+        "screen": "Super Admin Settings (mobile 390x844)",
+        "issues": [
+          "Very low contrast in the Admin Access card text against light background, reducing readability."
+        ]
+      }
+    ]
+  },
+  "test_report_links": [
+    "/app/backend/tests/test_iteration17_auth_business.py",
+    "/app/backend/tests/test_p0_shop_superadmin_booking.py",
+    "/app/backend/tests/test_task_assignment_workflow.py",
+    "/app/test_reports/pytest/iteration17_backend.xml"
+  ],
+  "action_items": [
+    "Enforce explicit shop context for scoped admin pricing endpoints (or align acceptance tests/spec if fallback-by-current-shop is intentional).",
+    "Review owner onboarding rollout: if account recovery setup is intentionally mandatory, ensure product requirement explicitly reflects this for real owner flows.",
+    "Improve mobile contrast on /super-admin/settings admin-access card.",
+    "Retest lockout-negative tests on fresh disposable users after lock windows where needed for deterministic CI runs."
+  ],
+  "critical_code_review_comments": [
+    "shop_context.py auto-falls back to users.current_shop_id when X-Shop-Id is absent; this weakens explicit scoping guarantees for admin endpoints.",
+    "backend/.env currently sets CORS_ORIGINS='*' with allow_credentials=True in FastAPI CORS middleware, which is an unsafe/invalid configuration for credentialed browser requests.",
+    "Legacy recommendation route behavior is now 410; regression test was updated accordingly to prevent false failures."
+  ],
+  "updated_files": [
+    "/app/backend/tests/test_iteration17_auth_business.py",
+    "/app/backend/tests/test_p0_shop_superadmin_booking.py",
+    "/app/backend/tests/test_task_assignment_workflow.py",
+    "/app/memory/test_credentials.md",
+    "/app/test_reports/iteration_17.json"
+  ],
+  "success_rate": {
+    "backend": "89% (41 passed, 4 skipped, 1 failed)",
+    "frontend": "92% (desktop+mobile critical routes and integrations passed; one owner-login setup caveat)"
+  },
+  "seed_data_creation": "Created/used disposable QA auth users: 7000091701 (lockout scenarios) and 7000091702 (reset/token_version scenarios). Temporary categories/products/services/work-items were created during tests; cleanup is partial for audit-preserving flows.",
+  "retest_needed": true,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Use strict viewports only: desktop 1920x800, mobile 390x844. Owner A UI login currently enters recovery setup (recovery_configured=false), so token injection was used to validate Business Hub routes without modifying real answers. Super-admin login with 9221802706/1595 works. QA credentials were updated in /app/memory/test_credentials.md immediately after mutation.",
+  "rca of the issue": "Repro: login as super-admin, call GET /api/admin/services without X-Shop-Id. Result=200 with services from shop_id=545646d9... Root cause: get_admin_shop_context -> authorize_shop_access -> _get_requested_shop_id falls back to users.current_shop_id when header is missing. Mitigation: for strictly shop-scoped admin resources, require explicit X-Shop-Id (or enforce fail-fast when missing) instead of implicit fallback."
+}

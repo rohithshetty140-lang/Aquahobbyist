@@ -1,3 +1,9 @@
+## CRITICAL ownership correction — user approved 2026-09-17
+- **ABC Test Shop 1** (`545646d9-d28c-44a6-b60e-9ccfa161f796`) now correctly belongs to **8369748043**, user `ed1eac5a-29dc-4d4e-a726-90a55d6ebf44`, display name ROHIT SHETTY. Its PIN is **UNKNOWN / NOT PROVIDED**. Do not guess or reset it.
+- Former test-owner account **2222222222** (`0f478d07-73cc-4ed4-9b18-95b29fd2e7e4`) no longer owns that shop. Do NOT restore its ownership during test cleanup. Older ownership labels below are historical only.
+- Legacy tests that assume account2222222222 owns shop545646... are now obsolete fixtures. Use disposable QA shops/owners for multi-tenant tests instead; never modify confirmed ownership.
+- User8369748043 retains last role Customer intentionally; switch to Owner on Home to manage its newly repaired shop. No PIN/role changes were made.
+
 # Test Credentials
 
 ## Shops
@@ -45,19 +51,40 @@
 - **Connected Shops**: Shop A, Shop B
 - **Tank ID**: `17b64476-dcc2-4b23-b07a-d13d50a57a65`
 
+### Isolated QA Auth User (Disposable)
+- **Phone**: 7000091701
+- **Name**: QA Freshwater Hobbyist
+- **PIN**: 2468 (current as of iteration 17; reset-to-7531 test skipped due active lock window)
+- **Recovery Answers**: favourite colour = "Sky Blue", mother name = "Meera"
+- **Roles**: customer
+- **Status**: LOCKED during iteration-17 negative lockout tests; reuse after lock window only
+
+### Isolated QA Reset User (Disposable)
+- **Phone**: 7000091702
+- **Name**: QA Reset Freshwater
+- **PIN**: 9753 (updated via reset from old 8642 during iteration 17)
+- **Recovery Answers**: favourite colour = "Aqua", mother name = "Latha"
+- **Roles**: customer
+- **Status**: Active for reset/session-version regression
+
 ### Super Admin
 - **Phone**: 9221802706
 - **Name**: Rohit shetty
-- **PIN**: 1234
+- **PIN**: 1595 (user-confirmed 2026-09-17; aligned only this preview account using manual migration, token_version incremented and test-induced lock cleared)
 - **Roles**: customer, shop_admin, super_admin
 
+### Fresh QA retest fixtures (2026-09-17)
+- Phone 7000091703; name QA Freshwater Hobbyist; initial/current PIN 2468; colour Sky Blue; mother Meera. Fresh fixture for exactly four-attempt login/recovery tests (expected locked after negative cases). Not a real user.
+- Phone 7000091704; name QA Reset Freshwater; initial PIN 8642; expected/current post-test PIN 9753; colour Aqua; mother Latha. Dedicated session-reset fixture. Not a real user.
+- Phone 7000091705; name QA Aquascape Explorer; CURRENT PIN 6284 (initial 4826 revoked by successful UI recovery); colour Forest Green; mother QA Maya. Disposable account. Full mobile signup/logout/recovery/returning-login verified. May be used for isolated staff-invitation tests, never transfer real staff accounts.
+
 ## Default PIN
-All test accounts use PIN: **1234**
+Legacy shop/staff/customer test accounts use PIN **1234**. Super-admin uses the separately documented user-confirmed PIN above. Do not reset other accounts.
 
 ## PIN Lockout
-- Max failed attempts: 5
+- Max failed attempts: 4
 - Lockout duration: 15 minutes
-- PIN reset available via `/api/auth/reset-pin`
+- PIN reset via `/api/auth/reset-pin` requires BOTH stored recovery answers. Existing real accounts must configure their own answers after PIN verification; never add test answers to real users.
 
 ## Task Assignment Flow
 1. Owner creates work item (POST /api/work-items)

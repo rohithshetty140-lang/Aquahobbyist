@@ -7,32 +7,10 @@ import { useShop } from '@/context/ShopContext';
 
 const API = `${process.env.REACT_APP_BACKEND_URL}/api`;
 
-// Default gallery items if none from API
-const defaultGalleryItems = [
-  {
-    id: '1',
-    type: 'image',
-    title: 'Premium Planted Aquariums',
-    image_url: 'https://images.unsplash.com/photo-1636045466232-539c7bd7817e?w=800&q=80',
-  },
-  {
-    id: '2',
-    type: 'image',
-    title: 'Monsoon Special - 20% Off',
-    image_url: 'https://images.unsplash.com/photo-1759827769158-bd8c86693d90?w=800&q=80',
-  },
-  {
-    id: '3',
-    type: 'image',
-    title: 'Reef Tank Masterpiece',
-    image_url: 'https://images.unsplash.com/photo-1691387824643-227cc84127cf?w=800&q=80',
-  },
-];
-
 const ShopGalleryCarousel = () => {
   const navigate = useNavigate();
   const { currentShopId } = useShop();
-  const [galleryItems, setGalleryItems] = useState(defaultGalleryItems);
+  const [galleryItems, setGalleryItems] = useState([]);
   const [currentIndex, setCurrentIndex] = useState(0);
   const [isPaused, setIsPaused] = useState(false);
   const autoSlideRef = useRef(null);
@@ -61,6 +39,8 @@ const ShopGalleryCarousel = () => {
   }, [isPaused, galleryItems.length]);
 
   const fetchGallery = async () => {
+    setGalleryItems([]); setCurrentIndex(0);
+    if (!currentShopId) return;
     try {
       const headers = {};
       if (currentShopId) {
@@ -76,7 +56,7 @@ const ShopGalleryCarousel = () => {
           video_url: item.video_url,
           thumbnail_url: item.thumbnail_url,
         }));
-        setGalleryItems(items.length > 0 ? items : defaultGalleryItems);
+        setGalleryItems(items);
       }
     } catch (error) {
       console.error('Error fetching gallery:', error);
@@ -125,6 +105,7 @@ const ShopGalleryCarousel = () => {
     return url.startsWith('/api') ? `${process.env.REACT_APP_BACKEND_URL}${url}` : url;
   };
 
+  if (!galleryItems.length) return null;
   return (
     <motion.section
       initial={{ opacity: 0 }}

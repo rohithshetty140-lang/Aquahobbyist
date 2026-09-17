@@ -1,5 +1,5 @@
 import { useAuth, ROLE_CUSTOMER, ROLE_EMPLOYEE, ROLE_SHOP_ADMIN, ROLE_SUPER_ADMIN } from '@/context/AuthContext';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useLocation } from 'react-router-dom';
 import { User, Briefcase, Store, Shield, ChevronDown, Check } from 'lucide-react';
 import { toast } from 'sonner';
 import {
@@ -36,9 +36,10 @@ const roleColors = {
 export default function RoleSwitcher({ variant = 'light' }) {
   const { user, activeRole, dashboards, switchRole } = useAuth();
   const navigate = useNavigate();
+  const { pathname } = useLocation();
 
   // Don't show if user has only one role
-  if (!user || !dashboards || dashboards.length <= 1) {
+  if (!['/', '/customer', '/staff', '/shop', '/super-admin'].includes(pathname) || !user || !dashboards || dashboards.length <= 1) {
     return null;
   }
 

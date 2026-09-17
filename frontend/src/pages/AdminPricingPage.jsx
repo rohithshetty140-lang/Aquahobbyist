@@ -1,665 +1,90 @@
-import { useState, useEffect } from 'react';
+import { useEffect, useState, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '@/context/AuthContext';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Switch } from '@/components/ui/switch';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
+import { ArrowLeft, Plus, Pencil, Save } from 'lucide-react';
 import { toast } from 'sonner';
-import { 
-  ArrowLeft, 
-  Plus, 
-  Edit2, 
-  Trash2, 
-  IndianRupee,
-  Droplets,
-  Wrench,
-  Tag
-} from 'lucide-react';
-import { motion } from 'framer-motion';
 import axios from 'axios';
+import { apiError } from '@/lib/apiError';
+import { useAppBack } from '@/hooks/useAppBack';
 
 const API = `${process.env.REACT_APP_BACKEND_URL}/api`;
+const sizes = ['small', 'medium', 'large'];
+const blank = { name: '', description: '', service_key: '', category: 'maintenance', tank_size: '', unit: 'litre', price: '', pricing: Object.fromEntries(sizes.flatMap(s => [[`${s}_min`, 0], [`${s}_max`, 0]])), is_active: true };
+const Field = ({ label, id, children }) => <div className="space-y-2 min-w-0"><label htmlFor={id} className="text-sm font-medium">{label}</label>{children}</div>;
 
-const AdminPricingPage = () => {
+export default function AdminPricingPage() {
   const { getAuthHeaders } = useAuth();
   const navigate = useNavigate();
-  const [activeTab, setActiveTab] = useState('services');
-  const [services, setServices] = useState([]);
-  const [extraCharges, setExtraCharges] = useState([]);
-  const [isLoading, setIsLoading] = useState(true);
-  
-  // Service dialog
-  const [serviceDialog, setServiceDialog] = useState(false);
-  const [editingService, setEditingService] = useState(null);
-  const [serviceForm, setServiceForm] = useState({
-    name: '',
-    service_key: '',
-    description: '',
-    small_min: '',
-    small_max: '',
-    medium_min: '',
-    medium_max: '',
-    large_min: '',
-    large_max: '',
-    is_active: true
-  });
-  
-  // Extra charge dialog
-  const [chargeDialog, setChargeDialog] = useState(false);
-  const [editingCharge, setEditingCharge] = useState(null);
-  const [chargeForm, setChargeForm] = useState({
-    name: '',
-    description: '',
-    price: '',
-    is_active: true
-  });
-
-  useEffect(() => {
-    fetchData();
-  }, []);
-
-  const fetchData = async () => {
-    setIsLoading(true);
+  const back = useAppBack();
+  const [tab, setTab] = useState('services');
+  const [data, setData] = useState({ services: [], 'extra-charges': [] });
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [editing, setEditing] = useState(null);
+  const [open, setOpen] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [form, setForm] = useState(blank);
+  const [legacy, setLegacy] = useState(false);
+  const services = tab === 'services';
+  const fetchData = useCallback(async () => {
+    setLoading(true); setError('');
     try {
-      const [servicesRes, chargesRes] = await Promise.all([
-        axios.get(`${API}/admin/services`, { headers: getAuthHeaders() }),
-        axios.get(`${API}/admin/extra-charges`, { headers: getAuthHeaders() })
-      ]);
-      setServices(servicesRes.data);
-      setExtraCharges(chargesRes.data);
-    } catch (error) {
-      console.error('Error fetching data:', error);
-      toast.error('Failed to load pricing data');
-    }
-    setIsLoading(false);
+      const [s, c] = await Promise.all(['services', 'extra-charges'].map(path => axios.get(`${API}/admin/${path}`, { headers: getAuthHeaders() })));
+      setData({ services: s.data, 'extra-charges': c.data });
+    } catch (e) { setError(apiError(e, 'Unable to load pricing')); }
+    finally { setLoading(false); }
+  }, [getAuthHeaders]);
+  useEffect(() => { fetchData(); }, [fetchData]);
+  const edit = item => {
+    setEditing(item); setError('');
+    setForm({ ...blank, ...item, price: item?.price ?? '', pricing: { ...blank.pricing, ...item?.pricing } });
+    setLegacy(Boolean(item?.pricing && item?.price == null)); setOpen(true);
   };
-
-  // Service handlers
-  const openServiceDialog = (service = null) => {
-    if (service) {
-      setEditingService(service);
-      setServiceForm({
-        name: service.name,
-        service_key: service.service_key,
-        description: service.description,
-        small_min: service.pricing.small_min,
-        small_max: service.pricing.small_max,
-        medium_min: service.pricing.medium_min,
-        medium_max: service.pricing.medium_max,
-        large_min: service.pricing.large_min,
-        large_max: service.pricing.large_max,
-        is_active: service.is_active
-      });
-    } else {
-      setEditingService(null);
-      setServiceForm({
-        name: '',
-        service_key: '',
-        description: '',
-        small_min: '',
-        small_max: '',
-        medium_min: '',
-        medium_max: '',
-        large_min: '',
-        large_max: '',
-        is_active: true
-      });
-    }
-    setServiceDialog(true);
-  };
-
-  const handleServiceSubmit = async () => {
+  const update = (key, value) => setForm(previous => ({ ...previous, [key]: value }));
+  const save = async event => {
+    event.preventDefault(); if (saving) return;
+    setSaving(true); setError('');
+    const price = services && legacy ? null : Number(form.price);
+    const key = form.service_key || `${form.category}-${form.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')}`;
+    const payload = services ? { ...form, service_key: key, price, pricing: Object.fromEntries(Object.entries(form.pricing).map(([k, v]) => [k, Number(v)])) } : { name: form.name, description: form.description, price, is_active: form.is_active };
     try {
-      const payload = {
-        name: serviceForm.name,
-        service_key: serviceForm.service_key,
-        description: serviceForm.description,
-        pricing: {
-          small_min: parseInt(serviceForm.small_min) || 0,
-          small_max: parseInt(serviceForm.small_max) || 0,
-          medium_min: parseInt(serviceForm.medium_min) || 0,
-          medium_max: parseInt(serviceForm.medium_max) || 0,
-          large_min: parseInt(serviceForm.large_min) || 0,
-          large_max: parseInt(serviceForm.large_max) || 0
-        },
-        is_active: serviceForm.is_active
-      };
-
-      if (editingService) {
-        await axios.put(`${API}/admin/services/${editingService.id}`, payload, {
-          headers: getAuthHeaders()
-        });
-        toast.success('Service updated successfully');
-      } else {
-        await axios.post(`${API}/admin/services`, payload, {
-          headers: getAuthHeaders()
-        });
-        toast.success('Service created successfully');
-      }
-      setServiceDialog(false);
-      fetchData();
-    } catch (error) {
-      console.error('Error saving service:', error);
-      toast.error('Failed to save service');
-    }
+      await axios({ method: editing ? 'put' : 'post', url: `${API}/admin/${tab}${editing ? `/${editing.id}` : ''}`, data: payload, headers: getAuthHeaders() });
+      setOpen(false); toast.success('Saved successfully'); await fetchData();
+    } catch (e) { setError(apiError(e)); }
+    finally { setSaving(false); }
   };
-
-  const handleDeleteService = async (serviceId) => {
-    if (!window.confirm('Are you sure you want to delete this service?')) return;
-    try {
-      await axios.delete(`${API}/admin/services/${serviceId}`, {
-        headers: getAuthHeaders()
-      });
-      toast.success('Service deleted');
-      fetchData();
-    } catch (error) {
-      console.error('Error deleting service:', error);
-      toast.error('Failed to delete service');
-    }
-  };
-
-  // Extra charge handlers
-  const openChargeDialog = (charge = null) => {
-    if (charge) {
-      setEditingCharge(charge);
-      setChargeForm({
-        name: charge.name,
-        description: charge.description,
-        price: charge.price,
-        is_active: charge.is_active
-      });
-    } else {
-      setEditingCharge(null);
-      setChargeForm({
-        name: '',
-        description: '',
-        price: '',
-        is_active: true
-      });
-    }
-    setChargeDialog(true);
-  };
-
-  const handleChargeSubmit = async () => {
-    try {
-      const payload = {
-        name: chargeForm.name,
-        description: chargeForm.description,
-        price: parseInt(chargeForm.price) || 0,
-        is_active: chargeForm.is_active
-      };
-
-      if (editingCharge) {
-        await axios.put(`${API}/admin/extra-charges/${editingCharge.id}`, payload, {
-          headers: getAuthHeaders()
-        });
-        toast.success('Extra charge updated successfully');
-      } else {
-        await axios.post(`${API}/admin/extra-charges`, payload, {
-          headers: getAuthHeaders()
-        });
-        toast.success('Extra charge created successfully');
-      }
-      setChargeDialog(false);
-      fetchData();
-    } catch (error) {
-      console.error('Error saving extra charge:', error);
-      toast.error('Failed to save extra charge');
-    }
-  };
-
-  const handleDeleteCharge = async (chargeId) => {
-    if (!window.confirm('Are you sure you want to delete this extra charge?')) return;
-    try {
-      await axios.delete(`${API}/admin/extra-charges/${chargeId}`, {
-        headers: getAuthHeaders()
-      });
-      toast.success('Extra charge deleted');
-      fetchData();
-    } catch (error) {
-      console.error('Error deleting extra charge:', error);
-      toast.error('Failed to delete extra charge');
-    }
-  };
-
-  const getServiceIcon = (key) => {
-    return key === 'setup' ? Droplets : Wrench;
-  };
-
-  if (isLoading) {
-    return (
-      <div className="min-h-screen bg-slate-50 flex items-center justify-center">
-        <div className="animate-pulse text-sky-600">Loading...</div>
-      </div>
-    );
-  }
-
-  return (
-    <div className="min-h-screen bg-slate-50">
-      {/* Header */}
-      <header className="sticky top-0 bg-white/90 backdrop-blur-lg border-b border-slate-100 z-20">
-        <div className="max-w-4xl mx-auto px-6 py-4 flex items-center gap-4">
-          <Button
-            variant="ghost"
-            size="icon"
-            data-testid="back-btn"
-            onClick={() => navigate('/shop')}
-            className="text-slate-600"
-          >
-            <ArrowLeft className="w-5 h-5" />
-          </Button>
-          <div className="flex items-center gap-3 flex-1">
-            <div className="w-10 h-10 bg-emerald-600 rounded-xl flex items-center justify-center shadow-lg shadow-emerald-600/30">
-              <IndianRupee className="w-5 h-5 text-white" />
-            </div>
-            <h1 className="font-heading text-xl font-bold text-slate-900">Services & Pricing</h1>
-          </div>
-        </div>
-      </header>
-
-      <div className="max-w-4xl mx-auto p-6">
-        <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
-          <TabsList className="grid w-full grid-cols-2 mb-6">
-            <TabsTrigger value="services" data-testid="tab-services">
-              <Droplets className="w-4 h-4 mr-2" /> Services ({services.length})
-            </TabsTrigger>
-            <TabsTrigger value="extras" data-testid="tab-extras">
-              <Tag className="w-4 h-4 mr-2" /> Extra Charges ({extraCharges.length})
-            </TabsTrigger>
-          </TabsList>
-
-          {/* Services Tab */}
-          <TabsContent value="services" className="space-y-4">
-            <div className="flex justify-between items-center mb-4">
-              <p className="text-slate-600">Manage your service offerings and pricing</p>
-              <Button
-                data-testid="add-service-btn"
-                onClick={() => openServiceDialog()}
-                className="bg-sky-600 hover:bg-sky-700 text-white rounded-full"
-              >
-                <Plus className="w-4 h-4 mr-2" /> Add Service
-              </Button>
-            </div>
-
-            {services.length === 0 ? (
-              <div className="text-center py-12 text-slate-500">
-                No services configured yet
-              </div>
-            ) : (
-              <div className="space-y-4">
-                {services.map((service) => {
-                  const Icon = getServiceIcon(service.service_key);
-                  return (
-                    <motion.div
-                      key={service.id}
-                      initial={{ opacity: 0, y: 10 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      data-testid={`service-item-${service.id}`}
-                      className={`bg-white rounded-xl p-6 border ${
-                        service.is_active ? 'border-slate-200' : 'border-slate-100 opacity-60'
-                      }`}
-                    >
-                      <div className="flex items-start justify-between gap-4">
-                        <div className="flex items-start gap-4">
-                          <div className={`w-12 h-12 rounded-xl flex items-center justify-center ${
-                            service.is_active ? 'bg-sky-100' : 'bg-slate-100'
-                          }`}>
-                            <Icon className={`w-6 h-6 ${
-                              service.is_active ? 'text-sky-600' : 'text-slate-400'
-                            }`} />
-                          </div>
-                          <div>
-                            <div className="flex items-center gap-2">
-                              <h3 className="font-semibold text-slate-900">{service.name}</h3>
-                              {!service.is_active && (
-                                <span className="px-2 py-0.5 bg-slate-100 text-slate-500 rounded text-xs">
-                                  Inactive
-                                </span>
-                              )}
-                            </div>
-                            <p className="text-sm text-slate-500 mt-1">{service.description}</p>
-                            <p className="text-xs text-slate-400 mt-1">Key: {service.service_key}</p>
-                          </div>
-                        </div>
-                        <div className="flex gap-2">
-                          <Button
-                            size="sm"
-                            variant="outline"
-                            data-testid={`edit-service-${service.id}-btn`}
-                            onClick={() => openServiceDialog(service)}
-                            className="rounded-full"
-                          >
-                            <Edit2 className="w-4 h-4" />
-                          </Button>
-                          <Button
-                            size="sm"
-                            variant="outline"
-                            data-testid={`delete-service-${service.id}-btn`}
-                            onClick={() => handleDeleteService(service.id)}
-                            className="rounded-full text-red-600 hover:text-red-700 hover:bg-red-50"
-                          >
-                            <Trash2 className="w-4 h-4" />
-                          </Button>
-                        </div>
-                      </div>
-                      
-                      {/* Pricing Grid */}
-                      <div className="mt-4 pt-4 border-t border-slate-100">
-                        <h4 className="text-sm font-medium text-slate-700 mb-3">Pricing by Tank Size</h4>
-                        <div className="grid grid-cols-3 gap-4">
-                          <div className="bg-slate-50 rounded-lg p-3">
-                            <p className="text-xs text-slate-500 mb-1">Small (up to 50L)</p>
-                            <p className="font-semibold text-slate-900">
-                              ₹{service.pricing.small_min.toLocaleString()} - ₹{service.pricing.small_max.toLocaleString()}
-                            </p>
-                          </div>
-                          <div className="bg-slate-50 rounded-lg p-3">
-                            <p className="text-xs text-slate-500 mb-1">Medium (50-200L)</p>
-                            <p className="font-semibold text-slate-900">
-                              ₹{service.pricing.medium_min.toLocaleString()} - ₹{service.pricing.medium_max.toLocaleString()}
-                            </p>
-                          </div>
-                          <div className="bg-slate-50 rounded-lg p-3">
-                            <p className="text-xs text-slate-500 mb-1">Large (200L+)</p>
-                            <p className="font-semibold text-slate-900">
-                              ₹{service.pricing.large_min.toLocaleString()} - ₹{service.pricing.large_max.toLocaleString()}
-                            </p>
-                          </div>
-                        </div>
-                      </div>
-                    </motion.div>
-                  );
-                })}
-              </div>
-            )}
-          </TabsContent>
-
-          {/* Extra Charges Tab */}
-          <TabsContent value="extras" className="space-y-4">
-            <div className="flex justify-between items-center mb-4">
-              <p className="text-slate-600">Optional add-on services and charges</p>
-              <Button
-                data-testid="add-extra-btn"
-                onClick={() => openChargeDialog()}
-                className="bg-sky-600 hover:bg-sky-700 text-white rounded-full"
-              >
-                <Plus className="w-4 h-4 mr-2" /> Add Extra Charge
-              </Button>
-            </div>
-
-            {extraCharges.length === 0 ? (
-              <div className="text-center py-12 text-slate-500">
-                <Tag className="w-12 h-12 text-slate-300 mx-auto mb-4" />
-                <p>No extra charges configured yet</p>
-                <p className="text-sm mt-2">Add optional services like canister cleaning, deep cleaning, etc.</p>
-              </div>
-            ) : (
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                {extraCharges.map((charge) => (
-                  <motion.div
-                    key={charge.id}
-                    initial={{ opacity: 0, y: 10 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    data-testid={`extra-item-${charge.id}`}
-                    className={`bg-white rounded-xl p-4 border ${
-                      charge.is_active ? 'border-slate-200' : 'border-slate-100 opacity-60'
-                    }`}
-                  >
-                    <div className="flex items-start justify-between gap-3">
-                      <div className="flex-1">
-                        <div className="flex items-center gap-2">
-                          <h3 className="font-medium text-slate-900">{charge.name}</h3>
-                          {!charge.is_active && (
-                            <span className="px-2 py-0.5 bg-slate-100 text-slate-500 rounded text-xs">
-                              Inactive
-                            </span>
-                          )}
-                        </div>
-                        <p className="text-sm text-slate-500 mt-1">{charge.description}</p>
-                        <p className="font-semibold text-emerald-600 mt-2">
-                          + ₹{charge.price.toLocaleString()}
-                        </p>
-                      </div>
-                      <div className="flex gap-2">
-                        <Button
-                          size="sm"
-                          variant="ghost"
-                          data-testid={`edit-extra-${charge.id}-btn`}
-                          onClick={() => openChargeDialog(charge)}
-                        >
-                          <Edit2 className="w-4 h-4" />
-                        </Button>
-                        <Button
-                          size="sm"
-                          variant="ghost"
-                          data-testid={`delete-extra-${charge.id}-btn`}
-                          onClick={() => handleDeleteCharge(charge.id)}
-                          className="text-red-600 hover:text-red-700"
-                        >
-                          <Trash2 className="w-4 h-4" />
-                        </Button>
-                      </div>
-                    </div>
-                  </motion.div>
-                ))}
-              </div>
-            )}
-          </TabsContent>
-        </Tabs>
-      </div>
-
-      {/* Service Dialog */}
-      <Dialog open={serviceDialog} onOpenChange={setServiceDialog}>
-        <DialogContent className="sm:max-w-lg max-h-[90vh] overflow-y-auto">
-          <DialogHeader>
-            <DialogTitle>{editingService ? 'Edit Service' : 'Add New Service'}</DialogTitle>
-            <DialogDescription>
-              Configure service details and pricing for each tank size
-            </DialogDescription>
-          </DialogHeader>
-          
-          <div className="space-y-4 py-4">
-            <div className="grid grid-cols-2 gap-4">
-              <div className="space-y-2">
-                <Label>Service Name</Label>
-                <Input
-                  data-testid="service-name-input"
-                  placeholder="e.g., Aquarium Setup"
-                  value={serviceForm.name}
-                  onChange={(e) => setServiceForm({...serviceForm, name: e.target.value})}
-                />
-              </div>
-              <div className="space-y-2">
-                <Label>Service Key</Label>
-                <Input
-                  data-testid="service-key-input"
-                  placeholder="e.g., setup"
-                  value={serviceForm.service_key}
-                  onChange={(e) => setServiceForm({...serviceForm, service_key: e.target.value.toLowerCase()})}
-                />
-              </div>
-            </div>
-            
-            <div className="space-y-2">
-              <Label>Description</Label>
-              <Textarea
-                data-testid="service-description-input"
-                placeholder="Brief description of the service"
-                value={serviceForm.description}
-                onChange={(e) => setServiceForm({...serviceForm, description: e.target.value})}
-              />
-            </div>
-            
-            <div className="border-t pt-4">
-              <h4 className="font-medium text-slate-900 mb-3">Pricing (₹)</h4>
-              
-              <div className="space-y-4">
-                <div>
-                  <Label className="text-slate-600">Small Tank (up to 50L)</Label>
-                  <div className="grid grid-cols-2 gap-2 mt-1">
-                    <Input
-                      type="number"
-                      data-testid="small-min-input"
-                      placeholder="Min"
-                      value={serviceForm.small_min}
-                      onChange={(e) => setServiceForm({...serviceForm, small_min: e.target.value})}
-                    />
-                    <Input
-                      type="number"
-                      data-testid="small-max-input"
-                      placeholder="Max"
-                      value={serviceForm.small_max}
-                      onChange={(e) => setServiceForm({...serviceForm, small_max: e.target.value})}
-                    />
-                  </div>
-                </div>
-                
-                <div>
-                  <Label className="text-slate-600">Medium Tank (50-200L)</Label>
-                  <div className="grid grid-cols-2 gap-2 mt-1">
-                    <Input
-                      type="number"
-                      data-testid="medium-min-input"
-                      placeholder="Min"
-                      value={serviceForm.medium_min}
-                      onChange={(e) => setServiceForm({...serviceForm, medium_min: e.target.value})}
-                    />
-                    <Input
-                      type="number"
-                      data-testid="medium-max-input"
-                      placeholder="Max"
-                      value={serviceForm.medium_max}
-                      onChange={(e) => setServiceForm({...serviceForm, medium_max: e.target.value})}
-                    />
-                  </div>
-                </div>
-                
-                <div>
-                  <Label className="text-slate-600">Large Tank (200L+)</Label>
-                  <div className="grid grid-cols-2 gap-2 mt-1">
-                    <Input
-                      type="number"
-                      data-testid="large-min-input"
-                      placeholder="Min"
-                      value={serviceForm.large_min}
-                      onChange={(e) => setServiceForm({...serviceForm, large_min: e.target.value})}
-                    />
-                    <Input
-                      type="number"
-                      data-testid="large-max-input"
-                      placeholder="Max"
-                      value={serviceForm.large_max}
-                      onChange={(e) => setServiceForm({...serviceForm, large_max: e.target.value})}
-                    />
-                  </div>
-                </div>
-              </div>
-            </div>
-            
-            <div className="flex items-center justify-between pt-2">
-              <Label>Active</Label>
-              <Switch
-                data-testid="service-active-switch"
-                checked={serviceForm.is_active}
-                onCheckedChange={(checked) => setServiceForm({...serviceForm, is_active: checked})}
-              />
-            </div>
-          </div>
-          
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setServiceDialog(false)}>
-              Cancel
-            </Button>
-            <Button
-              data-testid="save-service-btn"
-              onClick={handleServiceSubmit}
-              className="bg-sky-600 hover:bg-sky-700"
-            >
-              {editingService ? 'Update Service' : 'Create Service'}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-
-      {/* Extra Charge Dialog */}
-      <Dialog open={chargeDialog} onOpenChange={setChargeDialog}>
-        <DialogContent className="sm:max-w-md">
-          <DialogHeader>
-            <DialogTitle>{editingCharge ? 'Edit Extra Charge' : 'Add Extra Charge'}</DialogTitle>
-            <DialogDescription>
-              Optional add-on services like canister cleaning, deep cleaning, etc.
-            </DialogDescription>
-          </DialogHeader>
-          
-          <div className="space-y-4 py-4">
-            <div className="space-y-2">
-              <Label>Name</Label>
-              <Input
-                data-testid="extra-name-input"
-                placeholder="e.g., Canister Filter Cleaning"
-                value={chargeForm.name}
-                onChange={(e) => setChargeForm({...chargeForm, name: e.target.value})}
-              />
-            </div>
-            
-            <div className="space-y-2">
-              <Label>Description</Label>
-              <Textarea
-                data-testid="extra-description-input"
-                placeholder="Brief description"
-                value={chargeForm.description}
-                onChange={(e) => setChargeForm({...chargeForm, description: e.target.value})}
-              />
-            </div>
-            
-            <div className="space-y-2">
-              <Label>Price (₹)</Label>
-              <Input
-                type="number"
-                data-testid="extra-price-input"
-                placeholder="e.g., 500"
-                value={chargeForm.price}
-                onChange={(e) => setChargeForm({...chargeForm, price: e.target.value})}
-              />
-            </div>
-            
-            <div className="flex items-center justify-between">
-              <Label>Active</Label>
-              <Switch
-                data-testid="extra-active-switch"
-                checked={chargeForm.is_active}
-                onCheckedChange={(checked) => setChargeForm({...chargeForm, is_active: checked})}
-              />
-            </div>
-          </div>
-          
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setChargeDialog(false)}>
-              Cancel
-            </Button>
-            <Button
-              data-testid="save-extra-btn"
-              onClick={handleChargeSubmit}
-              className="bg-sky-600 hover:bg-sky-700"
-            >
-              {editingCharge ? 'Update' : 'Create'}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+  return <main className="min-h-screen bg-slate-50" data-testid="pricing-page">
+    <header className="border-b bg-white"><div className="max-w-4xl mx-auto p-4 flex items-center gap-3">
+      <Button size="icon" variant="ghost" aria-label="Back" data-testid="back-btn" onClick={back}><ArrowLeft size={20} /></Button>
+      <h1 className="text-xl font-heading font-bold">Services & Pricing</h1>
+    </div></header>
+    <div className="max-w-4xl mx-auto p-4 sm:p-6 space-y-6">
+      <div className="flex flex-wrap gap-2">{['services', 'extra-charges'].map(t => <Button key={t} variant={t === tab ? 'default' : 'outline'} data-testid={t === 'services' ? 'tab-services' : 'tab-extras'} onClick={() => { setTab(t); setError(''); }}>{t === 'services' ? 'Services' : 'Extra Charges'}</Button>)}</div>
+      <div className="flex flex-wrap gap-3 items-center justify-between"><h2 className="text-lg font-semibold" data-testid="pricing-count">{services ? 'Services' : 'Extra charges'} · {data[tab].length}</h2><Button data-testid={services ? 'add-service-btn' : 'add-extra-btn'} onClick={() => edit(null)}><Plus size={16} className="mr-2" />{services ? 'Add Service' : 'Add Extra Charge'}</Button></div>
+      {error && !open && <div role="alert" data-testid="pricing-load-error" className="text-red-700 p-3 border border-red-200 rounded-md">{error}<Button variant="ghost" data-testid="pricing-retry" onClick={fetchData}>Retry</Button></div>}
+      {loading ? <p data-testid="pricing-loading">Loading…</p> : data[tab].length === 0 ? <p className="py-8 text-slate-500" data-testid="pricing-empty">No {services ? 'services' : 'extra charges'} configured.</p> : data[tab].map(item => <article key={item.id} className="bg-white border rounded-lg p-4 sm:p-5 min-w-0" data-testid={`${services ? 'service' : 'extra'}-item-${item.id}`}>
+        <div className="flex items-start gap-3"><div className="flex-1 min-w-0"><h3 className="font-semibold break-words" data-testid={`pricing-name-${item.id}`}>{item.name}</h3><p className="text-sm text-slate-500 mt-1 break-words">{item.description}</p><p className="text-xs mt-2" data-testid={`pricing-status-${item.id}`}>{item.is_active ? 'Active' : 'Inactive'}</p></div><Button size="icon" variant="outline" title="Edit" aria-label={`Edit ${item.name}`} data-testid={`edit-${services ? 'service' : 'extra'}-${item.id}-btn`} onClick={() => edit(item)}><Pencil size={16} /></Button></div>
+        <div className="mt-4 border-t pt-3" data-testid={`pricing-value-${item.id}`}>{item.price != null ? <p className="font-semibold text-emerald-700">₹{Number(item.price).toLocaleString('en-IN')} {services && item.tank_size ? <span className="text-sm font-normal text-slate-600">· {item.tank_size} {item.unit}</span> : ''}</p> : <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">{sizes.map(size => <p className="text-sm" key={size}><span className="capitalize text-slate-500">{size} </span>₹{item.pricing?.[`${size}_min`] ?? 0} – ₹{item.pricing?.[`${size}_max`] ?? 0}</p>)}</div>}</div>
+      </article>)}
     </div>
-  );
-};
-
-export default AdminPricingPage;
+    <Dialog open={open} onOpenChange={value => !saving && setOpen(value)}><DialogContent className="w-[calc(100%-2rem)] max-w-lg max-h-[90dvh] overflow-y-auto" data-testid="pricing-editor"><DialogHeader><DialogTitle>{editing ? 'Edit' : 'Add'} {services ? 'Service' : 'Extra Charge'}</DialogTitle><DialogDescription>{editing?.name || (services ? 'Service details' : 'Charge details')}</DialogDescription></DialogHeader>
+      <form onSubmit={save} className="space-y-4">
+        <Field label="Name" id="pricing-name"><Input id="pricing-name" data-testid={services ? 'service-name-input' : 'extra-name-input'} value={form.name} required maxLength={150} onChange={e => update('name', e.target.value)} /></Field>
+        <Field label="Description" id="pricing-description"><Textarea id="pricing-description" data-testid={services ? 'service-description-input' : 'extra-description-input'} value={form.description} maxLength={2000} onChange={e => update('description', e.target.value)} /></Field>
+        {services && <><div className="grid grid-cols-2 gap-3"><Field label="Category" id="service-category"><select id="service-category" data-testid="service-category-input" className="border p-2 rounded-md w-full bg-white" value={form.category} onChange={e => update('category', e.target.value)}><option value="setup">Setup</option><option value="maintenance">Maintenance</option></select></Field><Field label="Unit" id="service-unit"><select id="service-unit" data-testid="service-unit-input" className="border p-2 rounded-md w-full bg-white" value={form.unit} onChange={e => update('unit', e.target.value)}><option value="litre">Litre</option><option value="gallon">Gallon</option></select></Field></div>
+          <Field label="Tank size" id="service-size"><Input id="service-size" data-testid="service-tank-size-input" value={form.tank_size} required={!legacy} onChange={e => update('tank_size', e.target.value)} placeholder="e.g. 100–200" /></Field>
+          <label className="flex items-center gap-2 text-sm"><input type="checkbox" data-testid="service-range-pricing" checked={legacy} onChange={e => setLegacy(e.target.checked)} />Tank-size price ranges</label>
+        </>}
+        {services && legacy ? sizes.map(size => <div key={size}><p className="capitalize text-sm mb-1">{size}</p><div className="grid grid-cols-2 gap-3">{['min', 'max'].map(bound => <Input key={bound} aria-label={`${size} ${bound}`} type="number" min="0" step="0.01" required data-testid={`${size}-${bound}-input`} value={form.pricing[`${size}_${bound}`]} onChange={e => update('pricing', { ...form.pricing, [`${size}_${bound}`]: e.target.value })} />)}</div></div>) : <Field label="Price (₹)" id="pricing-price"><Input id="pricing-price" type="number" min="0" step="0.01" required data-testid={services ? 'service-price-input' : 'extra-price-input'} value={form.price} onChange={e => update('price', e.target.value)} /></Field>}
+        <div className="flex justify-between items-center"><label htmlFor="pricing-active">Active</label><Switch id="pricing-active" data-testid={services ? 'service-active-switch' : 'extra-active-switch'} checked={form.is_active} onCheckedChange={value => update('is_active', value)} /></div>
+        {error && <p role="alert" className="text-red-700 text-sm" data-testid="pricing-save-error">{error}</p>}
+        <div className="flex flex-wrap justify-end gap-2 pt-2"><Button type="button" variant="outline" data-testid="pricing-cancel" disabled={saving} onClick={() => setOpen(false)}>Cancel</Button><Button type="submit" data-testid={services ? 'save-service-btn' : 'save-extra-btn'} disabled={saving}><Save size={16} className="mr-2" />{saving ? 'Saving…' : 'Save'}</Button></div>
+      </form>
+    </DialogContent></Dialog>
+  </main>;
+}

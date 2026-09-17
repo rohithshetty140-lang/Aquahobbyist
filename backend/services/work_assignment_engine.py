@@ -285,10 +285,8 @@ class WorkAssignmentEngine:
             "updated_at": now
         }
         
-        # Check for merge suggestions BEFORE inserting
-        merge_suggestion = await WorkAssignmentEngine._check_merge_suggestion(
-            customer_id, work_item_id, schedule_date
-        )
+        # Assignment is manual. Never create merge suggestions for new work.
+        merge_suggestion = None
         
         # Insert work item
         await db.work_items.insert_one(work_item)
@@ -966,6 +964,8 @@ class WorkAssignmentEngine:
         
         # Add filters
         if filters:
+            if filters.get("shop_id"):
+                query["shop_id"] = filters["shop_id"]
             if filters.get("status"):
                 query["status"] = filters["status"]
             if filters.get("priority"):

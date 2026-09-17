@@ -1,3 +1,11 @@
+@media (max-width: 600px) {
+  [data-sonner-toaster] {
+    width: calc(100% - 32px) !important;
+    left: 16px !important;
+    right: 16px !important;
+    transform: none !important;
+  }
+}
 /* App-specific styles */
 .glass-card {
     @apply bg-white/80 backdrop-blur-md border border-white/20 shadow-sm;

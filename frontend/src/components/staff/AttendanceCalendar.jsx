@@ -1,0 +1,20 @@
+import { useEffect, useState } from 'react';
+import { useAuth } from '@/context/AuthContext';
+import { Button } from '@/components/ui/button';
+import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { apiError } from '@/lib/apiError';
+import axios from 'axios';
+const API = `${process.env.REACT_APP_BACKEND_URL}/api/workforce`;
+export const AttendanceCalendar = ({ today }) => {
+  const { getAuthHeaders } = useAuth(); const [month, setMonth] = useState(today.slice(0, 7)); const [selected, setSelected] = useState(today); const [data, setData] = useState({ days: [] }); const [error, setError] = useState('');
+  const [year, m] = month.split('-').map(Number); const count = new Date(Date.UTC(year, m, 0)).getUTCDate(); const offset = (new Date(Date.UTC(year, m - 1, 1)).getUTCDay() + 6) % 7;
+  useEffect(() => { axios.get(`${API}/my/calendar`, { headers: getAuthHeaders(), params: { start_date: `${month}-01`, end_date: `${month}-${count}` } }).then(r => { setData(r.data); setError(''); }).catch(e => setError(apiError(e))); }, [getAuthHeaders, month, count]);
+  const shift = amount => { const date = new Date(Date.UTC(year, m - 1 + amount, 1)); const next = date.toISOString().slice(0, 7); setMonth(next); setSelected(`${next}-01`); };
+  const day = data.days.find(item => item.date === selected);
+  const time = value => value ? new Intl.DateTimeFormat('en-IN', { timeZone: data.shop_timezone, hour: '2-digit', minute: '2-digit' }).format(new Date(value)) : '—';
+  return <section className="space-y-4" data-testid="staff-attendance-calendar"><div className="flex items-center justify-between gap-2"><h2 className="font-semibold">Attendance</h2><div className="flex items-center gap-1"><Button variant="ghost" size="icon" aria-label="Previous month" data-testid="calendar-previous" onClick={() => shift(-1)}><ChevronLeft size={18} /></Button><span className="text-sm font-medium" data-testid="calendar-month">{month}</span><Button variant="ghost" size="icon" aria-label="Next month" data-testid="calendar-next" onClick={() => shift(1)}><ChevronRight size={18} /></Button></div></div>
+    {error && <p role="alert" className="text-red-700 text-sm" data-testid="calendar-error">{error}</p>}
+    <div className="grid grid-cols-7 gap-1 text-center">{['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map(d => <span key={d} className="text-[10px] text-slate-500 py-2">{d}</span>)}{Array.from({ length: offset }, (_, i) => <span key={`blank-${i}`} />)}{Array.from({ length: count }, (_, i) => { const date = `${month}-${String(i + 1).padStart(2, '0')}`; const entry = data.days.find(r => r.date === date); return <button key={date} data-testid={`calendar-day-${date}`} aria-label={`Attendance ${date}`} aria-pressed={date === selected} onClick={() => setSelected(date)} className={`min-h-11 rounded-md text-sm flex flex-col items-center justify-center gap-1 ${selected === date ? 'bg-sky-700 text-white' : 'hover:bg-slate-100'}`}>{i + 1}<span className={`w-1 h-1 rounded-full ${entry?.first_check_in ? 'bg-emerald-500' : 'bg-transparent'}`} /></button>; })}</div>
+    <div className="border-t pt-4 space-y-3" data-testid="calendar-day-detail"><p className="font-semibold text-sm" data-testid="calendar-selected-date">{selected}</p><dl className="grid grid-cols-2 gap-3 text-sm"><div><dt className="text-slate-500">In</dt><dd data-testid="calendar-first-in">{time(day?.first_check_in)}</dd></div><div><dt className="text-slate-500">Out</dt><dd data-testid="calendar-last-out">{time(day?.last_check_out)}</dd></div></dl>{day?.check_events?.length > 0 && <ul className="text-xs text-slate-500 space-y-1" data-testid="calendar-check-events">{day.check_events.map((event, i) => <li key={i}>{event.type === 'in' ? 'In' : 'Out'} · {time(event.time)}{event.auto ? ' · Auto' : ''}</li>)}</ul>}<p className="text-sm whitespace-pre-wrap break-words bg-yellow-50 p-3 rounded-md" data-testid="calendar-boss-note">{day?.daily_note || 'No manager note for this day.'}</p></div>
+  </section>;
+};

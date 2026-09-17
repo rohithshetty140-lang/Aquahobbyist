@@ -10,6 +10,7 @@ import ConnectWithShop from '@/components/customer/ConnectWithShop';
 import NotificationBell from '@/components/NotificationBell';
 import RoleSwitcher from '@/components/RoleSwitcher';
 import ShopSelector from '@/components/customer/ShopSelector';
+import { PendingInvitations } from '@/components/staff/PendingInvitations';
 import { Droplets, Settings, LogOut, MapPin } from 'lucide-react';
 import { motion } from 'framer-motion';
 
@@ -90,6 +91,7 @@ const CustomerHome = () => {
       </motion.div>
 
       {/* Shop Gallery Carousel */}
+      <div className="px-5 pt-4"><PendingInvitations /></div>
       <ShopGalleryCarousel />
 
       {/* My Activities */}

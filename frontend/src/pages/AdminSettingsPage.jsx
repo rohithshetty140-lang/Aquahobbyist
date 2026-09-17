@@ -24,12 +24,14 @@ import {
 } from 'lucide-react';
 import { motion } from 'framer-motion';
 import axios from 'axios';
+import { apiError } from '@/lib/apiError';
 
 const API = `${process.env.REACT_APP_BACKEND_URL}/api`;
 
 const AdminSettingsPage = () => {
-  const { getAuthHeaders, isSuperAdmin } = useAuth();
-  const { currentShopId } = useShop();
+  const { getAuthHeaders, isSuperAdmin, user } = useAuth();
+  const { currentShopId, mode } = useShop();
+  const platformOnly = mode === 'platform';
   const navigate = useNavigate();
   const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
@@ -44,7 +46,6 @@ const AdminSettingsPage = () => {
   };
   
   // Config state
-  const [adminPhone, setAdminPhone] = useState('');
   const [aiEnabled, setAiEnabled] = useState(true);
   const [aiDailyLimit, setAiDailyLimit] = useState(3);
   const [rescheduleRestrictionEnabled, setRescheduleRestrictionEnabled] = useState(false);
@@ -58,6 +59,10 @@ const AdminSettingsPage = () => {
   const [upiQrUrl, setUpiQrUrl] = useState('');
   const [isUploadingQr, setIsUploadingQr] = useState(false);
   const [upiConfigured, setUpiConfigured] = useState(false);
+  const [codEnabled, setCodEnabled] = useState(true);
+  const [onlineEnabled, setOnlineEnabled] = useState(false);
+  const [razorpayConfigured, setRazorpayConfigured] = useState(false);
+  const [deliveryCharge, setDeliveryCharge] = useState(0);
   
   // Social Links state
   const [whatsappNumber, setWhatsappNumber] = useState('');
@@ -66,22 +71,20 @@ const AdminSettingsPage = () => {
 
   useEffect(() => {
     fetchConfig();
-    fetchUpiSettings();
-    fetchSocialLinks();
+    if (!platformOnly) { fetchUpiSettings(); fetchSocialLinks(); }
   }, []);
 
   const fetchConfig = async () => {
     setIsLoading(true);
     try {
-      const response = await axios.get(`${API}/admin/config`, {
-        headers: getAuthHeaders()
+      const response = await axios.get(`${API}${platformOnly ? '/admin/config' : '/shop-config'}`, {
+        headers: getShopHeaders()
       });
-      setAdminPhone(response.data.admin_phone || '');
       setAiEnabled(response.data.ai_enabled !== false);
       setAiDailyLimit(response.data.ai_daily_limit ?? 3);
       setRescheduleRestrictionEnabled(response.data.reschedule_restriction_enabled || false);
       setRescheduleRestrictionHours(response.data.reschedule_restriction_hours || 24);
-      setMinProductOrderValue(response.data.min_product_order_value ?? 500);
+      if (platformOnly) setMinProductOrderValue(response.data.min_product_order_value ?? 0);
     } catch (error) {
       console.error('Error fetching config:', error);
       toast.error('Failed to load settings');
@@ -96,6 +99,11 @@ const AdminSettingsPage = () => {
       setUpiId(response.data.upi_id || '');
       setUpiNumber(response.data.upi_number || '');
       setUpiQrUrl(response.data.upi_qr_url || '');
+      setCodEnabled(response.data.cod_enabled !== false);
+      setOnlineEnabled(response.data.online_enabled === true);
+      setDeliveryCharge(response.data.delivery_charge ?? 0);
+      setRazorpayConfigured(response.data.razorpay_configured === true);
+      setMinProductOrderValue(response.data.min_product_order_value ?? 0);
       setUpiConfigured(response.data.configured !== false);
     } catch (error) {
       console.error('Error fetching UPI settings:', error);
@@ -133,17 +141,12 @@ const AdminSettingsPage = () => {
   };
 
   const saveConfig = async () => {
-    if (isSuperAdmin() && (!adminPhone || adminPhone.length !== 10)) {
-      toast.error('Please enter a valid 10-digit admin phone number');
-      return;
-    }
 
     setIsSaving(true);
     try {
       // Only super admin can update admin phone and AI settings
-      if (isSuperAdmin()) {
+      if (platformOnly) {
         await axios.put(`${API}/admin/config`, {
-          admin_phone: adminPhone,
           ai_enabled: aiEnabled,
           ai_daily_limit: aiDailyLimit,
           reschedule_restriction_enabled: rescheduleRestrictionEnabled,
@@ -154,12 +157,21 @@ const AdminSettingsPage = () => {
         });
       }
       
-      // Save UPI settings (shop-scoped)
+      if (!platformOnly) {
+      await axios.put(`${API}/shop-config`, {
+        reschedule_restriction_enabled: rescheduleRestrictionEnabled,
+        reschedule_restriction_hours: Number(rescheduleRestrictionHours)
+      }, { headers: getShopHeaders() });
+      // Canonical payment configuration for this shop (COD / UPI / Online + checkout values)
       await axios.put(`${API}/admin/upi-settings`, {
         upi_enabled: upiEnabled,
         upi_id: upiId,
         upi_number: upiNumber,
-        upi_qr_url: upiQrUrl
+        upi_qr_url: upiQrUrl,
+        cod_enabled: codEnabled,
+        online_enabled: onlineEnabled,
+        min_product_order_value: Number(minProductOrderValue) || 0,
+        delivery_charge: Number(deliveryCharge) || 0
       }, {
         headers: getShopHeaders()
       });
@@ -173,11 +185,12 @@ const AdminSettingsPage = () => {
       }, {
         headers: getAuthHeaders()
       });
+      }
       
       toast.success('Settings saved successfully!');
     } catch (error) {
       console.error('Error saving config:', error);
-      toast.error('Failed to save settings');
+      toast.error(apiError(error, 'Some settings were not saved. Please retry.'));
     }
     setIsSaving(false);
   };
@@ -199,7 +212,7 @@ const AdminSettingsPage = () => {
             variant="ghost"
             size="icon"
             data-testid="back-btn"
-            onClick={() => navigate('/shop')}
+            onClick={() => navigate(platformOnly ? '/super-admin' : '/shop/business')}
             className="text-slate-600"
           >
             <ArrowLeft className="w-5 h-5" />
@@ -210,9 +223,9 @@ const AdminSettingsPage = () => {
             </div>
             <div>
               <h1 className="font-heading text-xl font-bold text-slate-900">
-                {isSuperAdmin() ? 'Platform Settings' : 'Shop Settings'}
+                {platformOnly ? 'Platform Settings' : 'Shop Settings'}
               </h1>
-              {isSuperAdmin() && (
+              {platformOnly && (
                 <Badge className="bg-purple-100 text-purple-700 text-xs mt-0.5">
                   <Shield className="w-3 h-3 mr-1" /> Super Admin
                 </Badge>
@@ -224,11 +237,12 @@ const AdminSettingsPage = () => {
 
       <div className="max-w-4xl mx-auto p-6 space-y-6">
         {/* SUPER ADMIN ONLY - Admin Access */}
-        {isSuperAdmin() && (
+        {platformOnly && (
           <motion.div
             initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
-            className="bg-white rounded-xl p-6 border border-purple-200 ring-1 ring-purple-100"
+            className="bg-white text-slate-900 rounded-lg p-6 border border-slate-300"
+            data-testid="admin-account-section"
           >
             <div className="flex items-center gap-3 mb-4">
               <div className="w-10 h-10 bg-purple-100 rounded-xl flex items-center justify-center">
@@ -239,28 +253,27 @@ const AdminSettingsPage = () => {
                   <h2 className="font-heading text-lg font-semibold text-slate-900">Admin Access</h2>
                   <Badge className="bg-purple-100 text-purple-600 text-xs">Super Admin Only</Badge>
                 </div>
-                <p className="text-sm text-slate-500">Configure who has admin privileges</p>
+                <p className="text-sm text-slate-700" data-testid="admin-account-name">{user?.name}</p>
               </div>
             </div>
             
             <div className="space-y-2">
-              <Label>Admin Phone Number</Label>
+              <Label className="text-slate-900">Signed-in mobile number</Label>
               <Input
                 data-testid="admin-phone-input"
                 placeholder="10-digit phone number"
-                value={adminPhone}
-                onChange={(e) => setAdminPhone(e.target.value.replace(/\D/g, '').slice(0, 10))}
+                value={user?.phone || ''}
+                readOnly
+                className="bg-slate-50 text-slate-900 border-slate-400"
                 maxLength={10}
               />
-              <p className="text-xs text-slate-400">
-                This phone number will have Super Admin access to the platform
-              </p>
+              <Button variant="link" data-testid="admin-manage-permissions" onClick={() => navigate('/admin/users')} className="text-sky-800 px-0">Manage user permissions</Button>
             </div>
           </motion.div>
         )}
 
         {/* SUPER ADMIN ONLY - AI Settings */}
-        {isSuperAdmin() && (
+        {platformOnly && (
           <motion.div
             initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
@@ -320,6 +333,7 @@ const AdminSettingsPage = () => {
           </motion.div>
         )}
 
+        {!platformOnly && <>
         {/* SHOP ADMIN - Reschedule Restriction */}
         <motion.div
           initial={{ opacity: 0, y: 10 }}
@@ -355,7 +369,7 @@ const AdminSettingsPage = () => {
             <div className="space-y-2">
               <Label>Minimum Hours Before Booking</Label>
               <div className="flex items-center gap-2">
-                {[12, 24, 48, 72].map((hours) => (
+                {[12, 24, 48].map((hours) => (
                   <button
                     key={hours}
                     data-testid={`restriction-${hours}h-btn`}
@@ -411,6 +425,19 @@ const AdminSettingsPage = () => {
                 Set to 0 to disable minimum order requirement. Customers ordering only products (no service) must meet this value.
               </p>
             </div>
+            <div className="space-y-2">
+              <Label>Delivery Charge (₹)</Label>
+              <Input
+                data-testid="delivery-charge-input"
+                type="number"
+                min="0"
+                step="10"
+                value={deliveryCharge}
+                onChange={(e) => setDeliveryCharge(parseInt(e.target.value) || 0)}
+                className="w-40"
+              />
+              <p className="text-xs text-slate-400">Added to every product order total at checkout. Set 0 for free delivery.</p>
+            </div>
           </div>
         </motion.div>
 
@@ -426,16 +453,41 @@ const AdminSettingsPage = () => {
               <QrCode className="w-5 h-5 text-sky-600" />
             </div>
             <div>
-              <h2 className="font-heading text-lg font-semibold text-slate-900">UPI Payment Settings</h2>
-              <p className="text-sm text-slate-500">Configure payment collection via UPI</p>
+              <h2 className="font-heading text-lg font-semibold text-slate-900">Payment &amp; UPI</h2>
+              <p className="text-sm text-slate-500">The only payment configuration for this shop</p>
             </div>
           </div>
           
           <div className="space-y-6">
             <div className="flex items-center justify-between py-3 border-b border-slate-100">
               <div>
+                <p className="font-medium text-slate-800">Cash on Delivery</p>
+                <p className="text-sm text-slate-500">Customers pay when the order is delivered</p>
+              </div>
+              <Switch
+                data-testid="cod-enabled-switch"
+                checked={codEnabled}
+                onCheckedChange={setCodEnabled}
+              />
+            </div>
+
+            <div className="flex items-center justify-between py-3 border-b border-slate-100">
+              <div>
+                <p className="font-medium text-slate-800">Pay Online (Razorpay)</p>
+                <p className="text-sm text-slate-500">{razorpayConfigured ? 'Verified online payments for this shop' : 'Not connected for this shop'}</p>
+              </div>
+              <Switch
+                data-testid="online-enabled-switch"
+                disabled={!razorpayConfigured}
+                checked={onlineEnabled}
+                onCheckedChange={setOnlineEnabled}
+              />
+            </div>
+
+            <div className="flex items-center justify-between py-3 border-b border-slate-100">
+              <div>
                 <p className="font-medium text-slate-800">Enable UPI Payments</p>
-                <p className="text-sm text-slate-500">Show UPI payment option at checkout</p>
+                <p className="text-sm text-slate-500">Show direct UPI transfer option at checkout</p>
               </div>
               <Switch
                 data-testid="upi-enabled-switch"
@@ -563,6 +615,7 @@ const AdminSettingsPage = () => {
           </div>
         </motion.div>
 
+        </>}
         <div className="h-20" />
       </div>
 

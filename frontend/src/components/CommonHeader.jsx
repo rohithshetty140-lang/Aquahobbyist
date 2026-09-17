@@ -1,7 +1,10 @@
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useLocation } from 'react-router-dom';
 import { useAuth, ROLE_CUSTOMER, ROLE_EMPLOYEE, ROLE_SHOP_ADMIN, ROLE_SUPER_ADMIN } from '@/context/AuthContext';
 import { Button } from '@/components/ui/button';
 import RoleSwitcher from '@/components/RoleSwitcher';
+import { HomeShopControl } from '@/components/HomeShopControl';
+import { useAppBack } from '@/hooks/useAppBack';
+import { useShop } from '@/context/ShopContext';
 import NotificationBell from '@/components/NotificationBell';
 import { 
   Droplets,
@@ -16,6 +19,10 @@ import { motion } from 'framer-motion';
 const CommonHeader = ({ title, subtitle, showBack = false, variant = 'light' }) => {
   const { user, logout, activeRole, isAdmin, isSuperAdmin } = useAuth();
   const navigate = useNavigate();
+  const back = useAppBack();
+  const { mode } = useShop();
+  const { pathname } = useLocation();
+  const isHome = ['/', '/customer', '/staff', '/shop', '/super-admin'].includes(pathname);
 
   const handleLogout = () => {
     logout();
@@ -23,11 +30,11 @@ const CommonHeader = ({ title, subtitle, showBack = false, variant = 'light' }) 
   };
 
   const handleSettings = () => {
-    navigate('/admin/settings');
+    navigate(mode === 'owner' ? '/shop/settings' : '/super-admin/settings');
   };
 
   const handleProfile = () => {
-    navigate('/profile');
+    navigate(activeRole === ROLE_EMPLOYEE ? '/staff/profile' : '/profile');
   };
 
   const handleHome = () => {
@@ -63,18 +70,18 @@ const CommonHeader = ({ title, subtitle, showBack = false, variant = 'light' }) 
     >
       <div className="max-w-6xl mx-auto px-4 py-3 flex items-center justify-between">
         {/* Left Section */}
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-2 min-w-0">
           {showBack ? (
             <Button
               variant="ghost"
               size="icon"
-              onClick={() => navigate(-1)}
+              onClick={back}
               className={iconBtnClass}
               data-testid="header-back-btn"
             >
               <ArrowLeft className="w-5 h-5" />
             </Button>
-          ) : (
+          ) : !isHome ? (
             <Button
               variant="ghost"
               size="icon"
@@ -84,20 +91,21 @@ const CommonHeader = ({ title, subtitle, showBack = false, variant = 'light' }) 
             >
               <Home className="w-5 h-5" />
             </Button>
-          )}
+          ) : null}
           
           <div className={`w-9 h-9 ${isDark ? 'bg-purple-600' : 'bg-sky-600'} rounded-xl flex items-center justify-center shadow-lg`}>
             <Droplets className="w-4 h-4 text-white" />
           </div>
           
-          <div>
-            <h1 className={`font-heading text-lg font-bold ${textClass}`}>{title || 'Matsya'}</h1>
+          <div className="min-w-0">
+            <h1 className={`font-heading text-base sm:text-lg font-bold break-words ${textClass}`}>{title || 'Matsya'}</h1>
             {subtitle && <p className={`text-xs ${subtextClass}`}>{subtitle}</p>}
           </div>
         </div>
 
         {/* Right Section */}
-        <div className="flex items-center gap-1">
+        <div className="flex items-center gap-1 shrink-0">
+          <HomeShopControl />
           {/* Role Switcher */}
           <RoleSwitcher variant={variant} />
           
@@ -115,8 +123,8 @@ const CommonHeader = ({ title, subtitle, showBack = false, variant = 'light' }) 
             <User className="w-5 h-5" />
           </Button>
           
-          {/* Settings - Show for admins */}
-          {isAdmin() && (
+          {/* Settings - single entry point per role (owner uses More → Settings) */}
+          {(mode !== 'owner' && !isHome && isAdmin()) && (
             <Button
               variant="ghost"
               size="icon"
@@ -129,7 +137,7 @@ const CommonHeader = ({ title, subtitle, showBack = false, variant = 'light' }) 
           )}
           
           {/* Logout */}
-          <Button
+          {!isHome && <Button
             variant="ghost"
             size="icon"
             onClick={handleLogout}
@@ -137,7 +145,7 @@ const CommonHeader = ({ title, subtitle, showBack = false, variant = 'light' }) 
             data-testid="header-logout-btn"
           >
             <LogOut className="w-5 h-5" />
-          </Button>
+          </Button>}
         </div>
       </div>
     </motion.header>

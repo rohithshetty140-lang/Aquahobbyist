@@ -28,14 +28,20 @@ import {
 } from 'lucide-react';
 import { motion } from 'framer-motion';
 import axios from 'axios';
+import { apiError } from '@/lib/apiError';
+import { useAppBack } from '@/hooks/useAppBack';
 
 const API = `${process.env.REACT_APP_BACKEND_URL}/api`;
 
 const AdminProductsPage = () => {
   const { getAuthHeaders } = useAuth();
   const navigate = useNavigate();
+  const back = useAppBack();
   const [isLoading, setIsLoading] = useState(true);
   const [products, setProducts] = useState([]);
+  const [categories, setCategories] = useState([]);
+  const [categoryId, setCategoryId] = useState('');
+  const [categoryFilter, setCategoryFilter] = useState('');
   const fileInputRef = useRef(null);
   const cameraInputRef = useRef(null);
   
@@ -70,6 +76,8 @@ const AdminProductsPage = () => {
         headers: getAuthHeaders()
       });
       setProducts(response.data);
+      const result = await axios.get(`${API}/admin/categories`, { headers: getAuthHeaders() });
+      setCategories(result.data);
     } catch (error) {
       console.error('Error fetching products:', error);
       toast.error('Failed to load products');
@@ -82,6 +90,7 @@ const AdminProductsPage = () => {
     setDescription('');
     setPrice('');
     setCategory('General');
+    setCategoryId('');
     setImageUrl('');
     setImagePreview('');
     setStock('');
@@ -100,6 +109,7 @@ const AdminProductsPage = () => {
     setDescription(product.description);
     setPrice(product.price.toString());
     setCategory(product.category || 'General');
+    setCategoryId(product.category_id || '');
     setImageUrl(product.image_url || '');
     setImagePreview(product.image_url ? (product.image_url.startsWith('/api') ? `${process.env.REACT_APP_BACKEND_URL}${product.image_url}` : product.image_url) : '');
     setStock(product.stock?.toString() || '0');
@@ -149,6 +159,8 @@ const AdminProductsPage = () => {
       toast.error('Please fill in name and price');
       return;
     }
+    if (!editingProduct && !categoryId) { toast.error('Create or select a product category first'); return; }
+    if (Number(price) < 0 || !Number.isInteger(Number(stock || 0)) || Number(stock || 0) < 0) { toast.error('Price and whole-number stock must be non-negative'); return; }
 
     setIsSaving(true);
     try {
@@ -156,7 +168,8 @@ const AdminProductsPage = () => {
         name: name.trim(),
         description: description.trim(),
         price: parseFloat(price),
-        category: category.trim() || 'General',
+        category: categories.find(c => c.id === categoryId)?.name || category.trim() || 'General',
+        category_id: categoryId || null,
         image_url: imageUrl.trim() || null,
         stock: parseInt(stock) || 0,
         is_active: isActive
@@ -179,7 +192,7 @@ const AdminProductsPage = () => {
       fetchProducts();
     } catch (error) {
       console.error('Error saving product:', error);
-      toast.error('Failed to save product');
+      toast.error(apiError(error, 'Failed to save product'));
     }
     setIsSaving(false);
   };
@@ -218,13 +231,13 @@ const AdminProductsPage = () => {
     <div className="min-h-screen bg-slate-50">
       {/* Header */}
       <header className="sticky top-0 bg-white/90 backdrop-blur-lg border-b border-slate-100 z-20">
-        <div className="max-w-4xl mx-auto px-6 py-4 flex items-center justify-between">
+        <div className="max-w-4xl mx-auto px-4 py-4 flex flex-wrap gap-3 items-center justify-between">
           <div className="flex items-center gap-4">
             <Button
               variant="ghost"
               size="icon"
               data-testid="back-btn"
-              onClick={() => navigate('/shop')}
+              onClick={back}
               className="text-slate-600"
             >
               <ArrowLeft className="w-5 h-5" />
@@ -247,6 +260,7 @@ const AdminProductsPage = () => {
       </header>
 
       <div className="max-w-4xl mx-auto p-6">
+        <div className="flex flex-wrap gap-3 mb-6"><select data-testid="product-category-filter" aria-label="Filter by category" value={categoryFilter} onChange={e => setCategoryFilter(e.target.value)} className="border rounded-md p-2 bg-white min-w-0 max-w-full flex-1"><option value="">All categories</option>{[...new Set(products.map(p => p.category).filter(Boolean))].map(c => <option key={c} value={c}>{c}</option>)}</select><Button variant="outline" data-testid="manage-product-categories" onClick={() => navigate('/shop/categories')}>Manage categories</Button></div>
         {products.length === 0 ? (
           <div className="text-center py-16">
             <Package className="w-16 h-16 mx-auto text-slate-300 mb-4" />
@@ -258,7 +272,7 @@ const AdminProductsPage = () => {
           </div>
         ) : (
           <div className="grid gap-4">
-            {products.map((product, index) => (
+            {products.filter(p => !categoryFilter || p.category === categoryFilter).map((product, index) => (
               <motion.div
                 key={product.id}
                 initial={{ opacity: 0, y: 10 }}
@@ -284,9 +298,9 @@ const AdminProductsPage = () => {
                   
                   {/* Product Info */}
                   <div className="flex-1 min-w-0">
-                    <div className="flex items-start justify-between gap-2">
-                      <div>
-                        <h3 className="font-medium text-slate-900">{product.name}</h3>
+                    <div className="flex flex-wrap items-start justify-between gap-2">
+                      <div className="min-w-0 flex-1 basis-28">
+                        <h3 className="font-medium text-slate-900 break-words" data-testid={`product-name-${product.id}`}>{product.name}</h3>
                         <p className="text-sm text-slate-500 line-clamp-2">{product.description}</p>
                       </div>
                       <div className="text-right flex-shrink-0">
@@ -295,9 +309,9 @@ const AdminProductsPage = () => {
                       </div>
                     </div>
                     
-                    <div className="flex items-center justify-between mt-3">
-                      <div className="flex items-center gap-2">
-                        <span className="px-2 py-1 bg-slate-100 text-slate-600 text-xs rounded-full">
+                    <div className="flex flex-wrap gap-2 items-center justify-between mt-3">
+                      <div className="flex flex-wrap min-w-0 items-center gap-2">
+                        <span className="px-2 py-1 bg-slate-100 text-slate-600 text-xs rounded-full break-words max-w-full" data-testid={`product-category-${product.id}`}>
                           {product.category}
                         </span>
                         {!product.is_active && (
@@ -393,12 +407,7 @@ const AdminProductsPage = () => {
             
             <div className="space-y-2">
               <Label>Category</Label>
-              <Input
-                data-testid="product-category-input"
-                placeholder="e.g., Food, Equipment, Decor"
-                value={category}
-                onChange={(e) => setCategory(e.target.value)}
-              />
+              <select data-testid="product-category-input" aria-label="Product category" value={categoryId} onChange={e => setCategoryId(e.target.value)} className="border rounded-md p-3 bg-white w-full min-w-0"><option value="" disabled={!editingProduct}>{editingProduct && !categoryId ? `${category} (existing)` : 'Select category'}</option>{categories.filter(c => c.is_active || c.id === categoryId).map(c => <option key={c.id} value={c.id}>{c.name}{!c.is_active ? ' (inactive)' : ''}</option>)}</select>
             </div>
             
             {/* Image Upload */}

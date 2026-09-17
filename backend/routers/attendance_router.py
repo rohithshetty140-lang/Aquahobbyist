@@ -45,15 +45,8 @@ async def verify_active_staff_membership(user_id: str, shop_id: str) -> dict:
     
     if membership:
         return membership
-    
-    # Check legacy associated_shop_id
-    user = await db.users.find_one(
-        {"id": user_id, "associated_shop_id": shop_id},
-        {"_id": 0}
-    )
-    
-    if user:
-        return {"staff_id": user_id, "shop_id": shop_id, "role": "employee", "status": "active"}
+    if await db.shop_staff.find_one({"shop_id": shop_id, "staff_id": user_id}, {"_id": 0, "id": 1}):
+        return None
     
     return None
 
@@ -92,11 +85,11 @@ async def staff_check_in(
     staff_name = user.get("name", "Unknown") if user else "Unknown"
     
     try:
-        result = await AttendanceService.check_in(
-            staff_id=staff_id,
-            shop_id=shop_id,
-            staff_name=staff_name
-        )
+        from services.staff_membership import staff_operation_lock
+        async with staff_operation_lock(staff_id):
+            if not await verify_active_staff_membership(staff_id, shop_id):
+                raise HTTPException(403, detail="Staff membership is no longer active")
+            result = await AttendanceService.check_in(staff_id=staff_id, shop_id=shop_id, staff_name=staff_name)
         return result
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))
@@ -130,10 +123,11 @@ async def staff_check_out(
         )
     
     try:
-        result = await AttendanceService.check_out(
-            staff_id=staff_id,
-            shop_id=shop_id
-        )
+        from services.staff_membership import staff_operation_lock
+        async with staff_operation_lock(staff_id):
+            if not await verify_active_staff_membership(staff_id, shop_id):
+                raise HTTPException(403, detail="Staff membership is no longer active")
+            result = await AttendanceService.check_out(staff_id=staff_id, shop_id=shop_id)
         return result
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))

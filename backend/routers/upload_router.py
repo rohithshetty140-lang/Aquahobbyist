@@ -1,6 +1,9 @@
 """Upload router - File/image upload handling with Emergent Object Storage."""
 from fastapi import APIRouter, HTTPException, UploadFile, File
 from fastapi.responses import Response
+from fastapi.responses import FileResponse
+from starlette.concurrency import run_in_threadpool
+from database import db, UPLOAD_DIR
 from services.storage_service import (
     put_object, get_object, get_storage_path
 )
@@ -21,11 +24,20 @@ async def upload_image(file: UploadFile = File(...)):
     # Generate unique filename
     ext = file.filename.split(".")[-1] if "." in file.filename else "jpg"
     filename = f"upload_{uuid.uuid4().hex[:12]}.{ext}"
-    content = await file.read()
+    content = await file.read(5 * 1024 * 1024 + 1)
+    if len(content) > 5 * 1024 * 1024:
+        raise HTTPException(413, detail="Image must be no larger than 5 MB")
+    try:
+        from PIL import Image
+        from io import BytesIO
+        image = Image.open(BytesIO(content))
+        image.verify()
+    except Exception:
+        raise HTTPException(400, detail="The file is not a valid image")
     
     # Upload to object storage
     storage_path = get_storage_path("uploads", filename)
-    result = put_object(storage_path, content, file.content_type or "image/jpeg")
+    result = await run_in_threadpool(put_object, storage_path, content, file.content_type or "image/jpeg")
     
     if not result:
         raise HTTPException(
@@ -44,11 +56,21 @@ async def upload_image(file: UploadFile = File(...)):
 @router.get("/uploads/{filename}")
 async def get_upload(filename: str):
     """Serve an uploaded file from Emergent Object Storage."""
-    storage_path = get_storage_path("uploads", filename)
-    result = get_object(storage_path)
+    if '/' in filename or '\\' in filename or filename.startswith('.'):
+        raise HTTPException(404, detail="File not found")
+    # Preserve legacy local originals; new uploads always use persistent storage.
+    local = UPLOAD_DIR / filename
+    if local.is_file():
+        return FileResponse(local)
+    record = await db.gallery.find_one({"filename": filename}, {"_id": 0, "storage_path": 1, "is_deleted": 1})
+    if record and record.get("is_deleted"):
+        raise HTTPException(404, detail="File not found")
+    storage_path = record.get("storage_path") if record else None
+    storage_path = storage_path or get_storage_path("gallery" if filename.startswith('gallery_') else "uploads", filename)
+    result = await run_in_threadpool(get_object, storage_path)
     
     if not result:
         raise HTTPException(status_code=404, detail="File not found")
     
     content, content_type = result
-    return Response(content=content, media_type=content_type)
+    return Response(content=content, media_type=content_type, headers={"Cache-Control": "public, max-age=300", "X-Content-Type-Options": "nosniff"})

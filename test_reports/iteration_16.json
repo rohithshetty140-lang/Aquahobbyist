@@ -1,0 +1,55 @@
+{
+  "summary": "Executed focused P0/P1 regression on public environment for pricing/settings/booking-task linkage/gallery plus owner+staff UI mobile/desktop checks. Backend suite passed (15 passed, 1 skipped); super-admin flows blocked by invalid provided credentials.",
+  "backend_issues": {
+    "critical": [
+      {
+        "endpoint": "POST /api/auth/login/pin",
+        "issue": "Super admin credential from /app/memory/test_credentials.md (9221802706/1234) returns 401 Invalid PIN, blocking required super-admin API/UI verification.",
+        "priority": "HIGH"
+      }
+    ],
+    "minor": []
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [
+      {
+        "flow": "Super-admin dashboard and shop management UI verification",
+        "issue": "Blocked due to super-admin login failure (401). Could not validate platform stats/shop management screens in-session.",
+        "affected_selectors": [
+          "[data-testid=\"super-admin-dashboard\"]",
+          "[data-testid=\"platform-shops-page\"]"
+        ]
+      }
+    ],
+    "design_issues": []
+  },
+  "test_report_links": [
+    "/app/backend/tests/test_p0_shop_superadmin_booking.py",
+    "/app/test_reports/pytest/p0_shop_superadmin_booking.xml"
+  ],
+  "action_items": [
+    "Fix/refresh super-admin test credential mapping for 9221802706 so super-admin scope tests can run.",
+    "Re-run pending super-admin checks: /super-admin platform stats (no shop context), /admin/shops status/timezone controls, /super-admin/settings separation.",
+    "If needed for automation fixtures, keep using a real generated PNG file for gallery upload tests (strict image validation rejects malformed tiny byte payloads)."
+  ],
+  "critical_code_review_comments": [
+    "booking_router.py has unreachable legacy logic after early returns in POST /bookings and POST /bookings/with-extras; this dead code is not executed and should be removed/refactored to avoid drift.",
+    "Frontend build passes but emits many react-hooks/exhaustive-deps warnings across critical pages, increasing stale-state risk in production behavior.",
+    "Role/shop isolation checks in tested endpoints are strong: owner cross-shop pricing blocked; staff/customer cannot PUT /shop-config; gallery public isolation by X-Shop-Id is enforced."
+  ],
+  "updated_files": [
+    "/app/backend/tests/test_p0_shop_superadmin_booking.py",
+    "/app/test_reports/iteration_16.json"
+  ],
+  "success_rate": {
+    "backend": "94% (15 passed, 1 skipped)",
+    "frontend": "80% for requested owner/staff/gallery/mobile checks; super-admin blocked by auth"
+  },
+  "test_credentials": "Read from /app/memory/test_credentials.md. Verified working: owner A, owner B, staff A, customer. Failing: super admin 9221802706/1234 (401).",
+  "seed_data_creation": "Created and auto-cleaned TEST_ services/extras/gallery records via pytest fixture. Temporary booking/work-item records created by integration tests remain as historical transactional data. Deactivated temporary smoke service 'VERIFY Maintenance 17 Sep' in Shop A as requested.",
+  "retest_needed": true,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Artifacts captured for owner/staff desktop(1920x1080) and mobile(390x844): pricing/settings/work table/workspace/gallery/staff. Backend regression file now covers pricing validation, shop settings isolation/authorization, booking tank_id enforcement + unassigned task creation, gallery canonical /api/uploads fetch bytes and shop isolation/hidden visibility behavior.",
+  "rca of the issue": "Primary blocker is auth data mismatch: super-admin credential in memory doc does not match current backend PIN state, causing 401 and preventing required super-admin branch testing. Reproduction: POST /api/auth/login/pin with phone 9221802706, pin 1234 -> 401 Invalid PIN. Mitigation: update documented credential or reset known test PIN through controlled seed/admin path, then rerun super-admin suites."
+}

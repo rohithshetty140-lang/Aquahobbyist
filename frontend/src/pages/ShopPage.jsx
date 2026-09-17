@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '@/context/AuthContext';
 import { useShop } from '@/context/ShopContext';
@@ -97,6 +97,21 @@ const LazyImage = ({ src, alt, className }) => {
   );
 };
 
+const readCart = (key) => {
+  try { return JSON.parse(localStorage.getItem(key)) || {}; } catch (e) { return {}; }
+};
+
+const newCheckoutKey = () => (window.crypto?.randomUUID ? window.crypto.randomUUID() : `ck${Date.now()}${Math.random().toString(36).slice(2, 10)}`).replace(/[^a-zA-Z0-9_-]/g, '');
+
+const loadRazorpayScript = () => new Promise((resolve, reject) => {
+  if (window.Razorpay) return resolve();
+  const script = document.createElement('script');
+  script.src = 'https://checkout.razorpay.com/v1/checkout.js';
+  script.onload = resolve;
+  script.onerror = () => reject(new Error('Unable to load the payment gateway'));
+  document.body.appendChild(script);
+});
+
 const ShopPage = () => {
   const navigate = useNavigate();
   const { getAuthHeaders, user } = useAuth();
@@ -115,8 +130,18 @@ const ShopPage = () => {
   const [detailOpen, setDetailOpen] = useState(false);
   const [detailQuantity, setDetailQuantity] = useState(1);
   
-  // Cart state
-  const [cart, setCart] = useState({});
+  // Cart state (persisted per shop so navigation never empties the cart)
+  const cartKey = `matsya:cart:${currentShopId || 'default'}`;
+  const [cart, setCart] = useState(() => readCart(cartKey));
+  const loadedKey = useRef(cartKey);
+  useEffect(() => {
+    if (loadedKey.current !== cartKey) {
+      loadedKey.current = cartKey;
+      setCart(readCart(cartKey));
+      return;
+    }
+    try { localStorage.setItem(cartKey, JSON.stringify(cart)); } catch (e) { /* storage unavailable */ }
+  }, [cart, cartKey]);
   const [cartOpen, setCartOpen] = useState(false);
   const [isOrdering, setIsOrdering] = useState(false);
   
@@ -124,6 +149,10 @@ const ShopPage = () => {
   const [checkoutOpen, setCheckoutOpen] = useState(false);
   const [orderSuccess, setOrderSuccess] = useState(false);
   const [currentOrder, setCurrentOrder] = useState(null);
+  const [paymentMethod, setPaymentMethod] = useState('cod');
+  const [methods, setMethods] = useState({ cod: true, upi: false, razorpay: false });
+  const [deliveryCharge, setDeliveryCharge] = useState(0);
+  const [upiReference, setUpiReference] = useState('');
 
   useEffect(() => {
     fetchProducts();
@@ -162,6 +191,14 @@ const ShopPage = () => {
       });
       // Track if UPI is actually configured for this shop
       setUpiConfigured(response.data.upi_configured === true);
+      setDeliveryCharge(response.data.delivery_charge ?? 0);
+      const available = {
+        cod: response.data.cod_enabled !== false,
+        upi: response.data.upi_enabled === true,
+        razorpay: response.data.online_enabled === true
+      };
+      setMethods(available);
+      setPaymentMethod(available.cod ? 'cod' : available.razorpay ? 'razorpay' : 'upi');
     } catch (error) {
       console.error('Error fetching config:', error);
       setMinOrderValue(0); // Default to no minimum on error
@@ -249,6 +286,8 @@ const ShopPage = () => {
 
   const cartItems = Object.values(cart);
   const cartTotal = cartItems.reduce((sum, item) => sum + (item.product.price * item.quantity), 0);
+  const subtotalPaise = cartItems.reduce((sum, item) => sum + Math.round(item.product.price * 100) * item.quantity, 0);
+  const payableTotal = cartTotal + deliveryCharge;
   const cartCount = cartItems.reduce((sum, item) => sum + item.quantity, 0);
   const canCheckout = minOrderValue === 0 || cartTotal >= minOrderValue;
   const amountNeeded = minOrderValue - cartTotal;
@@ -276,14 +315,20 @@ const ShopPage = () => {
           product_id: item.product.id,
           quantity: item.quantity
         })),
-        with_booking: false,
+        payment_method: paymentMethod,
+        checkout_key: newCheckoutKey(),
+        expected_total_paise: subtotalPaise + Math.round(deliveryCharge * 100),
         notes: ''
       }, { headers: getAuthHeaders() });
       
-      setCurrentOrder(response.data);
+      const order = response.data;
+      setCurrentOrder(order);
       setCart({});
       setCheckoutOpen(false);
       setOrderSuccess(true);
+      if (paymentMethod === 'razorpay') {
+        await payOnline(order);
+      }
     } catch (error) {
       console.error('Order error:', error);
       toast.error(error.response?.data?.detail || 'Order failed');
@@ -291,16 +336,58 @@ const ShopPage = () => {
     setIsOrdering(false);
   };
 
-  const markAsPaid = async () => {
-    if (!currentOrder) return;
+  const payOnline = async (order) => {
     try {
-      await axios.patch(`${API}/orders/${currentOrder.id}/mark-paid`, {}, {
+      const start = await axios.post(`${API}/orders/${order.id}/payment/start`, {}, { headers: getAuthHeaders() });
+      if (start.data.already_verified) {
+        setCurrentOrder(start.data.order);
+        toast.success('Payment already confirmed');
+        return;
+      }
+      await loadRazorpayScript();
+      const checkoutWindow = new window.Razorpay({
+        key: start.data.key_id,
+        order_id: start.data.razorpay_order_id,
+        amount: start.data.amount,
+        currency: start.data.currency,
+        name: 'Matsya',
+        description: `Order ${order.order_number || ''}`.trim(),
+        handler: async (result) => {
+          try {
+            const verified = await axios.post(`${API}/orders/${order.id}/payment/verify`, {
+              razorpay_order_id: result.razorpay_order_id,
+              razorpay_payment_id: result.razorpay_payment_id,
+              razorpay_signature: result.razorpay_signature
+            }, { headers: getAuthHeaders() });
+            setCurrentOrder(verified.data);
+            toast.success(verified.data.payment_status === 'paid' ? 'Payment confirmed' : 'Payment is being confirmed');
+          } catch (e) {
+            toast.error(e.response?.data?.detail || 'Payment could not be verified');
+          }
+        },
+        modal: { ondismiss: () => toast.info('Payment not completed. You can pay from My Orders.') }
+      });
+      checkoutWindow.open();
+    } catch (error) {
+      toast.error(error.response?.data?.detail || 'Unable to start online payment');
+    }
+  };
+
+  const submitUpiReference = async () => {
+    if (!currentOrder) return;
+    if (!upiReference.trim()) {
+      toast.error('Enter the UPI reference number');
+      return;
+    }
+    try {
+      const response = await axios.patch(`${API}/orders/${currentOrder.id}/mark-paid`, { reference: upiReference.trim() }, {
         headers: getAuthHeaders()
       });
-      toast.success('Payment marked! Admin will verify shortly.');
-      setOrderSuccess(false);
+      setCurrentOrder(response.data);
+      setUpiReference('');
+      toast.success('Reference submitted. The shop will verify your payment.');
     } catch (error) {
-      toast.error('Failed to update payment status');
+      toast.error(error.response?.data?.detail || 'Failed to submit reference');
     }
   };
 
@@ -796,17 +883,35 @@ const ShopPage = () => {
                 <span className="font-semibold">₹{cartTotal}</span>
               </div>
               <div className="flex justify-between items-center text-sm">
-                <span className="text-slate-600">Shipping</span>
-                <span className="text-emerald-600 font-medium">FREE</span>
+                <span className="text-slate-600">Delivery</span>
+                <span className={deliveryCharge ? 'font-medium' : 'text-emerald-600 font-medium'}>{deliveryCharge ? `₹${deliveryCharge}` : 'FREE'}</span>
               </div>
               <div className="flex justify-between items-center pt-2 border-t">
                 <span className="font-semibold">Total</span>
-                <span className="text-xl font-bold text-purple-600">₹{cartTotal}</span>
+                <span className="text-xl font-bold text-purple-600" data-testid="checkout-total">₹{payableTotal}</span>
               </div>
+            </div>
+
+            {/* Payment method */}
+            <div className="space-y-2" data-testid="payment-method-options">
+              <p className="text-sm font-semibold text-slate-700">Payment method</p>
+              {[['cod', 'Cash on Delivery', methods.cod], ['razorpay', 'Pay Online (UPI, Card, Netbanking)', methods.razorpay], ['upi', 'Direct UPI transfer', methods.upi]].filter(([, , enabled]) => enabled).map(([value, label]) => (
+                <button
+                  key={value}
+                  data-testid={`payment-method-${value}`}
+                  onClick={() => setPaymentMethod(value)}
+                  className={`w-full text-left px-4 py-3 rounded-xl border transition-colors ${paymentMethod === value ? 'border-purple-500 bg-purple-50 text-purple-800' : 'border-slate-200 hover:border-slate-300'}`}
+                >
+                  <span className="text-sm font-medium">{label}</span>
+                </button>
+              ))}
+              {!methods.cod && !methods.razorpay && !methods.upi && (
+                <p className="text-sm text-amber-700" data-testid="no-payment-method">This shop has not enabled any payment method yet.</p>
+              )}
             </div>
             
             {/* Payment Info */}
-            {upiSettings.enabled && (upiSettings.qrUrl || upiSettings.id) && (
+            {paymentMethod === 'upi' && upiSettings.enabled && (upiSettings.qrUrl || upiSettings.id) && (
               <div className="bg-purple-50 rounded-xl p-4 space-y-3">
                 <p className="font-medium text-purple-900 text-center">Pay via UPI</p>
                 {upiSettings.qrUrl && (
@@ -829,10 +934,10 @@ const ShopPage = () => {
             <Button
               data-testid="place-order-btn"
               onClick={handlePlaceOrder}
-              disabled={isOrdering || !canCheckout}
+              disabled={isOrdering || !canCheckout || (!methods.cod && !methods.razorpay && !methods.upi)}
               className="w-full h-12 bg-purple-600 hover:bg-purple-700"
             >
-              {isOrdering ? 'Placing Order...' : 'Place Order'}
+              {isOrdering ? 'Placing Order...' : paymentMethod === 'razorpay' ? `Pay ₹${payableTotal}` : 'Place Order'}
             </Button>
             <p className="text-xs text-slate-400 text-center">🔒 Secure Checkout</p>
           </DialogFooter>
@@ -856,8 +961,14 @@ const ShopPage = () => {
             <p className="text-slate-500 text-sm mb-4">
               We have received your order. You will be notified when it is confirmed.
             </p>
+            {currentOrder && (
+              <div className="flex justify-center gap-2 mb-4 text-xs">
+                <span className="px-3 py-1 rounded-full bg-slate-100 text-slate-700 capitalize" data-testid="success-order-status">Order: {(currentOrder.order_status || currentOrder.status || '').replace(/_/g, ' ')}</span>
+                <span className="px-3 py-1 rounded-full bg-amber-50 text-amber-800 uppercase" data-testid="success-payment-status">Payment: {currentOrder.payment_status || 'pending'}</span>
+              </div>
+            )}
             
-            {upiSettings.enabled && currentOrder && (
+            {currentOrder?.payment_method === 'upi' && upiSettings.enabled && (
               <div className="bg-purple-50 rounded-xl p-4 mb-4 space-y-2 text-left">
                 <p className="font-medium text-purple-900 text-center">Amount: ₹{currentOrder.total}</p>
                 {upiSettings.qrUrl && (
@@ -868,6 +979,15 @@ const ShopPage = () => {
                   />
                 )}
                 {upiSettings.id && <p className="text-sm text-center">UPI: {upiSettings.id}</p>}
+                <Input
+                  data-testid="upi-reference-input"
+                  placeholder="UPI reference number"
+                  value={upiReference}
+                  onChange={(e) => setUpiReference(e.target.value)}
+                />
+                <Button variant="outline" className="w-full" data-testid="submit-upi-reference" onClick={submitUpiReference}>
+                  Submit payment reference
+                </Button>
               </div>
             )}
           </div>
@@ -875,17 +995,14 @@ const ShopPage = () => {
           <DialogFooter className="flex-col gap-2">
             <Button
               onClick={() => navigate('/store/orders')}
+              data-testid="view-order-btn"
               className="w-full bg-purple-600 hover:bg-purple-700"
             >
               View Order
             </Button>
-            {upiSettings.enabled && (
-              <Button
-                variant="outline"
-                onClick={markAsPaid}
-                className="w-full"
-              >
-                I Have Paid
+            {currentOrder?.payment_method === 'razorpay' && currentOrder?.payment_status !== 'paid' && (
+              <Button variant="outline" className="w-full" data-testid="retry-online-payment" onClick={() => payOnline(currentOrder)}>
+                Retry online payment
               </Button>
             )}
             <Button

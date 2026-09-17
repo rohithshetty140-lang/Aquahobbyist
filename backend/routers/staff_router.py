@@ -187,6 +187,8 @@ async def add_staff_to_shop(
     Returns:
         Created staff membership record
     """
+    from routers.staff_invitation_router import invite, InvitationInput
+    return await invite(InvitationInput(**staff_data), shop_context)
     shop_id = shop_context["shop_id"]
     owner_id = shop_context["user_id"]
     
@@ -352,6 +354,7 @@ async def activate_staff(
     
     OWNER ONLY - Activate pending or inactive staff.
     """
+    raise HTTPException(410, detail="Send a new invitation; staff acceptance is required to reactivate membership.")
     shop_id = shop_context["shop_id"]
     owner_id = shop_context["user_id"]
     
@@ -432,18 +435,9 @@ async def deactivate_staff(
     now = datetime.now(timezone.utc).isoformat()
     reason = (deactivation_data or {}).get("reason", "")
     
-    await db.shop_staff.update_one(
-        {"id": staff_membership_id},
-        {
-            "$set": {
-                "status": "inactive",
-                "updated_at": now,
-                "deactivated_at": now,
-                "deactivated_by": owner_id,
-                "deactivation_reason": reason
-            }
-        }
-    )
+    from services.staff_membership import archive_membership, staff_operation_lock
+    async with staff_operation_lock(membership["staff_id"]):
+        await archive_membership(membership, owner_id, reason or "owner_ended_membership")
     
     return {
         "message": "Staff deactivated successfully",
@@ -514,13 +508,7 @@ async def get_my_assigned_tasks(
     # Verify active membership
     membership = await get_active_staff_membership(shop_id, staff_id)
     if not membership:
-        # Check legacy users.shop_id for backward compatibility
-        user = await get_user_by_id(staff_id)
-        if not user or user.get("associated_shop_id") != shop_id:
-            raise HTTPException(
-                status_code=403,
-                detail="You don't have active staff membership for this shop"
-            )
+        raise HTTPException(status_code=403, detail="You don't have active staff membership for this shop")
     
     # Build query
     query = {
@@ -623,6 +611,9 @@ async def get_my_task_detail(
         )
         if tank:
             work_item["tank"] = tank
+            work_item["customer_note"] = tank.get("notes", "")
+        shop_note = await db.tank_shop_notes.find_one({"tank_id": work_item["tank_id"], "shop_id": shop_id}, {"_id": 0, "shop_note": 1})
+        work_item["shop_notes"] = shop_note.get("shop_note", "") if shop_note else ""
     
     return work_item
 
@@ -654,7 +645,7 @@ async def update_my_task_status(
         raise HTTPException(status_code=400, detail="status is required")
     
     # Validate status value
-    valid_statuses = [s.value for s in WorkItemStatus]
+    valid_statuses = ["assigned", "in_progress", "completed", "not_completed"]
     if new_status not in valid_statuses:
         raise HTTPException(
             status_code=400, 
@@ -675,13 +666,16 @@ async def update_my_task_status(
         raise HTTPException(status_code=404, detail="Task not found or not assigned to you")
     
     current_status = work_item.get("status", "created")
+    if new_status == "not_completed":
+        reason = status_data.get("completion_reason")
+        if reason not in ["customer_unavailable", "customer_reschedule", "material_unavailable", "access_issue", "fish_sick", "other"]:
+            raise HTTPException(400, detail="A valid not-completed reason is required")
+        if reason == "other" and not (status_data.get("notes") or "").strip():
+            raise HTTPException(400, detail="An explanation is required for Other")
     
-    # Validate transition
-    if not can_transition(current_status, new_status):
-        raise HTTPException(
-            status_code=400,
-            detail=f"Cannot transition from {current_status} to {new_status}"
-        )
+    # Assigned staff may correct any day; no age or transition-window restriction.
+    if work_item.get("is_archived"):
+        raise HTTPException(404, detail="Task is archived")
     
     # Get staff name
     staff = await get_user_by_id(staff_id)
@@ -702,7 +696,9 @@ async def update_my_task_status(
     
     update_fields = {
         "status": new_status,
-        "updated_at": now
+        "updated_at": now,
+        "completed_at": now if new_status in ["completed", "not_completed"] else None,
+        "completion_reason": status_data.get("completion_reason") if new_status == "not_completed" else None
     }
     
     # Add completion reason if provided
@@ -713,14 +709,18 @@ async def update_my_task_status(
     if status_data.get("notes"):
         update_fields["staff_notes"] = status_data["notes"]
     
-    await db.work_items.update_one(
-        {"id": work_item_id, "shop_id": shop_id},
+    result = await db.work_items.update_one(
+        {"id": work_item_id, "shop_id": shop_id, "status": current_status, "staff_assignments.staff_id": staff_id, "version": work_item.get("version")},
         {
             "$set": update_fields,
             "$push": {"activity_log": audit_entry},
             "$inc": {"version": 1}
         }
     )
+    if not result.modified_count:
+        raise HTTPException(409, detail="Task changed. Refresh before updating.")
+    from services.transaction_tasks import sync_task_bookings
+    await sync_task_bookings(work_item, new_status, staff_id)
     
     return {
         "message": f"Task status updated to {new_status}",
@@ -748,18 +748,15 @@ async def validate_staff_for_assignment(
     # Check shop_staff membership
     membership = await get_active_staff_membership(shop_id, staff_id)
     
-    # Check legacy pattern
     user = await get_user_by_id(staff_id)
-    legacy_staff = user and user.get("associated_shop_id") == shop_id
-    
-    if membership or legacy_staff:
+    if membership:
         return {
             "valid": True,
             "staff_id": staff_id,
             "staff_name": user.get("name", "Unknown") if user else "Unknown",
             "shop_id": shop_id,
-            "membership_type": "shop_staff" if membership else "legacy",
-            "role": membership.get("role", "employee") if membership else "employee"
+            "membership_type": "shop_staff",
+            "role": membership.get("role", "employee")
         }
     
     return {

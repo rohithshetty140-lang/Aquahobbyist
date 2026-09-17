@@ -6,6 +6,15 @@ from auth import get_current_user, get_admin_user
 from shop_context import get_admin_shop_context, LEGACY_SHOP_ID
 from datetime import datetime, timezone
 import uuid
+from models.service_config import ServiceInput, ChargeInput
+from pydantic import ValidationError
+
+
+def validated(model, data):
+    try:
+        return model.model_validate(data).model_dump()
+    except ValidationError as error:
+        raise HTTPException(422, detail="; ".join(e["msg"] for e in error.errors()))
 
 router = APIRouter(tags=["services"])
 
@@ -18,7 +27,7 @@ async def get_active_services(x_shop_id: Optional[str] = Header(None, alias="X-S
     if x_shop_id:
         query["shop_id"] = x_shop_id
     else:
-        query["shop_id"] = {"$ne": LEGACY_SHOP_ID}
+        return []
     
     services = await db.services.find(query, {"_id": 0}).to_list(50)
     return services
@@ -44,6 +53,10 @@ async def create_service(
     """Create a new service - SCOPED TO ADMIN'S SHOP."""
     shop_id = shop_context["shop_id"]
     now = datetime.now(timezone.utc).isoformat()
+    service_data = validated(ServiceInput, service_data)
+    duplicate = await db.services.find_one({"shop_id": shop_id, "service_key": service_data["service_key"]}, {"_id": 0, "id": 1})
+    if duplicate:
+        raise HTTPException(409, detail="A service with this key already exists in this shop")
     
     pricing = service_data.get("pricing", {})
     if hasattr(pricing, "dict"):
@@ -56,6 +69,10 @@ async def create_service(
         "service_key": service_data.get("service_key"),
         "description": service_data.get("description", ""),
         "pricing": pricing,
+        "category": service_data["category"],
+        "tank_size": service_data["tank_size"],
+        "unit": service_data["unit"],
+        "price": service_data["price"],
         "is_active": service_data.get("is_active", True),
         "created_at": now,
         "updated_at": now
@@ -81,11 +98,15 @@ async def update_service(
     )
     if not existing:
         raise HTTPException(status_code=404, detail="Service not found")
+    service_data = validated(ServiceInput, {**existing, **service_data})
+    duplicate = await db.services.find_one({"shop_id": shop_id, "service_key": service_data["service_key"], "id": {"$ne": service_id}}, {"_id": 0, "id": 1})
+    if duplicate:
+        raise HTTPException(409, detail="A service with this key already exists in this shop")
     
     update_fields = {"updated_at": datetime.now(timezone.utc).isoformat()}
     
-    for field in ["name", "service_key", "description", "is_active"]:
-        if field in service_data and service_data[field] is not None:
+    for field in ["name", "service_key", "description", "is_active", "category", "tank_size", "unit", "price"]:
+        if field in service_data:
             update_fields[field] = service_data[field]
     
     if "pricing" in service_data:
@@ -130,7 +151,7 @@ async def get_active_extra_charges(x_shop_id: Optional[str] = Header(None, alias
     if x_shop_id:
         query["shop_id"] = x_shop_id
     else:
-        query["shop_id"] = {"$ne": LEGACY_SHOP_ID}
+        return []
     
     charges = await db.extra_charges.find(query, {"_id": 0}).to_list(50)
     return charges
@@ -156,7 +177,7 @@ async def create_extra_charge(
     """Create a new extra charge - SCOPED TO ADMIN'S SHOP."""
     shop_id = shop_context["shop_id"]
     now = datetime.now(timezone.utc).isoformat()
-    
+    charge_data = validated(ChargeInput, charge_data)
     charge = {
         "id": str(uuid.uuid4()),
         "shop_id": shop_id,  # TENANT ISOLATION
@@ -179,7 +200,10 @@ async def update_extra_charge(
 ):
     """Update an extra charge - ENFORCES SHOP ISOLATION."""
     shop_id = shop_context["shop_id"]
-    
+    existing = await db.extra_charges.find_one({"id": charge_id, "shop_id": shop_id}, {"_id": 0})
+    if not existing:
+        raise HTTPException(404, detail="Extra charge not found")
+    charge_data = validated(ChargeInput, {**existing, **charge_data})
     update_fields = {"updated_at": datetime.now(timezone.utc).isoformat()}
     
     for field in ["name", "description", "price", "is_active"]:

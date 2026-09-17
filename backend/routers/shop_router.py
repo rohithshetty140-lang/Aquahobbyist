@@ -7,9 +7,73 @@ from auth import (
 )
 from datetime import datetime, timezone
 from typing import Optional
+from pydantic import BaseModel, Field
+from typing import Literal
 import uuid
 
 router = APIRouter(tags=["shops"])
+
+
+@router.get("/super-admin/shops")
+async def list_platform_shops(page: int = Query(1, ge=1), page_size: int = Query(25, ge=1, le=100), search: str = "", current_user: dict = Depends(get_super_admin)):
+    import re
+    query = {"is_system": {"$ne": True}}
+    if search:
+        query["name"] = {"$regex": re.escape(search[:100]), "$options": "i"}
+    total = await db.shops.count_documents(query)
+    shops = await db.shops.find(query, {"_id": 0}).sort("name", 1).skip((page - 1) * page_size).limit(page_size).to_list(page_size)
+    return {"shops": shops, "total": total, "page": page, "total_pages": max(1, (total + page_size - 1) // page_size)}
+
+
+class ShopStatusUpdate(BaseModel):
+    status: Literal["active", "suspended"]
+    reason: str = Field(min_length=3, max_length=500)
+
+
+@router.patch("/super-admin/shops/{shop_id}/status")
+async def set_shop_status(shop_id: str, data: ShopStatusUpdate, current_user: dict = Depends(get_super_admin)):
+    shop = await db.shops.find_one({"id": shop_id, "is_system": {"$ne": True}}, {"_id": 0})
+    if not shop:
+        raise HTTPException(404, detail="Shop not found")
+    now = datetime.now(timezone.utc).isoformat()
+    event = {"action": "shop_status_changed", "shop_id": shop_id, "user_id": current_user["user_id"], "old_value": shop.get("status"), "new_value": data.status, "reason": data.reason, "timestamp": now}
+    result = await db.shops.find_one_and_update({"id": shop_id, "status": shop.get("status")}, {"$set": {"status": data.status, "updated_at": now}, "$push": {"status_history": event}}, projection={"_id": 0}, return_document=True)
+    if not result:
+        raise HTTPException(409, detail="Shop changed. Refresh before saving.")
+    await db.audit_logs.insert_one(event.copy())
+    return result
+
+
+@router.get("/shop-contexts")
+async def get_available_shop_contexts(current_user: dict = Depends(get_current_user)):
+    """Selection options only; every resource still authorizes via shop_context.py."""
+    uid = current_user["user_id"]
+    projection = {"_id": 0, "id": 1, "name": 1, "timezone": 1, "status": 1, "logo_url": 1}
+    owner_query = {"owner_id": uid, "status": "active"}
+    if ROLE_SUPER_ADMIN in current_user.get("roles", []):
+        owner_query = {"is_system": {"$ne": True}}
+    owned = await db.shops.find(owner_query, projection).sort("name", 1).to_list(500)
+    memberships = await db.shop_staff.find(
+        {"staff_id": uid, "status": "active"}, {"_id": 0, "shop_id": 1}
+    ).to_list(500)
+    staffed = await db.shops.find(
+        {"id": {"$in": [m["shop_id"] for m in memberships]}, "status": "active"}, projection
+    ).to_list(500)
+    preferences = await db.users.find_one({"id": uid}, {"_id": 0, "workspace_shops": 1})
+    return {"owner_shops": owned, "staff_shops": staffed, "workspace_shops": (preferences or {}).get("workspace_shops", {})}
+
+
+@router.post("/shop-contexts/select")
+async def select_workspace(data: dict, current_user: dict = Depends(get_current_user)):
+    from shop_context import authorize_shop_access
+    mode = data.get("mode")
+    if mode not in ["owner", "staff"] or not data.get("shop_id"):
+        raise HTTPException(422, detail="Select a valid workspace")
+    result = await authorize_shop_access(user_id=current_user["user_id"], roles=current_user.get("roles", []), x_shop_id=data["shop_id"], required_role_level="admin" if mode == "owner" else "staff")
+    if not result.authorized:
+        raise HTTPException(403, detail="Shop unavailable for this role")
+    await db.users.update_one({"id": current_user["user_id"]}, {"$set": {f"workspace_shops.{mode}": data["shop_id"]}})
+    return {"shop_id": data["shop_id"], "mode": mode}
 
 
 # ============== CUSTOMER SHOP CONNECTIONS ==============

@@ -1,0 +1,4 @@
+export const RecoveryFields = ({ colour, setColour, mother, setMother, prefix = 'recovery' }) => <>
+  <label className="auth-field" htmlFor={`${prefix}-colour`}><span>What is your favourite colour?</span><input id={`${prefix}-colour`} data-testid={`${prefix}-colour`} value={colour} onChange={e => setColour(e.target.value)} minLength={2} maxLength={100} required autoComplete="off" /></label>
+  <label className="auth-field" htmlFor={`${prefix}-mother`}><span>What is your mother’s name?</span><input id={`${prefix}-mother`} data-testid={`${prefix}-mother`} value={mother} onChange={e => setMother(e.target.value)} minLength={2} maxLength={150} required autoComplete="off" /></label>
+</>;

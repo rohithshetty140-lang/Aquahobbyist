@@ -108,6 +108,8 @@ const BookServicePage = () => {
   const [services, setServices] = useState([]);
   const [extraCharges, setExtraCharges] = useState([]);
   const [selectedExtras, setSelectedExtras] = useState([]);
+  const [tanks, setTanks] = useState([]);
+  const [selectedTankId, setSelectedTankId] = useState('');
   const [loadingServices, setLoadingServices] = useState(true);
   
   // AMC state
@@ -134,6 +136,7 @@ const BookServicePage = () => {
   ];
 
   useEffect(() => {
+    axios.get(`${API}/auth/tanks`, { headers: getAuthHeaders() }).then(r => setTanks(r.data)).catch(() => toast.error('Unable to load your tanks'));
     fetchMyBookings();
     fetchServicesAndExtras();
     fetchMyReviews();
@@ -349,7 +352,7 @@ const BookServicePage = () => {
   };
 
   const handleSubmit = async () => {
-    if (!serviceType || !tankSize || !selectedDate || !timeSlot) {
+    if (!serviceType || !tankSize || !selectedDate || !timeSlot || !selectedTankId) {
       toast.error('Please complete all required fields');
       return;
     }
@@ -359,6 +362,7 @@ const BookServicePage = () => {
       const endpoint = selectedExtras.length > 0 ? `${API}/bookings/with-extras` : `${API}/bookings`;
       await axios.post(endpoint, {
         service_type: serviceType,
+        tank_id: selectedTankId,
         tank_size: tankSize,
         date: format(selectedDate, 'yyyy-MM-dd'),
         time_slot: timeSlot,
@@ -474,7 +478,7 @@ const BookServicePage = () => {
   };
 
   const canProceed = () => {
-    if (step === 1) return serviceType && tankSize;
+    if (step === 1) return serviceType && tankSize && selectedTankId;
     if (step === 2) return selectedDate && timeSlot;
     return true;
   };
@@ -484,6 +488,7 @@ const BookServicePage = () => {
   const getPriceRange = () => {
     const service = getSelectedService();
     if (!service) return '';
+    if (service.price != null) return `₹${Number(service.price).toLocaleString('en-IN')}`;
     const pricing = service.pricing;
     const sizeMap = {
       'small': { min: pricing.small_min, max: pricing.small_max },
@@ -505,6 +510,7 @@ const BookServicePage = () => {
   const getEstimatedTotal = () => {
     const service = getSelectedService();
     if (!service || !tankSize) return '';
+    if (service.price != null) return `₹${(Number(service.price) + getExtrasTotal()).toLocaleString('en-IN')}`;
     const pricing = service.pricing;
     const sizeMap = {
       'small': { min: pricing.small_min, max: pricing.small_max },
@@ -618,6 +624,7 @@ const BookServicePage = () => {
           {/* New Booking Tab */}
           <TabsContent value="book">
             <AnimatePresence mode="wait">
+              {step === 1 && <div className="mb-5 space-y-2"><label htmlFor="booking-tank" className="text-sm font-medium">Selected tank</label>{tanks.length ? <select id="booking-tank" data-testid="booking-tank-select" value={selectedTankId} onChange={e => setSelectedTankId(e.target.value)} className="w-full min-w-0 border rounded-md p-3 bg-white"><option value="" disabled>Select one tank</option>{tanks.map(tank => <option key={tank.id} value={tank.id}>{tank.name}</option>)}</select> : <Button data-testid="booking-add-tank" variant="outline" onClick={() => navigate('/profile')}>Please add your tank first</Button>}</div>}
               {/* Step 1: Service Selection */}
               {step === 1 && (
                 <motion.div

@@ -230,6 +230,9 @@ const OrderHistoryPage = () => {
                     <div className="text-right">
                       <p className="text-base font-bold text-slate-800">₹{order.total}</p>
                       <p className="text-xs text-slate-400">{order.items?.length || 0} items</p>
+                      <span className={`inline-block mt-1 px-2 py-0.5 rounded-full text-[10px] font-semibold uppercase ${order.payment_status === 'paid' ? 'bg-emerald-100 text-emerald-700' : order.payment_status === 'failed' ? 'bg-red-100 text-red-700' : 'bg-amber-100 text-amber-800'}`} data-testid={`order-payment-${order.id}`}>
+                        {order.payment_status === 'cod' ? 'COD due' : order.payment_status || 'pending'}
+                      </span>
                     </div>
                   </div>
 
@@ -290,6 +293,10 @@ const OrderHistoryPage = () => {
                 <DialogDescription>
                   ORD-{selectedOrder.id?.slice(0, 8).toUpperCase()} • {formatDate(selectedOrder.created_at)}
                 </DialogDescription>
+                <p className="text-xs text-slate-500" data-testid="detail-payment-status">
+                  Payment: <span className="font-semibold uppercase">{selectedOrder.payment_status === 'cod' ? 'COD due' : selectedOrder.payment_status || 'pending'}</span>
+                  {selectedOrder.payment_method ? ` • ${selectedOrder.payment_method.toUpperCase()}` : ''}
+                </p>
               </DialogHeader>
 
               <div className="space-y-4 py-4">

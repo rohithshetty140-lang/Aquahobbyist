@@ -30,7 +30,7 @@ AUTHORIZATION MODEL:
 
 3. STAFF (EMPLOYEE):
    - Mapped via shop_staff collection (staff_id, shop_id, status=active)
-   - OR legacy: users.shop_id == shop_id (backward compatibility)
+   - Legacy users.shop_id / associated_shop_id are metadata, not staff authorization
    - Can only access their assigned shop's data
    - Cannot access other shops' data
 
@@ -254,21 +254,11 @@ async def _check_user_shop_authorization(
     # Method 1: shop_staff collection (preferred)
     staff_mapping = await db.shop_staff.find_one({
         "staff_id": user_id,
-        "shop_id": shop_id,
-        "status": "active"
+        "shop_id": shop_id
     })
-    if staff_mapping:
+    if staff_mapping and staff_mapping.get("status") == "active":
         staff_role = staff_mapping.get("role", "employee")
         return True, staff_role, False
-    
-    # Method 2: Legacy - users.shop_id field (backward compatibility)
-    if ROLE_EMPLOYEE in roles or ROLE_SHOP_ADMIN in roles:
-        user = await db.users.find_one(
-            {"id": user_id},
-            {"_id": 0, "shop_id": 1}
-        )
-        if user and user.get("shop_id") == shop_id:
-            return True, "employee", False
     
     # For staff-level access, stop here
     if required_role_level == "staff":
@@ -447,6 +437,8 @@ async def get_admin_shop_context(
         HTTPException 403: Not authorized to manage this shop
         HTTPException 404: Shop not found
     """
+    if not x_shop_id:
+        raise HTTPException(400, detail="Shop context required. Select the shop you want to manage.")
     user_id = current_user["user_id"]
     roles = current_user.get("roles", [])
     
@@ -647,6 +639,31 @@ async def validate_customer_tank(
         raise HTTPException(status_code=403, detail="Tank does not belong to you")
     
     return tank
+
+
+async def validate_tank_context(tank_id: str, context: dict) -> dict:
+    """A global tank is accessible through ownership or this shop's linked work."""
+    tank = await db.user_tanks.find_one({"id": tank_id}, {"_id": 0})
+    if not tank:
+        raise HTTPException(404, detail="Tank not found")
+    uid, sid = context["user_id"], context["shop_id"]
+    if tank.get("user_id") == uid or context.get("is_super_admin"):
+        return tank
+    role = context["user_role_in_shop"]
+    if role == "customer":
+        raise HTTPException(404, detail="Tank not found")
+    task_query = {"shop_id": sid, "tank_id": tank_id, "customer_id": tank.get("user_id")}
+    if not context.get("is_owner"):
+        task_query["staff_assignments.staff_id"] = uid
+    task = await db.work_items.find_one(task_query, {"_id": 0, "id": 1})
+    if task:
+        return tank
+    if context.get("is_owner"):
+        for collection in ("bookings", "amc_plans"):
+            linked = await db[collection].find_one({"shop_id": sid, "tank_id": tank_id, "user_id": tank.get("user_id")}, {"_id": 0, "id": 1})
+            if linked:
+                return tank
+    raise HTTPException(404, detail="Tank not found")
 
 
 async def validate_booking_access(
@@ -1012,13 +1029,10 @@ async def get_user_accessible_shops(
     # Shops user is connected to as customer
     user = await db.users.find_one(
         {"id": user_id},
-        {"_id": 0, "connected_shops": 1, "shop_id": 1}
+        {"_id": 0, "connected_shops": 1}
     )
     if user:
         accessible_shop_ids.update(user.get("connected_shops", []))
-        # Legacy shop_id field
-        if user.get("shop_id"):
-            accessible_shop_ids.add(user["shop_id"])
     
     # Remove Legacy shop for non-super-admin
     if not is_super_admin:

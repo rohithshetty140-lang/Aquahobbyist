@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { useAppBack } from '@/hooks/useAppBack';
 import { useAuth } from '@/context/AuthContext';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -32,6 +33,7 @@ const DEFAULT_SLOTS = ['09:00 AM', '10:00 AM', '11:00 AM', '12:00 PM', '02:00 PM
 const AdminSlotPage = () => {
   const { getAuthHeaders } = useAuth();
   const navigate = useNavigate();
+  const back = useAppBack();
   const [activeTab, setActiveTab] = useState('slots');
   const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
@@ -232,7 +234,7 @@ const AdminSlotPage = () => {
             variant="ghost"
             size="icon"
             data-testid="back-btn"
-            onClick={() => navigate('/shop')}
+            onClick={back}
             className="text-slate-600"
           >
             <ArrowLeft className="w-5 h-5" />

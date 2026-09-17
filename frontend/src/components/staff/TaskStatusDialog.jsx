@@ -1,0 +1,12 @@
+import { useState } from 'react';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
+import { Button } from '@/components/ui/button';
+import { Check, House, Fish, PackageX, DoorClosed, RotateCcw } from 'lucide-react';
+const reasons = [['customer_unavailable', 'Not Home', House], ['fish_sick', 'Fish Sick', Fish], ['material_unavailable', 'No Material', PackageX], ['access_issue', 'No Entry', DoorClosed]];
+export const TaskStatusDialog = ({ task, busy, error, onSave, onClose }) => {
+  const [incomplete, setIncomplete] = useState(false);
+  return <Dialog open onOpenChange={open => !open && !busy && onClose()}><DialogContent data-testid="task-finish-dialog" className="w-[calc(100%-2rem)] max-w-md"><DialogHeader><DialogTitle>{incomplete ? 'What happened?' : 'Is it done?'}</DialogTitle><DialogDescription>{task.customer_name}</DialogDescription></DialogHeader>
+    {incomplete ? <div className="grid grid-cols-2 gap-3">{reasons.map(([value, label, Icon]) => <Button key={value} disabled={busy} variant="outline" className="h-24 flex-col gap-2 whitespace-normal" data-testid={`not-completed-${value}`} onClick={() => onSave('not_completed', value)}><Icon size={26} />{label}</Button>)}</div> : <div className="space-y-3"><Button disabled={busy} className="bg-emerald-700 hover:bg-emerald-800 w-full h-14" data-testid="finish-completed" onClick={() => onSave('completed')}><Check size={22} className="mr-2" />Completed</Button><Button disabled={busy} variant="outline" className="w-full h-14 border-amber-500 text-amber-900" data-testid="finish-not-completed" onClick={() => setIncomplete(true)}>Not Completed</Button>{['completed', 'not_completed'].includes(task.status) && <><Button variant="outline" disabled={busy} className="w-full h-12" data-testid="reopen-task" onClick={() => onSave('in_progress')}><RotateCcw size={18} className="mr-2" />In Progress</Button><Button variant="ghost" disabled={busy} className="w-full h-12" data-testid="reset-task-assigned" onClick={() => onSave('assigned')}>Assigned</Button></>}</div>}
+    {error && <p data-testid="task-finish-error" role="alert" className="text-sm text-red-700">{error}</p>}
+  </DialogContent></Dialog>;
+};

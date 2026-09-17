@@ -85,7 +85,31 @@ async def create_work_item(
     user = await db.users.find_one({"id": shop_context["user_id"]}, {"_id": 0, "name": 1})
     if user:
         user_context["user_name"] = user.get("name", "Unknown")
-    
+    customer_id = work_item_data.get("customer_id")
+    customer = await db.users.find_one({"id": customer_id}, {"_id": 0, "connected_shops": 1})
+    tank_id = work_item_data.get("tank_id")
+    refs = [("bookings", work_item_data.get("booking_ids", [])), ("bookings", work_item_data.get("amc_visit_ids", [])), ("product_orders", work_item_data.get("order_ids", []))]
+    linked_tanks = set()
+    linked_count = 0
+    for collection, ids in refs:
+        for rid in ids:
+            record = await db[collection].find_one({"id": rid, "shop_id": shop_id, "user_id": customer_id}, {"_id": 0, "tank_id": 1})
+            if not record:
+                raise HTTPException(404, detail="Linked transaction not found")
+            linked_count += 1
+            if record.get("tank_id"):
+                linked_tanks.add(record["tank_id"])
+    if linked_count > 1 or len(linked_tanks) > 1:
+        raise HTTPException(400, detail="Create one task per transaction and selected tank")
+    if not customer or (not linked_count and shop_id not in customer.get("connected_shops", [])):
+        raise HTTPException(404, detail="Customer is not connected to this shop")
+    if linked_tanks:
+        if tank_id and tank_id not in linked_tanks:
+            raise HTTPException(400, detail="Tank must match the linked transaction")
+        tank_id = next(iter(linked_tanks))
+    if tank_id:
+        from shop_context import validate_customer_tank
+        await validate_customer_tank(tank_id, customer_id)
     try:
         work_item, merge_suggestion = await WorkAssignmentEngine.create_work_item(
             customer_id=work_item_data.get("customer_id"),
@@ -102,6 +126,9 @@ async def create_work_item(
             user_agent=user_agent
         )
         
+        if tank_id:
+            await db.work_items.update_one({"id": work_item["id"], "shop_id": shop_id}, {"$set": {"tank_id": tank_id}})
+        work_item = await db.work_items.find_one({"id": work_item["id"], "shop_id": shop_id}, {"_id": 0})
         return {
             "work_item": work_item,
             "merge_suggestion": merge_suggestion
@@ -110,7 +137,11 @@ async def create_work_item(
         raise HTTPException(status_code=400, detail=str(e))
 
 
-@router.get("/work-items/merge-suggestions")
+async def legacy_work_retired():
+    raise HTTPException(410, detail="Use the manual single-primary work table. Legacy merge and recommendation actions are retired.")
+
+
+@router.get("/work-items/merge-suggestions", dependencies=[Depends(legacy_work_retired)])
 async def get_merge_suggestions(
     request: Request,
     shop_context: dict = Depends(get_admin_shop_context)
@@ -139,8 +170,9 @@ async def get_work_items(
     include_archived: bool = False,
     page: int = Query(default=1, ge=1),
     page_size: int = Query(default=20, ge=1, le=100),
-    sort_by: str = Query(default="created_at"),
-    sort_order: str = Query(default="desc", regex="^(asc|desc)$"),
+    scope: str = Query(default="overall", regex="^(overall|today)$"),
+    sort_by: str = Query(default="due"),
+    sort_order: str = Query(default="asc", regex="^(asc|desc)$"),
     shop_context: dict = Depends(get_admin_shop_context)
 ):
     """
@@ -162,41 +194,8 @@ async def get_work_items(
         sort_order: asc or desc
     """
     shop_id = shop_context["shop_id"]
-    
-    if search:
-        filters = {
-            "status": status,
-            "priority": priority,
-            "date_from": date_from or date,
-            "date_to": date_to or date,
-            "staff_id": staff_id,
-            "customer_id": customer_id,
-            "shop_id": shop_id  # TENANT FILTER
-        }
-        filters = {k: v for k, v in filters.items() if v}
-        
-        result = await WorkAssignmentEngine.search_work_items(
-            search_query=search,
-            filters=filters,
-            page=page,
-            page_size=page_size,
-            sort_by=sort_by,
-            sort_order=-1 if sort_order == "desc" else 1
-        )
-    else:
-        result = await WorkAssignmentEngine.get_pending_work_items(
-            status=status,
-            date=date,
-            include_archived=include_archived,
-            page=page,
-            page_size=page_size,
-            sort_by=sort_by,
-            sort_order=-1 if sort_order == "desc" else 1,
-            shop_id=shop_id  # TENANT FILTER
-        )
-    
-    return result
-
+    from services.work_table import list_work_table
+    return await list_work_table(shop_id, status=status, date=date, search=search, page=page, page_size=page_size, date_from=date_from, date_to=date_to, staff_id=staff_id, customer_id=customer_id, priority=priority, scope=scope, sort_by=sort_by, sort_order=sort_order)
 
 @router.get("/work-items/{work_item_id}")
 async def get_work_item(
@@ -468,7 +467,7 @@ async def restore_work_item(
 
 # ============== MERGE OPERATIONS ==============
 
-@router.post("/work-items/merge")
+@router.post("/work-items/merge", dependencies=[Depends(legacy_work_retired)])
 async def merge_work_items(
     merge_data: dict,
     request: Request,
@@ -515,7 +514,7 @@ async def merge_work_items(
         raise HTTPException(status_code=400, detail=str(e))
 
 
-@router.post("/work-items/{work_item_id}/split")
+@router.post("/work-items/{work_item_id}/split", dependencies=[Depends(legacy_work_retired)])
 async def split_work_item(
     work_item_id: str,
     split_data: dict,
@@ -581,7 +580,7 @@ async def dismiss_merge_suggestion(
 
 # ============== STAFF ASSIGNMENT ==============
 
-@router.get("/work-items/{work_item_id}/staff-recommendations")
+@router.get("/work-items/{work_item_id}/staff-recommendations", dependencies=[Depends(legacy_work_retired)])
 async def get_staff_recommendations(
     work_item_id: str,
     request: Request,
@@ -646,25 +645,11 @@ async def assign_staff_to_work_item(
     staff_id = assignment_data.get("staff_id")
     if not staff_id:
         raise HTTPException(status_code=400, detail="staff_id required")
+    from services.manual_assignment import assign_primary
+    from services.staff_membership import staff_operation_lock
+    async with staff_operation_lock(staff_id):
+        return await assign_primary(work_item_id, staff_id, shop_context, assignment_data.get("version"))
     
-    try:
-        result = await StaffAvailabilityEngine.assign_staff_to_work_item(
-            work_item_id=work_item_id,
-            staff_id=staff_id,
-            role=assignment_data.get("role", "service"),
-            assigned_by_user=user_context,
-            expected_version=assignment_data.get("version"),
-            ip_address=ip_address,
-            user_agent=user_agent,
-            shop_id=shop_id  # Pass shop_id for staff membership validation
-        )
-        return result
-    except ValueError as e:
-        if "Conflict" in str(e):
-            raise HTTPException(status_code=409, detail=str(e))
-        raise HTTPException(status_code=400, detail=str(e))
-
-
 @router.delete("/work-items/{work_item_id}/assign/{staff_id}")
 async def remove_staff_from_work_item(
     work_item_id: str,

@@ -39,6 +39,7 @@ class RoleUpdate(BaseModel):
 
 # ============== BOOKINGS ==============
 class BookingCreate(BaseModel):
+    tank_id: str
     service_type: str
     tank_size: str
     date: str
@@ -67,6 +68,7 @@ class BookingStatusUpdate(BaseModel):
     reschedule_time: Optional[str] = None
 
 class BookingCreateWithExtras(BaseModel):
+    tank_id: str
     service_type: str
     tank_size: str
     date: str

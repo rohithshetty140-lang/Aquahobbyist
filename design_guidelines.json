@@ -1,102 +1,122 @@
 {
-  "theme": "Light",
-  "archetype": "Archetype 1 (Organic & Earthy with Apple Material minimal execution)",
-  "design_philosophy": "Mobile-first, Apple Material inspired. Generous whitespace, massive corner radii (3xl), and 'crystal' glassmorphism overlays. Zero clutter. Shadows are ambient and soft, paired with 1px sharp inner borders for tactile reality.",
+  "project_title": "Matsya - Freshwater Aquarium Hobbyist Auth & Business Hub Blueprint",
+  "theme": "Aquatic Emerald & Deep Water Glow (Aquascape Theme)",
+  "color_palette": {
+    "background_deep": "#041C24",
+    "background_surface": "#082C38",
+    "card_glass": "rgba(8, 44, 56, 0.75)",
+    "primary_cyan": "#06B6D4",
+    "accent_emerald": "#10B981",
+    "bioluminescence_gold": "#F59E0B",
+    "danger_red": "#EF4444",
+    "text_primary": "#F1F5F9",
+    "text_muted": "#94A3B8",
+    "border_subtle": "rgba(6, 182, 212, 0.2)"
+  },
   "typography": {
-    "headings_font": "Outfit",
-    "body_font": "Manrope",
-    "rules": {
-      "h1": "text-4xl tracking-tighter font-black text-slate-900",
-      "h2": "text-2xl tracking-tight font-bold text-slate-800",
-      "h3": "text-lg tracking-tight font-semibold text-slate-800",
-      "body": "text-base font-medium leading-relaxed text-slate-600",
-      "label": "text-xs tracking-[0.15em] uppercase font-bold text-slate-400"
+    "heading_font": "Outfit, sans-serif",
+    "body_font": "DM Sans, sans-serif",
+    "mono_font": "JetBrains Mono, monospace",
+    "h1_style": "text-3xl sm:text-4xl font-extrabold tracking-tight text-slate-100",
+    "h2_style": "text-xl sm:text-2xl font-bold text-cyan-400",
+    "body_style": "text-sm sm:text-base text-slate-300 leading-relaxed"
+  },
+  "images": {
+    "freshwater_aquascape_bg": "https://images.unsplash.com/photo-1691387824643-227cc84127cf?crop=entropy&cs=srgb&fm=jpg&ixid=M3w3NDQ2NDJ8MHwxfHNlYXJjaHwxfHxmcmVzaHdhdGVyJTIwYXF1YXNjYXBlJTIwcGxhbnRlZCUyMGFxdWFyaXVtJTIwZmlzaHxlbnwwfHx8fDE3ODk2MTM1OTZ8MA&ixlib=rb-4.1.0&q=85",
+    "neon_tetra_planted": "https://images.unsplash.com/photo-1603630138578-a45a87fa97e9?crop=entropy&cs=srgb&fm=jpg&ixid=M3w3NDQ2NDJ8MHwxfHNlYXJjaHw0fHxmcmVzaHdhdGVyJTIwYXF1YXNjYXBlJTIwcGxhbnRlZCUyMGFxdWFyaXVtJTIwZmlzaHxlbnwwfHx8fDE3ODk2MTM1OTZ8MA&ixlib=rb-4.1.0&q=85",
+    "aquascape_detail": "https://images.unsplash.com/photo-1691387896833-dba10ea7d614?crop=entropy&cs=srgb&fm=jpg&ixid=M3w3NDQ2NDJ8MHwxfHNlYXJjaHwyfHxmcmVzaHdhdGVyJTIwYXF1YXNjYXBlJTIwcGxhbnRlZCUyMGFxdWFyaXVtJTIwZmlzaHxlbnwwfHx8fDE3ODk2MTM1OTZ8MA&ixlib=rb-4.1.0&q=85"
+  },
+  "login_auth_blueprint": {
+    "target_file": "/app/frontend/src/pages/LoginPage.jsx",
+    "super_admin_phone": "9221802706",
+    "flow_specification": {
+      "step_1_phone_check": {
+        "title": "Aquatic Welcome / Mobile Entry",
+        "description": "User inputs 10-digit mobile number. Detects if super admin (9221802706) or regular user. Queries backend check-phone API.",
+        "ui_elements": [
+          "Floating water-bubble animation background",
+          "Glassmorphism container with cyan glow",
+          "Quick prefill chip for Super Admin: 9221802706 (data-testid='super-admin-quick-chip')",
+          "Mobile number input field (data-testid='login-phone-input')",
+          "Check Phone Next button (data-testid='phone-check-btn')"
+        ]
+      },
+      "step_2_first_time_user": {
+        "title": "First Time Aquascaper Onboarding",
+        "condition": "If phone number is NOT registered in backend",
+        "fields": [
+          "Full Name input (data-testid='register-name-input') - MANDATORY for new user",
+          "City input (data-testid='register-city-input')",
+          "4-Digit PIN Creation (data-testid='pin-input-0' through 'pin-input-3')",
+          "4-Digit PIN Confirmation (data-testid='pin-input-confirm-0' through 'pin-input-confirm-3')",
+          "Recovery Question 1: Favourite Colour (data-testid='recovery-fav-color-input')",
+          "Recovery Question 2: Mother's Name (data-testid='recovery-mother-name-input')"
+        ],
+        "action_button": "Register & Set Up Aqua Profile (data-testid='register-btn')"
+      },
+      "step_3_returning_user": {
+        "title": "Welcome Back Aquascaper",
+        "condition": "If phone number IS registered",
+        "fields": [
+          "Shows personalized greeting with user's stored name",
+          "4-Digit PIN Input (data-testid='pin-input-0' through 'pin-input-3')"
+        ],
+        "security_logic": {
+          "max_attempts": 4,
+          "lockout_behavior": "After 4 failed attempts, lock login screen and redirect user to Forgot PIN / Recovery Questions flow."
+        },
+        "action_button": "Unlock Matsya Hub (data-testid='login-btn')",
+        "forgot_pin_trigger": "Forgot PIN link (data-testid='forgot-pin-btn')"
+      },
+      "step_4_forgot_pin_recovery": {
+        "title": "Reset Aquatic PIN via Security Questions",
+        "fields": [
+          "Answer Recovery Question 1: Favourite Colour (data-testid='answer-fav-color-input')",
+          "Answer Recovery Question 2: Mother's Name (data-testid='answer-mother-name-input')",
+          "New 4-Digit PIN (data-testid='new-pin-input-0' through 'new-pin-input-3')",
+          "Confirm New 4-Digit PIN (data-testid='new-pin-input-confirm-0' through 'new-pin-input-confirm-3')"
+        ],
+        "action_button": "Reset PIN & Login (data-testid='reset-pin-submit-btn')"
+      }
     }
   },
-  "colors": {
-    "background_app": "bg-[#F8FAFC]",
-    "surface_card": "bg-white",
-    "primary": "bg-[#0F172A]",
-    "primary_text": "text-[#0F172A]",
-    "primary_hover": "hover:bg-[#1E293B]",
-    "accent_water": "bg-[#0EA5E9]",
-    "accent_coral": "bg-[#F43F5E]",
-    "border_subtle": "border-slate-200"
-  },
-  "spacing_and_layout": {
-    "mobile_container": "w-full max-w-md mx-auto min-h-screen bg-slate-50 pb-32 relative overflow-x-hidden",
-    "section_padding": "py-8 px-6",
-    "card_padding": "p-6",
-    "gap_large": "gap-8",
-    "gap_small": "gap-3"
-  },
-  "component_guidelines": {
-    "bottom_navigation": {
-      "structure": "Fixed bottom. 4 tabs only.",
-      "style": "backdrop-blur-2xl bg-white/70 border-t border-white/40 shadow-[0_-8px_30px_rgba(0,0,0,0.04)] pb-safe pt-2 px-6 flex justify-between items-center z-50",
-      "icons": "lucide-react (Home, Wrench, Package, User). Stroke width 2.5 for active, 1.5 for inactive."
-    },
-    "ai_assistant_pill": {
-      "structure": "Floating pill directly above the bottom nav.",
-      "style": "absolute bottom-24 left-6 right-6 backdrop-blur-xl bg-[#0F172A]/90 text-white rounded-full p-4 flex items-center justify-between shadow-[0_12px_40px_rgba(15,23,42,0.2)] border border-white/10 z-40 cursor-pointer",
-      "typography": "text-sm font-semibold tracking-wide",
-      "icon": "Sparkles icon in #0EA5E9 (Sky blue) to indicate AI."
-    },
-    "cards_universal": {
-      "style": "bg-white rounded-3xl p-6 shadow-[0_8px_30px_rgba(0,0,0,0.03)] border border-slate-100",
-      "interaction": "active:scale-[0.98] transition-transform duration-200"
-    },
-    "shop_gallery_carousel": {
-      "layout": "Full bleed. flex overflow-x-auto snap-x snap-mandatory hide-scrollbar pl-6 pr-6 gap-4",
-      "card": "w-[85vw] max-w-[320px] h-[220px] shrink-0 snap-center rounded-[2rem] overflow-hidden relative shadow-md",
-      "overlay": "absolute inset-0 bg-gradient-to-t from-black/60 via-black/20 to-transparent p-6 flex flex-col justify-end text-white"
-    },
-    "activities_list": {
-      "layout": "Vertical stack, max 3 items. gap-4",
-      "card_style": "Flex items-center gap-4 bg-white rounded-2xl p-4 border border-slate-100 shadow-sm relative overflow-hidden",
-      "status_indicator": "w-1.5 h-full absolute left-0 top-0 bg-green-500 (Green for running, Sky for AMC, Orange for Delivery)"
-    },
-    "my_tanks_section": {
-      "layout": "Horizontal scroll in Profile. gap-4",
-      "card_style": "w-[200px] h-[160px] shrink-0 rounded-3xl p-5 bg-gradient-to-br from-white to-sky-50 border border-sky-100 shadow-sm flex flex-col justify-between"
+  "business_management_blueprint": {
+    "shop_role_features": {
+      "shop_information": {
+        "section_title": "Shop Information & Blueprint Check",
+        "components": [
+          "Store Name, GSTIN, Address, Fish Categories Handled",
+          "Aquarium Tank Capacity & Livestock Inventory Status",
+          "data-testid='shop-info-card'"
+        ]
+      },
+      "customer_export": {
+        "section_title": "Customer Data Export",
+        "components": [
+          "Filter by location, total orders, aquatic hobby level",
+          "CSV / Excel Export button with icon (data-testid='export-customers-btn')"
+        ]
+      },
+      "product_categories": {
+        "section_title": "Product Categories Blueprint List",
+        "categories": [
+          "Freshwater Fish (Neon Tetra, Discus, Guppies, Betta)",
+          "Live Plants & Moss (Anubias, Java Fern, Monte Carlo)",
+          "Aquascape Hardscape (Driftwood, Dragon Stone, Seiryu Stone)",
+          "Filters, CO2 Systems & Substrates",
+          "Fish Food & Water Conditioners"
+        ],
+        "components": [
+          "Interactive Category Grid Card with fish badge tags",
+          "data-testid='product-category-list'"
+        ]
+      }
     }
   },
-  "image_urls": [
-    {
-      "category": "Shop Gallery - Planted Aquarium Offer",
-      "url": "https://images.unsplash.com/photo-1636045466232-539c7bd7817e?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjA1OTV8MHwxfHNlYXJjaHwyfHxiZWF1dGlmdWwlMjBwbGFudGVkJTIwYXF1YXJpdW0lMjBhcXVhc2NhcGluZ3xlbnwwfHx8fDE3ODMwMjQwMjd8MA&ixlib=rb-4.1.0&q=85",
-      "description": "Vibrant green planted tank for 'Aquascaping Masterclass' or 'Premium Plants' banner."
-    },
-    {
-      "category": "Shop Gallery - Reef Tank Feature",
-      "url": "https://images.unsplash.com/photo-1759827769158-bd8c86693d90?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjA2MjJ8MHwxfHNlYXJjaHw0fHxyZWVmJTIwdGFuayUyMGNvcmFscyUyMHVuZGVyd2F0ZXJ8ZW58MHx8fHwxNzgzMDI0MDI3fDA&ixlib=rb-4.1.0&q=85",
-      "description": "Colorful reef corals for saltwater fish or coral offers."
-    },
-    {
-      "category": "Service Booking Banner",
-      "url": "https://images.unsplash.com/photo-1691387824643-227cc84127cf?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjA1OTV8MHwxfHNlYXJjaHwxfHxiZWF1dGlmdWwlMjBwbGFudGVkJTIwYXF1YXJpdW0lMjBhcXVhc2NhcGluZ3xlbnwwfHx8fDE3ODMwMjQwMjd8MA&ixlib=rb-4.1.0&q=85",
-      "description": "Clean fish tank background for the Book Service tab hero section."
-    }
-  ],
-  "motion_and_interaction": {
-    "transitions": "transition-all duration-300 cubic-bezier(0.16, 1, 0.3, 1)",
-    "page_load": "Framer motion stagger children. Y-axis slide up (20px) and fade in.",
-    "button_press": "active:scale-95 transition-transform"
-  },
-  "accessibility": {
-    "data_testid_requirement": "MANDATORY. Every button, tab, card, and input MUST have a kebab-case data-testid (e.g., data-testid='nav-home-button', data-testid='order-card-1234').",
-    "contrast": "Text over gallery images MUST use a text-shadow or gradient overlay. Minimum 4.5:1 ratio."
-  },
-  "instructions_to_main_agent": [
-    "Use pure HTML/Tailwind for main layouts (Home page, Gallery, Profile grid) for maximum creative freedom.",
-    "Use Shadcn UI customized components for Tabs (Book Service), Dialogs, and Forms.",
-    "Enforce mobile-first constraints: restrict max-width to 448px (max-w-md) mx-auto centered on desktop to mimic a mobile app view.",
-    "Do not use generic 'Inter' or 'Roboto' fonts. Implement Outfit for headings and Manrope for body text.",
-    "Ensure 'My Activities' hard-caps at 3 items, and 'Recent Orders' hard-caps at 2 items.",
-    "The AI Assistant must be a floating 'Glassmorphism' pill element positioned just above the bottom navigation.",
-    "Integrate lucide-react for all iconography. Use 2px stroke width.",
-    "All Shop Data must be mocked using a 'shopId' architecture, ready for multi-shop backend filtering.",
-    "Empty states MUST look beautiful: Use large faint icons (lucide-react), soft text, and a clear call-to-action button. Never leave an empty list blank.",
-    "Remember: You are working with .js / .jsx files, NOT .tsx files. Do not generate TypeScript code or interfaces."
-  ]
+  "general_ui_ux_design_guidelines": {
+    "testability": "All interactive and key informational elements MUST include a data-testid attribute in kebab-case format.",
+    "file_extension": "All React codebase components are JavaScript files using .js or .jsx extensions.",
+    "no_credentials_in_copy": "Never write hardcoded user credentials or secrets into UI copy or default field values.",
+    "responsiveness": "Mobile-first design optimized for bottom navigation, full-width touch targets (min 48px height), and centered single-column glassmorphism cards on desktop."
+  }
 }

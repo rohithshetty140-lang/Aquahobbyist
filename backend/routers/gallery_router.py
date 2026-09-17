@@ -18,6 +18,7 @@ from datetime import datetime, timezone
 from typing import Optional
 import uuid
 import logging
+from starlette.concurrency import run_in_threadpool
 
 logger = logging.getLogger(__name__)
 router = APIRouter(tags=["gallery"])
@@ -36,15 +37,12 @@ async def get_gallery(
     if x_shop_id:
         # Shop-specific gallery
         items = await db.gallery.find(
-            {"shop_id": x_shop_id},
+            {"shop_id": x_shop_id, "is_active": {"$ne": False}, "is_deleted": {"$ne": True}},
             {"_id": 0}
-        ).sort("created_at", -1).to_list(100)
+        ).sort([("display_order", 1), ("created_at", -1)]).to_list(100)
     else:
         # All non-legacy galleries (backward compat)
-        items = await db.gallery.find(
-            {"shop_id": {"$ne": LEGACY_SHOP_ID}},
-            {"_id": 0}
-        ).sort("created_at", -1).to_list(100)
+        items = []
     
     return items
 
@@ -68,11 +66,20 @@ async def upload_gallery_item(
     # Generate unique filename
     ext = file.filename.split(".")[-1] if "." in file.filename else "jpg"
     filename = f"gallery_{uuid.uuid4().hex[:12]}.{ext}"
-    content = await file.read()
+    content = await file.read(8 * 1024 * 1024 + 1)
+    if len(content) > 8 * 1024 * 1024:
+        raise HTTPException(413, detail="Image must be no larger than 8 MB")
+    try:
+        from PIL import Image
+        from io import BytesIO
+        image = Image.open(BytesIO(content))
+        image.verify()
+    except Exception:
+        raise HTTPException(400, detail="The file is not a valid image")
     
     # Upload to object storage
     storage_path = get_storage_path("gallery", filename)
-    result = put_object(storage_path, content, file.content_type or "image/jpeg")
+    result = await run_in_threadpool(put_object, storage_path, content, file.content_type or "image/jpeg")
     
     if not result:
         raise HTTPException(
@@ -91,6 +98,9 @@ async def upload_gallery_item(
         "storage_path": result.get("path", storage_path),
         "image_url": f"/api/uploads/{filename}",
         "notes": notes,
+        "is_active": True,
+        "is_deleted": False,
+        "display_order": 0,
         "uploaded_by": user_id,
         "created_at": now
     }
@@ -109,7 +119,7 @@ async def get_admin_gallery(
     shop_id = shop_context["shop_id"]
     
     items = await db.gallery.find(
-        {"shop_id": shop_id},  # TENANT FILTER
+        {"shop_id": shop_id, "is_deleted": {"$ne": True}},  # TENANT FILTER
         {"_id": 0}
     ).sort("created_at", -1).to_list(100)
     
@@ -129,6 +139,15 @@ async def update_gallery_item(
     update_fields = {"updated_at": datetime.now(timezone.utc).isoformat()}
     if "notes" in update_data:
         update_fields["notes"] = update_data["notes"]
+    if "is_active" in update_data:
+        if not isinstance(update_data["is_active"], bool):
+            raise HTTPException(422, detail="Active must be true or false")
+        update_fields["is_active"] = update_data["is_active"]
+    if "display_order" in update_data:
+        value = update_data["display_order"]
+        if not isinstance(value, int) or isinstance(value, bool) or value < 0:
+            raise HTTPException(422, detail="Display order must be a non-negative integer")
+        update_fields["display_order"] = value
     
     result = await db.gallery.find_one_and_update(
         {"id": item_id, "shop_id": shop_id},  # TENANT FILTER
@@ -157,7 +176,7 @@ async def delete_gallery_item(
         raise HTTPException(status_code=404, detail="Gallery item not found")
     
     # Delete from database
-    await db.gallery.delete_one({"id": item_id, "shop_id": shop_id})
+    await db.gallery.update_one({"id": item_id, "shop_id": shop_id}, {"$set": {"is_deleted": True, "is_active": False, "updated_at": datetime.now(timezone.utc).isoformat()}})
     
     logger.info(f"Deleted gallery item {item_id} from shop {shop_id}")
     return {"success": True}

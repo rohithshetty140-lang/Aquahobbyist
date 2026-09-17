@@ -7,6 +7,7 @@ from auth import (
     ROLE_CUSTOMER, ROLE_EMPLOYEE, ROLE_SHOP_ADMIN, ROLE_SUPER_ADMIN, ALL_ROLES
 )
 from services.helpers import format_service_address
+from shop_context import get_admin_shop_context
 from models.schemas import UserCreate, AddressUpdate, RoleUpdate
 from datetime import datetime, timezone
 import uuid
@@ -16,67 +17,7 @@ router = APIRouter(tags=["auth"])
 
 @router.post("/auth/login")
 async def login(user_data: UserCreate):
-    is_admin = user_data.phone == ADMIN_PHONE
-    
-    existing_user = await db.users.find_one({"phone": user_data.phone}, {"_id": 0})
-    
-    if existing_user:
-        # Update name if changed
-        if existing_user["name"] != user_data.name:
-            await db.users.update_one(
-                {"phone": user_data.phone},
-                {"$set": {"name": user_data.name}}
-            )
-            existing_user["name"] = user_data.name
-        
-        # Ensure roles exist (migration)
-        if "roles" not in existing_user:
-            roles = get_default_roles(user_data.phone)
-            await db.users.update_one(
-                {"id": existing_user["id"]},
-                {"$set": {"roles": roles}}
-            )
-            existing_user["roles"] = roles
-        
-        # Backward compat
-        existing_user["is_admin"] = is_admin
-        token = create_token(
-            existing_user["id"], user_data.phone, is_admin,
-            existing_user.get("roles", get_default_roles(user_data.phone))
-        )
-        return {"token": token, "user": existing_user}
-    else:
-        # Create new user
-        roles = get_default_roles(user_data.phone)
-        user = {
-            "id": str(uuid.uuid4()),
-            "name": user_data.name,
-            "phone": user_data.phone,
-            "city": user_data.city,
-            "is_admin": is_admin,
-            "roles": roles,
-            "created_at": datetime.now(timezone.utc).isoformat()
-        }
-        await db.users.insert_one(user)
-        
-        # Auto-link any AMC plans created for this phone before registration
-        unlinked_plans = await db.amc_plans.find(
-            {"customer_phone": user_data.phone, "customer_id": None}
-        ).to_list(50)
-        if unlinked_plans:
-            service_address = format_service_address(user)
-            await db.amc_plans.update_many(
-                {"customer_phone": user_data.phone, "customer_id": None},
-                {"$set": {"customer_id": user["id"], "customer_name": user["name"]}}
-            )
-            await db.bookings.update_many(
-                {"user_phone": user_data.phone, "is_amc": True, "linked": False},
-                {"$set": {"user_id": user["id"], "user_name": user["name"], "service_address": service_address or "", "linked": True}}
-            )
-        
-        user.pop("_id", None)
-        token = create_token(user["id"], user_data.phone, is_admin, roles)
-        return {"token": token, "user": user}
+    raise HTTPException(410, detail="Use mobile number and PIN to sign in.")
 
 
 @router.get("/auth/me")
@@ -87,7 +28,8 @@ async def get_me(current_user: dict = Depends(get_current_user)):
     user["is_admin"] = user.get("is_admin", False)
     if "roles" not in user:
         user["roles"] = get_default_roles(user.get("phone", ""))
-    return user
+    from routers.auth_pin_router import sanitize_user
+    return sanitize_user(user)
 
 
 @router.put("/auth/address")
@@ -107,7 +49,8 @@ async def update_address(address: AddressUpdate, current_user: dict = Depends(ge
     if not result:
         raise HTTPException(status_code=404, detail="User not found")
     result.pop("_id", None)
-    return result
+    from routers.auth_pin_router import sanitize_user
+    return sanitize_user(result)
 
 
 @router.get("/auth/roles")
@@ -117,7 +60,9 @@ async def get_my_roles(current_user: dict = Depends(get_current_user)):
     if not user:
         raise HTTPException(status_code=404, detail="User not found")
     roles = user.get("roles", [ROLE_CUSTOMER])
-    active_role = current_user.get("active_role", roles[0] if roles else ROLE_CUSTOMER)
+    active_role = user.get("last_active_role") or current_user.get("active_role", roles[0] if roles else ROLE_CUSTOMER)
+    if active_role not in roles:
+        active_role = roles[0] if roles else ROLE_CUSTOMER
     
     dashboards = []
     if ROLE_CUSTOMER in roles:
@@ -149,7 +94,8 @@ async def update_user_roles(user_id: str, role_update: RoleUpdate, current_user:
     if not result:
         raise HTTPException(status_code=404, detail="User not found")
     result.pop("_id", None)
-    return result
+    from routers.auth_pin_router import sanitize_user
+    return sanitize_user(result)
 
 
 @router.post("/auth/switch-role")
@@ -162,33 +108,37 @@ async def switch_role(role_data: dict, current_user: dict = Depends(get_current_
     
     if new_role not in user.get("roles", []):
         raise HTTPException(status_code=400, detail="You don't have this role")
+    await db.users.update_one({"id": user["id"]}, {"$set": {"last_active_role": new_role}})
     
     # Generate new token with active_role
     is_admin = user.get("is_admin", False) or ROLE_SHOP_ADMIN in user.get("roles", []) or ROLE_SUPER_ADMIN in user.get("roles", [])
     token = create_token(
         user["id"], user["phone"], is_admin,
         user.get("roles", [ROLE_CUSTOMER]),
-        active_role=new_role
+        active_role=new_role, token_version=user.get("token_version", 0)
     )
     
     return {"token": token, "active_role": new_role}
 
 
 @router.get("/admin/users")
-async def get_all_users(current_user: dict = Depends(get_admin_user)):
+async def get_all_users(current_user: dict = Depends(get_super_admin)):
     """Get all users (admin)."""
     users = await db.users.find({}, {"_id": 0}).sort("created_at", -1).to_list(1000)
-    return users
+    from routers.auth_pin_router import sanitize_user
+    return [sanitize_user(user) for user in users]
 
 
 @router.get("/admin/staff")
-async def get_staff_users(current_user: dict = Depends(get_admin_user)):
+async def get_staff_users(context: dict = Depends(get_admin_shop_context)):
     """Get all users with staff roles (admin)."""
+    members = await db.shop_staff.find({"shop_id": context["shop_id"], "status": "active"}, {"_id": 0, "staff_id": 1}).to_list(500)
     staff = await db.users.find(
-        {"roles": {"$in": [ROLE_EMPLOYEE, ROLE_SHOP_ADMIN]}},
+        {"id": {"$in": [member["staff_id"] for member in members]}},
         {"_id": 0}
     ).sort("created_at", -1).to_list(500)
-    return staff
+    from routers.auth_pin_router import sanitize_user
+    return [sanitize_user(user) for user in staff]
 
 
 

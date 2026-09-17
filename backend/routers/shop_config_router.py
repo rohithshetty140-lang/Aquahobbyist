@@ -138,7 +138,13 @@ async def update_config(
     """
     shop_id = shop_context["shop_id"]
     user_id = shop_context.get("user_id")
-    
+    if "min_product_order_value" in config_data:
+        value = config_data["min_product_order_value"]
+        import math
+        if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value) or value < 0:
+            raise HTTPException(422, detail="Minimum order amount must be a non-negative number")
+    if "reschedule_restriction_hours" in config_data and config_data["reschedule_restriction_hours"] not in [12, 24, 48]:
+        raise HTTPException(422, detail="Reschedule restriction must be 12, 24 or 48 hours")
     # Get current config
     current = await get_shop_config(shop_id)
     

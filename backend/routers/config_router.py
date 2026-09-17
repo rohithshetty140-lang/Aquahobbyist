@@ -114,10 +114,12 @@ async def get_public_config(
     
     # Get shop-specific values if shop_id provided
     if x_shop_id:
-        from routers.shop_config_router import get_shop_tank_sizes, get_shop_min_order_value
+        from routers.shop_config_router import get_shop_tank_sizes
+        from services.payment_settings import get_payment_settings
         tank_sizes = await get_shop_tank_sizes(x_shop_id)
-        min_order = await get_shop_min_order_value(x_shop_id)
-        
+        payment = await get_payment_settings(x_shop_id)
+        min_order = payment["min_product_order_value"]
+
         # Get shop-specific UPI settings (NO global fallback for security)
         upi_settings = await db.settings.find_one(
             {"type": "upi_settings", "shop_id": x_shop_id}, 
@@ -128,8 +130,12 @@ async def get_public_config(
         min_order = app_config.get("min_product_order_value", 0) if app_config else 0
         # No UPI for unidentified shop context
         upi_settings = None
+        payment = {"cod_enabled": True, "online_enabled": False, "delivery_charge": 0, "razorpay_configured": False}
     
     return {
+        "cod_enabled": payment["cod_enabled"],
+        "online_enabled": payment["online_enabled"] and payment["razorpay_configured"],
+        "delivery_charge": payment["delivery_charge"],
         "tank_sizes": tank_sizes,
         "time_slots": config.get("time_slots", []),
         "working_days": config.get("working_days", {}),
@@ -264,9 +270,9 @@ async def update_business_info(
 
 # ============== SOCIAL LINKS ==============
 @router.get("/settings/social")
-async def get_social_links():
+async def get_social_links(x_shop_id: Optional[str] = Header(None, alias="X-Shop-Id")):
     """Get social media links (public)."""
-    settings = await db.settings.find_one({"type": "social_links"}, {"_id": 0})
+    settings = await db.settings.find_one({"type": "social_links", "shop_id": x_shop_id}, {"_id": 0}) if x_shop_id else None
     if not settings:
         return {
             "whatsapp": "",
@@ -294,7 +300,7 @@ async def get_social_links():
 
 
 @router.put("/admin/settings/social")
-async def update_social_links(links: dict, current_user: dict = Depends(get_admin_user)):
+async def update_social_links(links: dict, shop_context: dict = Depends(get_admin_shop_context)):
     """Update social media links."""
     # Support both old and new field names
     whatsapp_number = links.get("whatsapp_number") or links.get("whatsapp", "")
@@ -303,6 +309,7 @@ async def update_social_links(links: dict, current_user: dict = Depends(get_admi
     
     social = {
         "type": "social_links",
+        "shop_id": shop_context["shop_id"],
         "whatsapp": whatsapp_number,  # Legacy field
         "whatsapp_number": whatsapp_number,
         "whatsapp_link": whatsapp_link,
@@ -312,7 +319,7 @@ async def update_social_links(links: dict, current_user: dict = Depends(get_admi
         "youtube": links.get("youtube", ""),
         "updated_at": datetime.now(timezone.utc).isoformat()
     }
-    await db.settings.update_one({"type": "social_links"}, {"$set": social}, upsert=True)
+    await db.settings.update_one({"type": "social_links", "shop_id": shop_context["shop_id"]}, {"$set": social}, upsert=True)
     return {
         **social,
         "whatsapp_active": bool(whatsapp_number or whatsapp_link),
@@ -376,25 +383,8 @@ async def get_upi_settings(
     """
     shop_id = shop_context["shop_id"]
     
-    # Get shop-specific UPI settings
-    settings = await db.settings.find_one(
-        {"type": "upi_settings", "shop_id": shop_id}, 
-        {"_id": 0}
-    )
-    
-    if settings:
-        return settings
-    
-    # Return empty/not configured state (NOT global fallback)
-    return {
-        "upi_enabled": False, 
-        "upi_id": "", 
-        "upi_number": "", 
-        "upi_qr_url": "",
-        "shop_id": shop_id,
-        "configured": False,
-        "message": "UPI not configured for this shop"
-    }
+    from services.payment_settings import get_payment_settings
+    return await get_payment_settings(shop_id)
 
 
 @router.put("/admin/upi-settings")
@@ -414,22 +404,7 @@ async def update_upi_settings(
     shop_id = shop_context["shop_id"]
     user_id = shop_context.get("user_id")
     
-    upi = {
-        "type": "upi_settings",
-        "shop_id": shop_id,  # Always from authorized context
-        "upi_enabled": settings.get("upi_enabled", False),
-        "upi_id": settings.get("upi_id", ""),
-        "upi_number": settings.get("upi_number", ""),
-        "upi_qr_url": settings.get("upi_qr_url", ""),
-        "updated_at": datetime.now(timezone.utc).isoformat(),
-        "updated_by": user_id
-    }
-    
-    # Upsert shop-specific UPI settings
-    await db.settings.update_one(
-        {"type": "upi_settings", "shop_id": shop_id}, 
-        {"$set": upi}, 
-        upsert=True
-    )
-    
-    return {**upi, "configured": True}
+    from services.payment_settings import PaymentSettingsInput, save_payment_settings
+    from routers.service_router import validated
+    data = PaymentSettingsInput(**validated(PaymentSettingsInput, settings))
+    return await save_payment_settings(shop_id, user_id, data)

@@ -63,13 +63,9 @@ export const AuthProvider = ({ children }) => {
     initAuth();
   }, [token, fetchRoles]);
 
-  const login = async (name, phone, city = 'Thane') => {
+  const login = async (phone, pin) => {
     try {
-      const response = await axios.post(`${API}/auth/login`, {
-        name,
-        phone,
-        city
-      });
+      const response = await axios.post(`${API}/auth/login/pin`, { phone, pin });
       const { token: newToken, user: userData } = response.data;
       localStorage.setItem('token', newToken);
       setToken(newToken);
@@ -110,9 +106,9 @@ export const AuthProvider = ({ children }) => {
     }
   };
 
-  const getAuthHeaders = () => ({
+  const getAuthHeaders = useCallback(() => ({
     Authorization: `Bearer ${token}`
-  });
+  }), [token]);
 
   // Helper methods for role checking
   const hasRole = (role) => {

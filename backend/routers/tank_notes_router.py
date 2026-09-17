@@ -16,7 +16,7 @@ from database import db
 from auth import get_current_user
 from shop_context import (
     get_shop_context, get_admin_shop_context, get_staff_shop_context,
-    validate_customer_tank
+    validate_customer_tank, validate_tank_context
 )
 from datetime import datetime, timezone
 from typing import Optional
@@ -25,6 +25,11 @@ import logging
 
 logger = logging.getLogger(__name__)
 router = APIRouter(tags=["tank-notes"])
+
+
+@router.get("/tanks/{tank_id}")
+async def get_linked_tank(tank_id: str, shop_context: dict = Depends(get_shop_context)):
+    return await validate_tank_context(tank_id, shop_context)
 
 
 @router.get("/tanks/{tank_id}/shop-notes")
@@ -45,7 +50,7 @@ async def get_tank_shop_note(
     user_role = shop_context["user_role_in_shop"]
     
     # Get the tank to verify it exists
-    tank = await db.user_tanks.find_one({"id": tank_id}, {"_id": 0})
+    tank = await validate_tank_context(tank_id, shop_context)
     if not tank:
         raise HTTPException(status_code=404, detail="Tank not found")
     
@@ -95,11 +100,13 @@ async def update_tank_shop_note(
     is_super_admin = shop_context["is_super_admin"]
     
     # Verify tank exists
-    tank = await db.user_tanks.find_one({"id": tank_id}, {"_id": 0, "id": 1})
+    tank = await validate_tank_context(tank_id, shop_context)
     if not tank:
         raise HTTPException(status_code=404, detail="Tank not found")
     
     shop_note = note_data.get("shop_note", "")
+    if not isinstance(shop_note, str) or len(shop_note) > 5000:
+        raise HTTPException(422, detail="Shop note must be text up to 5000 characters")
     now = datetime.now(timezone.utc).isoformat()
     
     # Upsert the shop note
@@ -146,7 +153,7 @@ async def delete_tank_shop_note(
     Only removes this shop's note - doesn't affect other shops' notes.
     """
     shop_id = shop_context["shop_id"]
-    
+    await validate_tank_context(tank_id, shop_context)
     result = await db.tank_shop_notes.delete_one(
         {"tank_id": tank_id, "shop_id": shop_id}  # TENANT FILTER
     )
@@ -251,7 +258,7 @@ async def staff_get_tank_notes(
     shop_id = shop_context["shop_id"]
     
     # Get the tank
-    tank = await db.user_tanks.find_one({"id": tank_id}, {"_id": 0})
+    tank = await validate_tank_context(tank_id, shop_context)
     if not tank:
         raise HTTPException(status_code=404, detail="Tank not found")
     

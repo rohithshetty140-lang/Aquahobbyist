@@ -1,0 +1,58 @@
+{
+  "shop_before": {
+    "id": "545646d9-d28c-44a6-b60e-9ccfa161f796",
+    "name": "ABC Test Shop 1",
+    "address": "Thane west ",
+    "city": "Thane",
+    "pincode": "400615",
+    "gst_number": "",
+    "business_phone": "8369748043",
+    "description": "",
+    "owner_id": "0f478d07-73cc-4ed4-9b18-95b29fd2e7e4",
+    "owner_name": "Rohit shetty",
+    "owner_phone": "8369748043",
+    "status": "active",
+    "created_at": "2026-06-28T08:53:03.202643+00:00",
+    "activated_at": "2026-06-28T08:54:54.302712+00:00",
+    "timezone": "Asia/Kolkata",
+    "updated_at": "2026-09-17T01:48:31.361409+00:00"
+  },
+  "scoped_record_fingerprints": {
+    "bookings": {
+      "count": 16,
+      "sha256": "8307bde4514ec86b628a4aef14aee9142efec9f2380ba3f0f8c313ee412ab686"
+    },
+    "product_orders": {
+      "count": 0,
+      "sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "work_items": {
+      "count": 11,
+      "sha256": "0017db5cefca5fea993d78f16329911133917d404b67f3e917684eb634c42506"
+    },
+    "amc_plans": {
+      "count": 1,
+      "sha256": "57ac60c6b94f4af9a09b3b0187f501ab0143f6d3e97fe275209ffaa05b43bffa"
+    },
+    "attendance": {
+      "count": 2,
+      "sha256": "bf21b4fc095474a7efb0243fda15f4b5383f0549e056e63928be2f106a2e2358"
+    },
+    "shop_staff": {
+      "count": 2,
+      "sha256": "9c319110393c19141f97559c740ec0f9c2a07c5f0812c70689c1a78301e35c26"
+    },
+    "tank_shop_notes": {
+      "count": 2,
+      "sha256": "c03c0c14c086999edab32cfbc4dbed9a8c729f7b78b2fe164666a38481abc0e8"
+    },
+    "gallery": {
+      "count": 1,
+      "sha256": "b4971da97bd62d488efed8947a9dd92ef9d90ec9505fb46331e1b76125bd132b"
+    },
+    "settings": {
+      "count": 2,
+      "sha256": "ccb33023327fc9deff5a67b1d12ee2b9f279ad00d480948aae46bbc2f4298125"
+    }
+  }
+}

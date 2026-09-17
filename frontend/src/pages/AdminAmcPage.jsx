@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { useAppBack } from '@/hooks/useAppBack';
 import { useAuth } from '@/context/AuthContext';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -42,6 +43,7 @@ const API = `${process.env.REACT_APP_BACKEND_URL}/api`;
 const AdminAmcPage = () => {
   const { getAuthHeaders } = useAuth();
   const navigate = useNavigate();
+  const back = useAppBack();
   const [isLoading, setIsLoading] = useState(true);
   const [amcPlans, setAmcPlans] = useState([]);
   const [showForm, setShowForm] = useState(false);
@@ -178,7 +180,7 @@ const AdminAmcPage = () => {
     <div className="min-h-screen bg-slate-50">
       <header className="sticky top-0 bg-white/90 backdrop-blur-lg border-b border-slate-100 z-20">
         <div className="max-w-4xl mx-auto px-4 py-3 flex items-center gap-3">
-          <Button variant="ghost" size="icon" data-testid="back-btn" onClick={() => navigate('/shop')}>
+          <Button variant="ghost" size="icon" data-testid="back-btn" onClick={back}>
             <ArrowLeft className="w-5 h-5" />
           </Button>
           <div className="flex items-center gap-2 flex-1">
